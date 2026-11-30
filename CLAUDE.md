@@ -25,6 +25,11 @@ We are still studying the process. Nothing is built. Next step is to finish the 
   applications** (Simpro, GoFormz, the shared inbox), so the real connections can replace them later.
 - **Made-up records carry no labels** such as "demo", "test", "sample" or anything alike. They look like normal records.
 
+- **Two features, one process, one Captain:** the visit notice (Row 75, before the visit) and the service report
+  (Row 77, the results after the visit). The visit notice is built first.
+- **Working assumption, to confirm with Redmen:** the test sheet goes out after the visit and does not wait for a
+  repair; a failed test is flagged to the defect process.
+
 ## Proposed chain (not approved yet)
 | # | Step | Who does it | Crew |
 |---|---|---|---|
@@ -55,13 +60,48 @@ We are still studying the process. Nothing is built. Next step is to finish the 
   `.claude/skills/workflow-to-agentic/references/mapping-rules.md`.
 
 ## Open questions
-- Does every monthly test visit get a 2-4 week notice, or only the bigger ones (six-monthly, annual)?
-- How are AS 1851 test sheets made and sent today, and by whom? What does the sheet look like (blank + filled)?
-- A real GoFormz client notice letter and the GoFormz test form the technicians fill (field names).
-- How a client's confirmation arrives and is recorded (TeamInbox / Zoho).
-- Who approves in the Hub: the OSA for notices? Who for test sheets?
+Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
+
+### Visit notice (Row 75)
+Which visits get a notice
+- Which kinds of Simpro job get a notice: all, or only some (testing, Lev 1 / Lev 2 service, annual detector test,
+  flow test, repairs, passive, AFSS audit)?
+- Does every monthly AS 1851 test visit get a 2-4 week notice, or only the bigger ones (six-monthly, annual)?
+- A job booked less than 14 days ahead: a notice straight away, or none?
+- When must no notice go out? Known: "CLIENT ON STOP / DO NOT SCHEDULE". Others to check: client opted out, standing
+  arrangement, site always staffed, nobody on site, return visit, contract ended.
+
+What the notice says and who gets it (not walked through with Fernando yet)
+- The exact wording and layout used today. Does it change by job type (alarms sounding, water isolated)?
+- Is the arrival window always booked time -15 / +45 min (the figure comes from AFSS audits)?
+- Is the technician named? What if a subcontractor attends?
+- Which Simpro contact receives it (customer, site contact, building manager)? What if there is no email?
+- How it is sent: email, GoFormz PDF attached, or a GoFormz link.
+
+Confirmation, reminders and changes (not walked through yet)
+- How the client confirms (email reply, GoFormz, phone), where the reply lands (TeamInbox / Zoho) and where
+  "confirmed" is recorded (Simpro attendance template?).
+- Reminder after how many days, and how many reminders?
+- Still not confirmed 2 working days before: go ahead, phone, or move the visit?
+- Client asks for a new date: who rebooks in Simpro?
+- Redmen changes the date or technician after the notice went out: is a new notice sent?
+
+Approval
+- Who approves in the Hub: the OSA? One OSA or several? How many notices per day or week?
+
+### Service report (Row 77)
+- How are AS 1851 test sheets made and sent today, and by whom? Who approves them in the Hub?
+- Is the test sheet a separate document, or the GoFormz form exported as a PDF?
+- How does Redmen handle a failed test today (same-day report, DARN, fixed on the spot)?
+
+### To collect
+- A real client notice letter (blank + filled, one per job type if they differ) and 3-5 real client replies.
+- A real Simpro job (schedule, site, contacts) and a filled attendance template.
+- The full "SEE NOTE 1-42" text of the Redmen Operations workflow.
+- A blank and a filled AS 1851 monthly test sheet (fire detection, sprinklers) and the GoFormz test form (field names).
 
 ## Progress
 | Date | Done |
 |---|---|
 | 30 Nov | Project folder created; background notes copied; decisions above recorded. No code. |
+| 30 Nov | Study of the visit notice: questions for Redmen listed under Open questions. Service report study started. |

@@ -62,20 +62,7 @@ We are still studying the process. Nothing is built. Next step is to finish the 
 ## Open questions
 Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
 
-### For the meeting with Chris (1 Dec 2026)
-1. When the operations team advises clients, is it only for technician site visits, or also for repairs, product
-   deliveries and other work? Which kinds of job get a notice?
-2. Do the monthly required tests also get a 2-4 week notice?
-3. Must every client get the notices, or can they be turned off for a client who finds them a nuisance?
-4. Are there other cases where no notice must go out?
-5. How are notices sent: email, phone, WhatsApp or similar?
-6. How does the client confirm?
-7. No reply: after how many days is a reminder sent, how many reminders, and if there is still no confirmation is
-   the visit moved or does it go ahead?
-8. After a monthly test today, does the client receive anything from Redmen? If yes, who sends it and can we see one?
-
-Ask for: a blank AS 1851 test sheet, a filled-in one (how pass / fail results are written), and the GoFormz form
-the technician fills on site.
+The question list for the meeting with Chris on 1 Dec 2026 is in `docs/meeting-chris-2026-12-01.md`.
 
 ### Visit notice (Row 75)
 Which visits get a notice

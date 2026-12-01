@@ -72,6 +72,35 @@ three points. Each trigger starts its step by itself.
 - The earlier notice rules (2-4 weeks ahead, reply to confirm, reminders, moving a visit) are **not part of this
   process**.
 
+### Edge cases from the QA of version 4 (2 Dec) - rules proposed by us, not agreed yet
+Must settle before the build (a wrong email could reach a client, or the flow stops without anyone noticing):
+1. **Travelling set more than once or by mistake** (seen on the real job: once in the morning with no arrival, again
+   in the afternoon). Proposed: email 2 at most once per visit; Travelling with no Onsite after a set time is
+   flagged to staff.
+2. **Completed ends a visit, not the job** (seen: fault still open, second visit by another technician). Proposed:
+   everything is counted per visit; the report says what is still to do; a return visit gets its own emails.
+3. **The work note is the technician's raw words.** It may hold things not meant for a client; the private Notes
+   box in Simpro must never be used. Proposed: staff approval of email 3 stays.
+4. **Note, photos or the Redadair form are late, missing or changed after Completed.** Proposed: the agent waits a
+   set time, then tells staff what is missing; it never fills a gap itself.
+5. **Jobs with no Simpro app statuses** (subcontractors, a technician who skips Travelling or never sets
+   Completed). Proposed: a skipped Travelling only skips email 2; no Completed by the end of the day is flagged.
+6. **The schedule changes after email 1** (technician swapped, day moved, job cancelled, technician off sick).
+   Proposed: a swap needs no email (email 1 names no time); a cancellation is flagged to staff.
+7. **Who receives the emails**: no email on file, a bounce, which Simpro contact, a client on stop, a client who
+   asked for a phone call instead. Proposed: no working email is flagged to staff straight away.
+8. **A failed test or a fault in the report.** Proposed: flagged to staff at approval, so the defect process and the
+   report do not contradict each other.
+
+Next in line:
+9. Nobody is free on any suitable day; staff do not approve in time; staff assign a technician by hand in Simpro
+   (the agent drops its own proposal); two open proposals for the same technician and day.
+10. The same Simpro event arrives twice, or out of order: each email goes out once per visit.
+11. Switching the agent on: jobs already under way must not set off emails for old timeline entries.
+12. Jobs that are not visits (sales quotes): no proposal and no emails.
+13. Many jobs a day flood the conversation: one thread per job, or a summary.
+14. Emails at odd hours (a 6 am Travelling, a late-night Completed).
+
 Still open on today's process and the new one:
 - The three-email process differs from the Master List and the 1 Dec meeting with Chris (a notice 2 to 4 weeks
   ahead). Brett or Chris should see version 4 before the build.

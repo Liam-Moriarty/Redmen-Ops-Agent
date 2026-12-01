@@ -57,3 +57,7 @@ Project: Site Visits Captain (rows 75 and 77 of the DS Projects Master List)
 
 - Who approves the notices before they go out, and roughly how many go out each week? - answer for now we will have make the staff to approve it.
 - Can we see a real notice letter and two or three client replies? - we will create our own notice letter that's answerable on email by the user.
+
+## 12/1/2026 new set of questions
+
+1. The notice letter: this is the next question for you. When a client opens the notice email, what should they know and do?

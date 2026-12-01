@@ -282,7 +282,69 @@ Asset custom field types: `List | Text | Date | Numeric | Barcode | Hyperlink`.
 ]
 ```
 
+## A real Redmen job, as seen on screen (2 Dec 2026)
+Two screenshots of one Redmen service job in Simpro (an electrical call-out from November 2024), shown by Fernando.
+Client names and phone numbers are left out here on purpose. This is one job only; a monthly test may look different.
+
+### The Activity timeline
+The job screen has an Activity panel with a **Timeline**. Each entry has a person, a date, a kind and a message.
+Kinds seen, with the filter icons All / System / Schedule / Mobile Status / Work Note:
+
+| Kind | Message as shown | Who makes it |
+|---|---|---|
+| System | `Job created.` | Office staff |
+| Schedule | `Attend site from 14:00 to 15:15.` | Listed under the technician's name, on the visit date |
+| Mobile Status | `Mobile status set to Travelling (14:03)` | Technician, in the Simpro app |
+| Mobile Status | `Mobile status set to Onsite (14:45)` | Technician, in the Simpro app |
+| Work Note | Free text: what was done, what is still wrong, "Photos attached" | Technician |
+| Signature | `Technician signature captured (15:00)`, `Customer signature captured (15:02)` | Technician and the person on site |
+| Mobile Status | `Mobile status set to Completed (15:06)` | Technician, in the Simpro app |
+
+The job in order: job created (day 1) > first visit the next day: Travelling, Onsite, work note, both signatures,
+Completed > a second visit two days later by a different technician (a new Schedule entry; "Last Schedule" at the
+top of the panel shows it with the technician and 8:00am - 4:30pm).
+
+What it tells us:
+- **Mobile statuses are `Travelling`, `Onsite`, `Completed`.** These are the `/logs/mobileStatus/` records above.
+- **`Completed` ends one visit, not the job.** After it the job status was still `JOB IN PROGRESS` and a return
+  visit was booked. The hand-over to invoicing follows the job's own status, not the mobile status.
+- **One job can have several visits and several technicians.** Our records are per schedule, as planned.
+- `Travelling` appeared once in the morning with no `Onsite` after it, then again in the afternoon. A trigger on
+  `Travelling` must cope with a repeat on the same day.
+- The header shows `Assigned Technicians: A ELECTRICAL SERVICE JOB`: the placeholder name gives the kind of job; the
+  real technician is on the schedule.
+- The job was created one day before the first visit, so a 2-4 week notice was not possible for it.
+
+### The attendance template, filled in
+The job **Description** starts with the template, followed by "REDMEN FIRE PROTECTION SCOPE OF WORKS":
+
+```
+Techs Attending: <first name>
+Attendance confirmed by:
+Name: <person> (<role>) via phone call
+Phone Number: <number>
+Scheduled Time: 8am onwards
+Scheduled Date: Thursday 28th November
+OSA Name: <first name>
+Access Instructions: <free text>
+Materials / Specialty Tools Required: Yes
+Materials Location: <free text>
+```
+
+The private **Notes** box holds dated lines by the OSA, newest first, for example
+`27/11/2024 <OSA> - Called <number>, spoke to <person>. Agreed with schedule and confirmed attendance.` and an
+earlier line listing the parts checked with the supplier.
+
+What it tells us:
+- **On this job the OSA confirmed the visit by phone, the day before**, and wrote it in two places: the template
+  ("Attendance confirmed by") and a dated note. No notice letter is visible on the job.
+- So "confirmed" already has a home in Simpro: the template in the job description. Our agent can read it to see
+  that staff confirmed a visit another way, and could fill it in (a write to Simpro, so staff approve it).
+- "Scheduled Time: 8am onwards" for a schedule of 08:00 to 16:30: a whole-day booking, not an arrival time.
+
 ## What this means for the made-up records in Phase 1
+- Each made-up job carries a timeline with the kinds above (System, Schedule, Mobile Status, Work Note, Signature),
+  the attendance template in its description, and dated OSA lines in its notes.
 - Keep the same record split as Simpro: schedule, job, site, site contact, customer, technician, asset, test result.
   Keep Simpro's field names and value lists exactly, so a real connection can replace the made-up records.
 - The daily search for visits is a search of **schedules** by date, joined to the job, site and contacts.

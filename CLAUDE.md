@@ -173,11 +173,21 @@ Approval
 - How does Redmen handle a failed test today (same-day report, DARN, fixed on the spot)? Who approves the sheet?
 - **Answered (Fernando, 2 Dec):** the technicians use the **Simpro app**, so the progress step is recorded in
   Simpro. Still to get: the step names, in order, and which one means done.
-- **The job timeline (Fernando, 2 Dec):** Redmen showed a timeline that runs from the start of a job to its finish.
-  Its steps could be the triggers for our agents (for example: booked starts the notice, travelling starts the
-  "on the way" message, done starts the service report) and may change the workflow. **The steps are not written
-  down yet**: get the list or a screenshot before the design document. See section 6 of
-  `docs/simpro-structures.md` (webhooks, logs, mobile status log) for how Simpro reports each change.
+- **The job timeline (Fernando, 2 Dec):** every Simpro job has an Activity timeline from start to finish. Seen on
+  one real job (screenshots; written up in `docs/simpro-structures.md`, "A real Redmen job"). Entry kinds: System
+  (job created), Schedule (attend site from-to), Mobile Status (**Travelling, Onsite, Completed**), Work Note,
+  Signature (technician and customer). What it changes, **proposed, not agreed yet**:
+  - The agent reacts to timeline entries instead of only scanning once a day. A new Schedule entry starts the
+    notice; `Travelling` starts the "on the way" message (no staff pressing notify); `Completed` starts the
+    service report for that visit.
+  - **`Completed` ends a visit, not the job.** The job stayed "JOB IN PROGRESS" and got a return visit by another
+    technician. Everything is counted per visit; invoicing follows the job status.
+  - **On that job the OSA confirmed by phone the day before** and wrote it in the attendance template in the job
+    description and in a dated note. The agent should read that template as "confirmed by staff".
+  - The job was created one day before the visit: call-outs take the short-notice path.
+  - Still to see: the timeline of a monthly test job, and the job status that hands over to invoicing.
+- The two screenshots (`image.png`, `image (1).png`) hold a real client's name and phone number. They stay out of
+  git.
 - Does the hand-over to invoicing wait for anything from us (for example the approved test sheet), or do the two run
   side by side?
 
@@ -198,4 +208,5 @@ Approval
 | 2 Dec | Notice letter content settled: date only (no arrival window), technician named, wording by job type, move warning in the reminder only. |
 | 2 Dec | Flowchart compared with the documented OSA work (about 35% matches today's hand process; most of the rest is new by design). How a visit ends today recorded: progress step marked done, then invoicing by another department. |
 | 2 Dec | Learned: technicians use the Simpro app; Redmen has a start-to-finish job timeline that could trigger the agents. Timeline steps still to be collected. |
+| 2 Dec | Timeline of one real job read from screenshots and written up in `docs/simpro-structures.md`: entry kinds, the three mobile statuses, the filled attendance template. Proposed changes to the triggers noted, not agreed yet. |
 | 2 Dec | Next: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

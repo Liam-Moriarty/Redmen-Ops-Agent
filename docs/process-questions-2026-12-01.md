@@ -60,4 +60,8 @@ Project: Site Visits Captain (rows 75 and 77 of the DS Projects Master List)
 
 ## 12/1/2026 new set of questions
 
-1. The notice letter: this is the next question for you. When a client opens the notice email, what should they know and do?
+1. The notice letter: this is the next question for you. When a client opens the notice email, what should they know and do? - answer (2 Dec): nothing. We wait for the client to reply; if they do not reply, the process on the flowchart applies. We do not force them to do anything.
+
+## 12/2/2026 way forward
+
+- The remaining open questions are discussed after the agent is built. We first create a working prototype of the plan, evaluate it with the team and add further improvements. The prototype may settle some of the open questions.

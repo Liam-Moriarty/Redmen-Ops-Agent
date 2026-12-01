@@ -14,7 +14,8 @@ This is a **new project**, separate from `..\starter-project` (the Signals agent
 process and the systems are in `docs/redadair-notes.md` (copied from the starter project on 30 Nov 2026).
 
 ## Status: study first, no code yet
-We are still studying the process. Nothing is built. Next step is to finish the study, agree a design, then plan.
+The study is closed for now (2 Dec). Nothing is built. Next step is to agree a design for a working prototype, then
+plan and build it. The open questions below are picked up after the team has seen the prototype.
 
 ## Decided so far (Fernando, 30 Nov 2026)
 - **"Fully agentic" = the agent does all the work; a person approves anything that goes to a client with one click.**
@@ -78,6 +79,13 @@ Edge cases settled with Fernando (1 Dec 2026):
   our judgment).
 - The flowchart `site-visits-process-flowchart.pdf` (source `docs/process-flowchart.html`) shows the agreed flow.
 
+## Way forward (Fernando, 2 Dec 2026)
+- **Working prototype first.** We build a working prototype of the agreed flow, show it to the team for
+  evaluation, then add improvements.
+- **The open questions wait until after the prototype.** They are discussed once the agent is built; the prototype
+  may settle some of them on its own. Where a rule is missing, the prototype uses a sensible working rule.
+- **The notice letter asks nothing of the client.** It only informs; a reply confirms; no reply follows the flowchart.
+
 ## Proposed chain (not approved yet, written before the meeting)
 | # | Step | Who does it | Crew |
 |---|---|---|---|
@@ -133,7 +141,8 @@ What the notice says and who gets it (ours to design now; Redmen should review t
 - Does the wording change by job type (alarms sounding, water isolated)?
 - Arrival window: booked time -15 / +45 min (figure from AFSS audits), or something else?
 - Is the technician named? What if a subcontractor attends?
-- **Next question for Fernando:** when a client opens the notice email, what must they know and do?
+- **Answered (Fernando, 2 Dec):** the client is not asked to do anything. The notice only informs them of the
+  visit. A reply confirms it; with no reply, the reminder and move steps on the flowchart apply. Nothing is forced.
 - Which Simpro contact receives it (customer, site contact, building manager)?
 - Which mailbox sends it and receives the replies?
 
@@ -165,4 +174,5 @@ Approval
 | 1 Dec | Meeting with Chris held; answers recorded and the open questions cut down to what is still unknown. |
 | 1 Dec | Visit notice rules and the main edge cases settled with Fernando; flowchart of the whole process made (`site-visits-process-flowchart.pdf`). |
 | 1 Dec | Phase 1 email rule set (one allowed mailbox). Simpro record structures written to `docs/simpro-structures.md`. |
-| 1 Dec | Next: Fernando answers what the notice letter must say; then pick a way to build it, write the design document, get it approved. No code yet. |
+| 2 Dec | Notice letter question answered (the client is asked to do nothing). Decided: working prototype first, team evaluation, open questions after. No code yet. |
+| 2 Dec | Next: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

@@ -36,11 +36,36 @@ Where anything further down this file conflicts with this section, this section 
 9. **The client receives no report.** They receive the invoice directly from another department. **Invoicing is
    not part of our process.**
 
-What this leaves open (not decided; to settle with Fernando before designing the agent's part):
-- This conflicts with the Master List and the 1 Dec meeting with Chris (every job gets a notice 2 to 4 weeks ahead).
-  What should the agent do about notices now: only the on-request contact, or still the advance notice?
-- With no report going to the client, what does the agent make after "Completed", and for whom?
-- Who makes the on-request contact (OSA or technician), and where is the client's request recorded?
+## The fully agentic process (Fernando, 2 Dec 2026) - what we build
+Flowchart: `site-visits-process-flowchart-v4.pdf` (source `docs/process-flowchart-v4.html`). It sits on top of
+"How a job runs today". The agent is connected to Simpro, watches each job's timeline, and emails the client at
+three points. Each trigger starts its step by itself.
+
+| # | Trigger in Simpro | What the agent does |
+|---|---|---|
+| 1 | A technician is assigned to the job | Emails the client: a technician has been assigned and will visit soon |
+| 2 | Mobile status set to Travelling | Emails the client: the technician is on the way now |
+| 3 | Mobile status set to Completed | Builds the service report and emails it to the client |
+
+- **The service report goes to the client** (this reverses the 1 Dec "staff only" rule and matches Row 77). It says
+  what was done, from the technician's work note, with photos and signatures, plus the AS 1851 test sheet from
+  **Redadair Forms** (not GoFormz).
+- Why: today the technician sends the client nothing about what was done, and the client gets no notice at all.
+- Email 1 gives no exact time: the scheduled time is not fixed and can change (Fernando, 2 Dec).
+- **Approval, our proposal, to confirm with Fernando:** emails 1 and 2 use wording staff approved beforehand and
+  go out straight away; email 3 carries a report the agent wrote, so staff approve it with one click first.
+- The Phase 1 email rule still holds: every email goes to the one test mailbox.
+- The earlier notice rules (2-4 weeks ahead, reply to confirm, reminders, moving a visit) are **not part of this
+  process**.
+
+Still open on today's process and the new one:
+- The three-email process differs from the Master List and the 1 Dec meeting with Chris (a notice 2 to 4 weeks
+  ahead). Brett or Chris should see version 4 before the build.
+- Clients who asked for their own kind of contact (for example a call 30 minutes before): do they also get the
+  emails? Who makes that contact, and where is the request recorded?
+- A job with more than one visit: do the three emails repeat for each visit?
+- What the report contains for a visit with no test sheet (for example a call-out), and what happens when the
+  technician did not fill in the Redadair form.
 
 ## Decided so far (Fernando, 30 Nov 2026)
 Note (2 Dec): the project-level decisions here still stand (one Captain, stack, Phase 1 made-up records, approval
@@ -249,4 +274,5 @@ Approval
 | 2 Dec | Timeline of one real job read from screenshots and written up in `docs/simpro-structures.md`: entry kinds, the three mobile statuses, the filled attendance template. Proposed changes to the triggers noted, not agreed yet. |
 | 2 Dec | Flowchart version 2 drafted as a separate file: notice and service report as one flow on the Simpro timeline. Waiting for Fernando's review. |
 | 2 Dec | The OSA's description of the real process recorded: no client notification unless asked, no report to the client, invoice from another department. New flowchart of today's process made (`site-visits-process-flowchart-v3.pdf`); it replaces the earlier two. |
-| 2 Dec | Next: decide what the agent does on top of today's process (notices, and what follows "Completed"). After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | The fully agentic process set by Fernando and drawn (`site-visits-process-flowchart-v4.pdf`): three triggers from the Simpro timeline, three emails to the client, the last one carrying the service report. |
+| 2 Dec | Next: Fernando confirms the approval proposal on version 4. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

@@ -62,6 +62,11 @@ Project: Site Visits Captain (rows 75 and 77 of the DS Projects Master List)
 
 1. The notice letter: this is the next question for you. When a client opens the notice email, what should they know and do? - answer (2 Dec): nothing. We wait for the client to reply; if they do not reply, the process on the flowchart applies. We do not force them to do anything.
 
+## 12/2/2026 how a visit ends today (from staff)
+
+- After the technician finishes the job, no email is sent to the client. The technician updates the progress step in the app they use, and that tells staff the job is done. The job is then handed over to another department that creates the invoice. Invoicing is not part of this process.
+- Still to ask: which app holds the progress step, and which value means done.
+
 ## 12/2/2026 way forward
 
 - The remaining open questions are discussed after the agent is built. We first create a working prototype of the plan, evaluate it with the team and add further improvements. The prototype may settle some of the open questions.

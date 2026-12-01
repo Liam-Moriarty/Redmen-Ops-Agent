@@ -43,6 +43,11 @@ Full text in `docs/process-questions-2026-12-01.md`. Most answers are "for now" 
 - **Approval:** staff approve the notices (which staff, and how many notices a week, not said).
 - **Service report today: the client receives nothing.** The technician only records that the visit happened and
   the pass / fail result with notes. So Row 77 is a new service, not a copy of a hand process.
+- **How a visit ends today (Fernando, from staff, 2 Dec):** when the job is finished the technician updates the
+  progress step in the app they use. That update is the staff's confirmation that the job is done. No email goes
+  to the client. The job is then handed to another department that creates the invoice; **invoicing is outside
+  this project**. So the progress step marked done is the starting signal for our service report, and our process
+  ends before invoicing.
 - **GoFormz is not used.** The technician's form is in **Redadair Forms**; access comes later. The blank AS 1851
   test sheet also comes later. This replaces "GoFormz" wherever it appears below and in the Phase 1 decision above.
 
@@ -166,6 +171,10 @@ Approval
 - The test sheet goes to staff only for now. Confirm with Brett, because Row 77 says it is sent to clients.
 - What the sheet looks like: waits for the blank AS 1851 sheet and Redadair Forms access.
 - How does Redmen handle a failed test today (same-day report, DARN, fixed on the spot)? Who approves the sheet?
+- Which app holds the technician's progress step (Simpro Mobile, Redadair Forms, another), what are its values, and
+  which value means done?
+- Does the hand-over to invoicing wait for anything from us (for example the approved test sheet), or do the two run
+  side by side?
 
 ### To collect
 - The blank AS 1851 test sheet and access to Redadair Forms (form field names). Promised for later.
@@ -182,4 +191,5 @@ Approval
 | 1 Dec | Phase 1 email rule set (one allowed mailbox). Simpro record structures written to `docs/simpro-structures.md`. |
 | 2 Dec | Notice letter question answered (the client is asked to do nothing). Decided: working prototype first, team evaluation, open questions after. No code yet. |
 | 2 Dec | Notice letter content settled: date only (no arrival window), technician named, wording by job type, move warning in the reminder only. |
+| 2 Dec | Flowchart compared with the documented OSA work (about 35% matches today's hand process; most of the rest is new by design). How a visit ends today recorded: progress step marked done, then invoicing by another department. |
 | 2 Dec | Next: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

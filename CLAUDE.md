@@ -171,8 +171,13 @@ Approval
 - The test sheet goes to staff only for now. Confirm with Brett, because Row 77 says it is sent to clients.
 - What the sheet looks like: waits for the blank AS 1851 sheet and Redadair Forms access.
 - How does Redmen handle a failed test today (same-day report, DARN, fixed on the spot)? Who approves the sheet?
-- Which app holds the technician's progress step (Simpro Mobile, Redadair Forms, another), what are its values, and
-  which value means done?
+- **Answered (Fernando, 2 Dec):** the technicians use the **Simpro app**, so the progress step is recorded in
+  Simpro. Still to get: the step names, in order, and which one means done.
+- **The job timeline (Fernando, 2 Dec):** Redmen showed a timeline that runs from the start of a job to its finish.
+  Its steps could be the triggers for our agents (for example: booked starts the notice, travelling starts the
+  "on the way" message, done starts the service report) and may change the workflow. **The steps are not written
+  down yet**: get the list or a screenshot before the design document. See section 6 of
+  `docs/simpro-structures.md` (webhooks, logs, mobile status log) for how Simpro reports each change.
 - Does the hand-over to invoicing wait for anything from us (for example the approved test sheet), or do the two run
   side by side?
 
@@ -192,4 +197,5 @@ Approval
 | 2 Dec | Notice letter question answered (the client is asked to do nothing). Decided: working prototype first, team evaluation, open questions after. No code yet. |
 | 2 Dec | Notice letter content settled: date only (no arrival window), technician named, wording by job type, move warning in the reminder only. |
 | 2 Dec | Flowchart compared with the documented OSA work (about 35% matches today's hand process; most of the rest is new by design). How a visit ends today recorded: progress step marked done, then invoicing by another department. |
+| 2 Dec | Learned: technicians use the Simpro app; Redmen has a start-to-finish job timeline that could trigger the agents. Timeline steps still to be collected. |
 | 2 Dec | Next: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

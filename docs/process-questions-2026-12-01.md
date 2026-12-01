@@ -65,7 +65,8 @@ Project: Site Visits Captain (rows 75 and 77 of the DS Projects Master List)
 ## 12/2/2026 how a visit ends today (from staff)
 
 - After the technician finishes the job, no email is sent to the client. The technician updates the progress step in the app they use, and that tells staff the job is done. The job is then handed over to another department that creates the invoice. Invoicing is not part of this process.
-- Still to ask: which app holds the progress step, and which value means done.
+- The app is the Simpro app. Still to ask: the step names and which one means done.
+- Redmen showed a timeline of the job from start to finish. Its steps could trigger our agents and may change the workflow. The steps still need to be written down (list or screenshot).
 
 ## 12/2/2026 way forward
 

@@ -52,7 +52,9 @@ Follow-up answers from Fernando (1 Dec 2026), Phase 1 rules:
 - **Jobs booked too late for a 2-4 week notice** (for example repairs): no advance notice. Instead a "technician is
   on the way" message, sent when staff press notify.
 - **Replies come back by email**, to the mailbox that sent the notice (address not chosen yet).
-- **When the reminder count starts:** "after the 4 weeks are finished". Exact meaning still to pin down.
+- **When the reminder count starts:** two weeks before the visit, when the 2-4 week window closes. Counted in
+  **working days**: reminder 2 working days later, visit moved 5 working days later if there is still no reply
+  (about one week before the visit).
 
 ## Proposed chain (not approved yet, written before the meeting)
 | # | Step | Who does it | Crew |
@@ -103,7 +105,6 @@ What the notice says and who gets it (ours to design now; Redmen should review t
 - Which mailbox sends it and receives the replies?
 
 Confirmation, reminders and changes
-- From which day are the 2 and 5 days counted (the notice, or 2 weeks before the visit), and are they working days?
 - Moving a visit: is the client told the new date in a fresh notice? Does Redmen want a limit on moves?
 - A reply that is not a clear yes (new date asked, a question, out of office): who handles it?
 - Where is "confirmed" recorded (Simpro attendance template?)

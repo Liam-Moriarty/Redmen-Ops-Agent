@@ -48,11 +48,13 @@ three points. Each trigger starts its step by itself.
 | 3 | Mobile status set to Completed | Builds the service report and emails it to the client |
 
 - **The agent also schedules (Fernando, 2 Dec): agentic from the start.** When a job is created, the agent proposes
-  a technician and a day, and never proposes a technician who is already fully booked that day. **A person approves
+  a technician and a day. **Only technicians who are present that day are proposed**: never one who is fully booked,
+  absent or on leave. **A person approves
   the proposed schedule first**; only then is the technician assigned in Simpro. That assignment is trigger 1.
 - **Staff are told in the conversation** at every change of the technician's status (assigned, Travelling, Onsite,
   Completed), read from the technician's logs.
-- Not decided yet for scheduling: what "fully booked" means (hours or number of jobs per day), and whether the
+- Not decided yet for scheduling: where absence and leave are recorded (Simpro or elsewhere), so the made-up
+  records can copy it; what "fully booked" means (hours or number of jobs per day); and whether the
   proposal also weighs what the OSA weighs today (kind of job and skills, subcontractor for plumbing and
   waterworks, gear secured first, travel time between sites with a 15-20 minute buffer). The first version checks
   availability only.

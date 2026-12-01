@@ -122,7 +122,7 @@ box(455, 800, 270, 52, 'tl', ['Technician and customer signatures', 'captured (t
 box(455, 895, 270, 52, 'tl', ['Mobile status set to Completed', '(time logged)']);
 
 /* ---------- what the agent does ---------- */
-box(825, 285, 290, 76, 'agent', ['Proposes a technician and a day for', 'the job. Leaves out any technician', 'who is fully booked that day.']);
+box(825, 285, 290, 76, 'agent', ['Proposes a technician and a day for the', 'job. Only technicians who are present:', 'not fully booked, absent or on leave.']);
 box(825, 410, 290, 76, 'mail', ['Email 1 to the client: a technician has', 'been assigned and will visit soon.', 'Staff are told in the conversation.']);
 box(825, 520, 290, 76, 'mail', ['Email 2 to the client: the technician', 'is on the way now.', 'Staff are told in the conversation.']);
 box(825, 610, 290, 52, 'agent', ['Tells staff in the conversation:', 'the technician has arrived']);
@@ -141,7 +141,7 @@ lines(334, 980, ['How it works'], 13, 700, 'start');
 let ny = 1004;
 [
   ['The agent is connected to Simpro and', 'watches each job’s timeline.'],
-  ['It proposes the technician and the day.', 'A technician who is fully booked that', 'day is not proposed.'],
+  ['It proposes the technician and the day:', 'only those present that day, not fully', 'booked, absent or on leave.'],
   ['Staff approve the schedule first. If it is', 'not right, they change it or ask again.'],
   ['After that, each trigger starts its step', 'by itself. Nobody has to press anything', 'until the report.'],
   ['Staff are told in the conversation at', 'every change of the technician’s status.'],

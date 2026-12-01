@@ -133,21 +133,22 @@ What the notice says and who gets it (ours to design now; Redmen should review t
 - Does the wording change by job type (alarms sounding, water isolated)?
 - Arrival window: booked time -15 / +45 min (figure from AFSS audits), or something else?
 - Is the technician named? What if a subcontractor attends?
-- Which Simpro contact receives it (customer, site contact, building manager)? What if there is no email?
+- **Next question for Fernando:** when a client opens the notice email, what must they know and do?
+- Which Simpro contact receives it (customer, site contact, building manager)?
 - Which mailbox sends it and receives the replies?
 
 Confirmation, reminders and changes
-- Moving a visit: is the client told the new date in a fresh notice? Does Redmen want a limit on moves?
-- A reply that is not a clear yes (new date asked, a question, out of office): who handles it?
-- Where is "confirmed" recorded (Simpro attendance template?)
-- Redmen changes the date or technician after the notice went out: is a new notice sent?
+- Does Redmen want a limit on how many times a visit is moved?
+- Simpro has no field for "no notices", "client is leaving" or "confirmed" (see `docs/simpro-structures.md`):
+  where do our own records keep them?
+- The smaller edge cases listed under "Edge cases still to settle": suggested rules go in the design document.
 - Is the readiness check 2 working days before the visit still wanted?
 
 Approval
 - Which staff approve (OSA?), and how many notices per week? Every job each month may be too many to approve one by one.
 
 ### Service report (Row 77)
-- Is the client to receive the AS 1851 test sheet from now on (Row 77 says yes; today they receive nothing)?
+- The test sheet goes to staff only for now. Confirm with Brett, because Row 77 says it is sent to clients.
 - What the sheet looks like: waits for the blank AS 1851 sheet and Redadair Forms access.
 - How does Redmen handle a failed test today (same-day report, DARN, fixed on the spot)? Who approves the sheet?
 
@@ -162,3 +163,6 @@ Approval
 | 30 Nov | Project folder created; background notes copied; decisions above recorded. No code. |
 | 30 Nov | Study of the visit notice: questions for Redmen listed under Open questions. Service report study started. |
 | 1 Dec | Meeting with Chris held; answers recorded and the open questions cut down to what is still unknown. |
+| 1 Dec | Visit notice rules and the main edge cases settled with Fernando; flowchart of the whole process made (`site-visits-process-flowchart.pdf`). |
+| 1 Dec | Phase 1 email rule set (one allowed mailbox). Simpro record structures written to `docs/simpro-structures.md`. |
+| 1 Dec | Next: Fernando answers what the notice letter must say; then pick a way to build it, write the design document, get it approved. No code yet. |

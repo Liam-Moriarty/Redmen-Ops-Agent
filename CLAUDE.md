@@ -64,8 +64,12 @@ Edge cases settled with Fernando (1 Dec 2026):
 - **Confirmed another way** (phone, a new email, another address): staff can mark a visit confirmed by hand.
 - **No email on file, or the email bounces:** the agent tells staff straight away so they can phone or correct the
   address. The reminder and move count does not start for that visit.
-- Edge cases still to settle: Redmen changes or cancels the visit after the
-  notice; staff not approving in time; "yes, but..." replies;
+- **Redmen changes or cancels a visit after the notice:** the agent compares Simpro with what the client was told
+  every day. A changed date, time or technician gets a corrected notice the same day; a cancelled visit gets a
+  cancellation. Staff approve either one.
+- **Phase 1 follows the real working process of the OSA** as well as the Simpro structure, although there is no real
+  connection to Simpro yet.
+- Edge cases still to settle: staff not approving in time; "yes, but..." replies;
   out-of-office replies; several open notices for one client; a late yes after the visit was moved; the client
   going on stop or opting out mid-flow.
 - **The test sheet is emailed to staff only; the client does not receive it** (Fernando, 1 Dec). Staff still approve

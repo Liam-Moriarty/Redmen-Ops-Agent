@@ -70,7 +70,12 @@ function label(x, y, arr, anchor) {
 
 /* ---------- title and key ---------- */
 lines(40, 44, ['Site visits: the whole process'], 25, 700, 'start');
-lines(40, 72, ['From a booked job to the test sheet. Working rules for the first phase, as agreed on 1 December 2026.'], 12.5, 400, 'start');
+lines(40, 72, ['From a booked job to the test sheet. Agreed on 1 December 2026.'], 12.5, 400, 'start');
+el('rect', { x: 612, y: 18, width: 360, height: 78, rx: 9, fill: '#fff6d6', stroke: '#b9770e', 'stroke-width': 1.4 });
+lines(626, 35, ['Phase 1 only'], 13.5, 700, 'start');
+['No real connection to Simpro yet. The records follow',
+ 'the Simpro structure and the real working process of',
+ 'the OSA (Operations Support Associate).'].forEach((t, i) => lines(626, 54 + i * 14.5, [t], 11.5, 400, 'start'));
 const key = [['agent', 'Agent'], ['staff', 'Staff'], ['client', 'Client'], ['tech', 'Technician'], ['ask', 'Question']];
 key.forEach((k, i) => {
   const x = 40 + i * 118;
@@ -139,6 +144,7 @@ box(150, 1150, 224, 54, 'tech', ['Visits the site, tests,', 'and fills in the fo
 
 /* ---------- right column ---------- */
 box(830, 712, 224, 68, 'staff', ['The agent shows the reply with a', 'suggested next step. Staff answer', 'the client or ask for a new date.']);
+box(830, 512, 224, 84, 'agent', ['Any time after the notice,', 'if Redmen changes or cancels:', 'writes a corrected notice or a', 'cancellation the same day.', 'Staff approve it.']);
 box(830, 600, 224, 64, 'staff', ['No working email for the client:', 'staff are told straight away.', 'No reminder, visit not moved.']);
 el('rect', { x: 700, y: 180, width: 272, height: 232, rx: 9, fill: '#f7f8fa', stroke: '#6b7480', 'stroke-width': 1.2 });
 lines(714, 200, ['Rules for now'], 13, 700, 'start');

@@ -66,6 +66,8 @@ Edge cases settled with Fernando (1 Dec 2026):
   notice; a moved visit landing less than 2 weeks away; staff not approving in time; "yes, but..." replies;
   out-of-office replies; several open notices for one client; a late yes after the visit was moved; the client
   going on stop or opting out mid-flow.
+- **The test sheet is emailed to staff, not to the client** (Fernando, 1 Dec). Row 77 on the Master List says "sent
+  automatically to clients", so whether staff pass it on to the client is still to confirm.
 - The flowchart `site-visits-process-flowchart.pdf` (source `docs/process-flowchart.html`) shows the agreed flow.
 
 ## Proposed chain (not approved yet, written before the meeting)

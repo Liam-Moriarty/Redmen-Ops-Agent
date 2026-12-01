@@ -47,6 +47,15 @@ three points. Each trigger starts its step by itself.
 | 2 | Mobile status set to Travelling | Emails the client: the technician is on the way now |
 | 3 | Mobile status set to Completed | Builds the service report and emails it to the client |
 
+- **The agent also schedules (Fernando, 2 Dec): agentic from the start.** When a job is created, the agent proposes
+  a technician and a day, and never proposes a technician who is already fully booked that day. **A person approves
+  the proposed schedule first**; only then is the technician assigned in Simpro. That assignment is trigger 1.
+- **Staff are told in the conversation** at every change of the technician's status (assigned, Travelling, Onsite,
+  Completed), read from the technician's logs.
+- Not decided yet for scheduling: what "fully booked" means (hours or number of jobs per day), and whether the
+  proposal also weighs what the OSA weighs today (kind of job and skills, subcontractor for plumbing and
+  waterworks, gear secured first, travel time between sites with a 15-20 minute buffer). The first version checks
+  availability only.
 - **The service report goes to the client** (this reverses the 1 Dec "staff only" rule and matches Row 77). It says
   what was done, from the technician's work note, with photos and signatures, plus the AS 1851 test sheet from
   **Redadair Forms** (not GoFormz).
@@ -275,4 +284,5 @@ Approval
 | 2 Dec | Flowchart version 2 drafted as a separate file: notice and service report as one flow on the Simpro timeline. Waiting for Fernando's review. |
 | 2 Dec | The OSA's description of the real process recorded: no client notification unless asked, no report to the client, invoice from another department. New flowchart of today's process made (`site-visits-process-flowchart-v3.pdf`); it replaces the earlier two. |
 | 2 Dec | The fully agentic process set by Fernando and drawn (`site-visits-process-flowchart-v4.pdf`): three triggers from the Simpro timeline, three emails to the client, the last one carrying the service report. |
-| 2 Dec | Next: Fernando confirms the approval proposal on version 4. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | Version 4 extended: the agent proposes the technician and the day (no fully booked technician), staff approve, and staff are told in the conversation at each status change. |
+| 2 Dec | Next: Fernando confirms the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

@@ -66,8 +66,8 @@ function label(x, y, arr, anchor) {
 
 /* ---------- title and key ---------- */
 lines(40, 40, ['Site visits: the fully agentic process'], 25, 700, 'start');
-lines(40, 66, ['The agent follows the Simpro job timeline and emails the client at three points.'], 12.5, 400, 'start');
-lines(40, 83, ['Draft of 2 December 2026, built on the flowchart of how a job runs today.'], 12.5, 400, 'start');
+lines(40, 66, ['The agent proposes the schedule, follows the Simpro job timeline'], 12.5, 400, 'start');
+lines(40, 83, ['and emails the client at three points. Draft of 2 December 2026.'], 12.5, 400, 'start');
 el('rect', { x: 612, y: 12, width: 360, height: 80, rx: 9, fill: '#fff6d6', stroke: '#b9770e', 'stroke-width': 1.4 });
 lines(626, 29, ['Phase 1 only'], 13.5, 700, 'start');
 ['No real connection to Simpro yet. The records follow',
@@ -87,70 +87,71 @@ lines(825, 156, ['What the agent does'], 13.5, 700);
 
 /* ---------- arrows (drawn first, under the boxes) ---------- */
 path([[150, 225], [150, 263]]);
-path([[150, 307], [150, 359]]);
-path([[150, 411], [150, 468]]);
-path([[150, 512], [150, 558]]);
-path([[150, 602], [150, 646]]);
-path([[150, 714], [150, 758]]);
-path([[150, 802], [150, 854]]);
-path([[150, 906], [150, 964]]);
-[285, 385, 490, 580, 680, 780, 880].forEach(y => path([[275, y], [320, y]], true, true));
-path([[590, 385], [680, 385]]);                        // trigger 1
-path([[590, 490], [680, 490]]);                        // trigger 2
-path([[590, 880], [680, 880]]);                        // trigger 3
-path([[825, 922], [825, 953]]);
-path([[825, 1017], [825, 1053]]);
-path([[825, 1097], [825, 1125]]);
+path([[825, 323], [825, 345], [150, 345], [150, 384]]);   // proposed schedule -> staff
+path([[275, 410], [320, 410]]);                            // approved -> technician assigned
+path([[150, 436], [150, 498]]);
+path([[150, 542], [150, 588]]);
+path([[150, 632], [150, 671]]);
+path([[150, 739], [150, 778]]);
+path([[150, 822], [150, 869]]);
+path([[150, 921], [150, 979]]);
+[285, 520, 610, 705, 800, 895].forEach(y => path([[275, y], [320, y]], true, true));
+[285, 410, 520, 610, 895].forEach(y => path([[590, y], [680, y]]));   // triggers
+path([[825, 937], [825, 968]]);
+path([[825, 1032], [825, 1066]]);
+path([[825, 1110], [825, 1136]]);
 
 /* ---------- what people do ---------- */
 box(150, 200, 250, 50, 'plain', ['Sales and the client', 'agree on the service']);
 box(150, 285, 250, 44, 'staff', ['The job is created in Simpro']);
-box(150, 385, 250, 52, 'staff', ['The OSA assigns a technician', 'to the job']);
-box(150, 490, 250, 44, 'tech', ['The technician sets off for the site']);
-box(150, 580, 250, 44, 'tech', ['The technician arrives on site']);
-box(150, 680, 250, 68, 'tech', ['The technician writes the work note', 'with photos, and fills in the test', 'form in Redadair Forms']);
-box(150, 780, 250, 44, 'tech', ['The technician and the customer sign']);
-box(150, 880, 250, 52, 'tech', ['The technician marks the visit', 'completed']);
-box(150, 990, 250, 52, 'plain', ['Another department sends', 'the invoice to the client']);
+box(150, 410, 250, 52, 'staff', ['Staff check the proposed schedule', 'and approve it with one click']);
+box(150, 520, 250, 44, 'tech', ['The technician sets off for the site']);
+box(150, 610, 250, 44, 'tech', ['The technician arrives on site']);
+box(150, 705, 250, 68, 'tech', ['The technician writes the work note', 'with photos, and fills in the test', 'form in Redadair Forms']);
+box(150, 800, 250, 44, 'tech', ['The technician and the customer sign']);
+box(150, 895, 250, 52, 'tech', ['The technician marks the visit', 'completed']);
+box(150, 1005, 250, 52, 'plain', ['Another department sends', 'the invoice to the client']);
 
 /* ---------- what Simpro records ---------- */
 box(455, 285, 270, 44, 'tl', ['Job created']);
-box(455, 385, 270, 44, 'tl', ['Technician assigned to the job']);
-box(455, 490, 270, 52, 'tl', ['Mobile status set to Travelling', '(time logged)']);
-box(455, 580, 270, 52, 'tl', ['Mobile status set to Onsite', '(time logged)']);
-box(455, 680, 270, 44, 'tl', ['Work Note, photos attached']);
-box(455, 780, 270, 52, 'tl', ['Technician and customer signatures', 'captured (time logged)']);
-box(455, 880, 270, 52, 'tl', ['Mobile status set to Completed', '(time logged)']);
+box(455, 410, 270, 44, 'tl', ['Technician assigned to the job']);
+box(455, 520, 270, 52, 'tl', ['Mobile status set to Travelling', '(time logged)']);
+box(455, 610, 270, 52, 'tl', ['Mobile status set to Onsite', '(time logged)']);
+box(455, 705, 270, 44, 'tl', ['Work Note, photos attached']);
+box(455, 800, 270, 52, 'tl', ['Technician and customer signatures', 'captured (time logged)']);
+box(455, 895, 270, 52, 'tl', ['Mobile status set to Completed', '(time logged)']);
 
 /* ---------- what the agent does ---------- */
-box(825, 385, 290, 76, 'mail', ['Email 1 to the client:', 'a technician has been assigned', 'and will visit soon']);
-box(825, 490, 290, 60, 'mail', ['Email 2 to the client:', 'the technician is on the way now']);
-box(825, 880, 290, 84, 'agent', ['Builds the service report:', 'what was done (from the work note),', 'photos and signatures, plus the AS 1851', 'test sheet from Redadair Forms']);
-box(825, 985, 290, 64, 'agent', ['Checks the report: complete, matches', 'what the technician recorded,', 'nothing added']);
-box(825, 1075, 290, 44, 'staff', ['Staff approve the report with one click']);
-box(825, 1155, 290, 60, 'mail', ['Email 3 to the client:', 'the service report']);
+box(825, 285, 290, 76, 'agent', ['Proposes a technician and a day for', 'the job. Leaves out any technician', 'who is fully booked that day.']);
+box(825, 410, 290, 76, 'mail', ['Email 1 to the client: a technician has', 'been assigned and will visit soon.', 'Staff are told in the conversation.']);
+box(825, 520, 290, 76, 'mail', ['Email 2 to the client: the technician', 'is on the way now.', 'Staff are told in the conversation.']);
+box(825, 610, 290, 52, 'agent', ['Tells staff in the conversation:', 'the technician has arrived']);
+box(825, 895, 290, 84, 'agent', ['Tells staff the visit is completed and', 'builds the service report: what was done', '(from the work note), photos, signatures,', 'plus the AS 1851 sheet from Redadair Forms']);
+box(825, 1000, 290, 64, 'agent', ['Checks the report: complete, matches', 'what the technician recorded,', 'nothing added']);
+box(825, 1088, 290, 44, 'staff', ['Staff approve the report with one click']);
+box(825, 1166, 290, 60, 'mail', ['Email 3 to the client:', 'the service report']);
 
 /* ---------- labels ---------- */
-label(635, 385, ['Trigger 1']);
-label(635, 490, ['Trigger 2']);
-label(635, 880, ['Trigger 3']);
+[285, 410, 520, 610, 895].forEach(y => label(635, y, ['Trigger']));
+label(455, 345, ['The proposed schedule goes to staff']);
 
 /* ---------- notes ---------- */
-el('rect', { x: 320, y: 950, width: 290, height: 236, rx: 9, fill: '#f7f8fa', stroke: '#6b7480', 'stroke-width': 1.2 });
-lines(334, 970, ['How it works'], 13, 700, 'start');
-let ny = 994;
+el('rect', { x: 320, y: 960, width: 290, height: 300, rx: 9, fill: '#f7f8fa', stroke: '#6b7480', 'stroke-width': 1.2 });
+lines(334, 980, ['How it works'], 13, 700, 'start');
+let ny = 1004;
 [
   ['The agent is connected to Simpro and', 'watches each job’s timeline.'],
-  ['Each trigger starts its step by itself.', 'Nobody has to press anything.'],
-  ['Emails 1 and 2 use wording that staff', 'approved beforehand, so they go out', 'straight away.'],
-  ['Email 3 carries a report the agent wrote,', 'so staff approve it first (to confirm).'],
-  ['Clients receive nothing from Redmen', 'today. These three emails are new.'],
+  ['It proposes the technician and the day.', 'A technician who is fully booked that', 'day is not proposed.'],
+  ['Staff approve the schedule first. If it is', 'not right, they change it or ask again.'],
+  ['After that, each trigger starts its step', 'by itself. Nobody has to press anything', 'until the report.'],
+  ['Staff are told in the conversation at', 'every change of the technician’s status.'],
+  ['Emails 1 and 2 use wording approved', 'beforehand. Email 3 is approved by staff', '(to confirm).'],
 ].forEach(n => {
   el('circle', { cx: 337, cy: ny, r: 2.2, fill: '#3a424d' });
   n.forEach(t => { lines(346, ny, [t], 11.5, 400, 'start'); ny += 14.5; });
   ny += 5.5;
 });
-lines(40, 1250, ['Job creation (after sales) and invoicing are shown for context only. They are not part of our process.'], 11.5, 400, 'start');
+lines(40, 1300, ['Job creation (after sales) and invoicing are shown for context only. They are not part of our process.'], 11.5, 400, 'start');
 </script>
 </body>
 </html>

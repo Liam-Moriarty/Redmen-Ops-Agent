@@ -45,6 +45,15 @@ Full text in `docs/meeting-chris-2026-12-01.md`. Most answers are "for now" work
 - **GoFormz is not used.** The technician's form is in **Redadair Forms**; access comes later. The blank AS 1851
   test sheet also comes later. This replaces "GoFormz" wherever it appears below and in the Phase 1 decision above.
 
+Follow-up answers from Fernando (1 Dec 2026), Phase 1 rules:
+- **Moving a visit:** staff approve the new date by hand. Anything that needs approval is approved by a person.
+- **No limit on moves** in Phase 1: a visit with no reply is moved again each time, until Redmen gives a limit.
+- **A moved monthly test may fall outside its period:** accepted for now.
+- **Jobs booked too late for a 2-4 week notice** (for example repairs): no advance notice. Instead a "technician is
+  on the way" message, sent when staff press notify.
+- **Replies come back by email**, to the mailbox that sent the notice (address not chosen yet).
+- **When the reminder count starts:** "after the 4 weeks are finished". Exact meaning still to pin down.
+
 ## Proposed chain (not approved yet, written before the meeting)
 | # | Step | Who does it | Crew |
 |---|---|---|---|
@@ -81,7 +90,8 @@ Answered on 1 Dec: see "Answers from the meeting with Chris" above. What is stil
 
 ### Visit notice (Row 75)
 Which visits get a notice
-- A job booked less than 14 days ahead (urgent repair, call-out): a notice straight away, or none?
+- "Technician on the way" message for late-booked jobs: who presses notify (staff, technician), where, and does the
+  client need to answer it?
 - Where is "no notices" recorded, and is it per job or per kind of job? Where is "client is leaving" recorded?
 - Not raised yet: standing arrangement, site always staffed, nobody on site, return visit, subcontractor jobs.
 
@@ -93,10 +103,8 @@ What the notice says and who gets it (ours to design now; Redmen should review t
 - Which mailbox sends it and receives the replies?
 
 Confirmation, reminders and changes
-- Are the 2 and 5 days counted from the day the notice is sent, and are they working days? Moving the visit on day 5
-  would happen 9-23 days before the visit.
-- Moving a visit: who approves the new date (it is a write to Simpro), is the client told the new date, how many times
-  can a visit be moved, and what if a monthly test would fall outside its due period?
+- From which day are the 2 and 5 days counted (the notice, or 2 weeks before the visit), and are they working days?
+- Moving a visit: is the client told the new date in a fresh notice? Does Redmen want a limit on moves?
 - A reply that is not a clear yes (new date asked, a question, out of office): who handles it?
 - Where is "confirmed" recorded (Simpro attendance template?)
 - Redmen changes the date or technician after the notice went out: is a new notice sent?

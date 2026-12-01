@@ -63,11 +63,13 @@ Edge cases settled with Fernando (1 Dec 2026):
   visit is moved 3 working days after the reminder if there is still no reply.
 - **Confirmed another way** (phone, a new email, another address): staff can mark a visit confirmed by hand.
 - Edge cases still to settle: no email on file or a bounced email; Redmen changes or cancels the visit after the
-  notice; a moved visit landing less than 2 weeks away; staff not approving in time; "yes, but..." replies;
+  notice; staff not approving in time; "yes, but..." replies;
   out-of-office replies; several open notices for one client; a late yes after the visit was moved; the client
   going on stop or opting out mid-flow.
-- **The test sheet is emailed to staff, not to the client** (Fernando, 1 Dec). Row 77 on the Master List says "sent
-  automatically to clients", so whether staff pass it on to the client is still to confirm.
+- **The test sheet is emailed to staff only; the client does not receive it** (Fernando, 1 Dec). Staff still approve
+  the sheet first. This differs from Row 77 on the Master List ("sent automatically to clients").
+- **A moved visit always gets a full notice:** the new date is picked at least 2 weeks away (Fernando left this to
+  our judgment).
 - The flowchart `site-visits-process-flowchart.pdf` (source `docs/process-flowchart.html`) shows the agreed flow.
 
 ## Proposed chain (not approved yet, written before the meeting)

@@ -31,7 +31,7 @@ We are still studying the process. Nothing is built. Next step is to finish the 
   repair; a failed test is flagged to the defect process.
 
 ## Answers from the meeting with Chris (1 Dec 2026)
-Full text in `docs/meeting-chris-2026-12-01.md`. Most answers are "for now" working rules for Phase 1.
+Full text in `docs/process-questions-2026-12-01.md`. Most answers are "for now" working rules for Phase 1.
 - **Every kind of job gets a notice**, monthly tests included, 2-4 weeks ahead. Exception: a sales quote.
 - **No notice when:** the client asked not to receive notices (can be switched off for specific jobs or for all of
   the client's jobs); the client is leaving (job still in Simpro); the job is a sales quote. Plus the known

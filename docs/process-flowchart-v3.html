@@ -100,7 +100,7 @@ path([[300, 754], [300, 794]]);
 path([[300, 870], [300, 912]]);
 path([[300, 968], [300, 1016]]);
 path([[300, 1064], [300, 1125]]);
-[285, 385, 640, 730, 832, 940, 1040].forEach(y => path([[465, y], [570, y]], true, true));
+[285, 640, 730, 832, 940, 1040].forEach(y => path([[465, y], [570, y]], true, true));
 
 /* ---------- what happens ---------- */
 box(300, 200, 330, 50, 'plain', ['Sales and the client agree on the service']);
@@ -117,7 +117,6 @@ box(300, 1160, 330, 70, 'plain', ['The client receives no report.', 'Another dep
 
 /* ---------- what Simpro records ---------- */
 box(740, 285, 340, 44, 'tl', ['System: Job created.']);
-box(740, 385, 340, 44, 'tl', ['Schedule: Attend site from 14:00 to 15:15.']);
 box(740, 640, 340, 44, 'tl', ['Mobile status set to Travelling (14:03)']);
 box(740, 730, 340, 44, 'tl', ['Mobile status set to Onsite (14:45)']);
 box(740, 832, 340, 56, 'tl', ['Work Note: the technician’s own words,', 'photos attached']);

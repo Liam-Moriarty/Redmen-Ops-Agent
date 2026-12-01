@@ -83,14 +83,14 @@ path([[500, 162], [500, 185]]);                       // booked -> gets a notice
 path([[370, 230], [262, 230]]);                       // no notice
 path([[500, 275], [500, 300]]);                       // -> 2 weeks away?
 path([[370, 345], [262, 345]]);                       // late-booked
-path([[150, 377], [150, 408]]);
+path([[150, 383], [150, 408]]);
 path([[150, 452], [150, 482]]);
 path([[40, 510], [22, 510], [22, 1150], [38, 1150]]); // on the way -> visit
 path([[500, 390], [500, 418]]);                       // -> write notice
 path([[500, 482], [500, 512]]);
 path([[500, 556], [500, 586]]);
 path([[500, 630], [500, 662]]);
-path([[360, 712], [150, 712], [150, 925]]);           // clear yes -> confirmed
+path([[360, 712], [150, 712], [150, 919]]);           // clear yes -> confirmed
 path([[640, 712], [718, 712]]);                       // anything else -> staff
 path([[500, 762], [500, 808]]);                       // no reply -> reminder
 path([[500, 872], [500, 902]]);
@@ -100,7 +100,7 @@ path([[500, 1074], [500, 1104]]);
 path([[500, 1148], [500, 1178]]);
 path([[650, 1200], [968, 1200], [968, 450], [652, 450]]); // moved -> new notice
 path([[830, 746], [830, 1052], [652, 1052]]);         // new date needed
-path([[150, 969], [150, 1006]]);
+path([[150, 975], [150, 1006]]);
 path([[150, 1078], [150, 1123]]);
 path([[150, 1177], [150, 1280]]);                     // visit -> test sheet
 path([[200, 1318], [213, 1318]]);
@@ -121,7 +121,7 @@ box(500, 450, 300, 64, 'agent', ['Writes the notice 4 weeks before the visit', '
 box(500, 534, 300, 44, 'staff', ['Approve the notice with one click']);
 box(500, 608, 300, 44, 'agent', ['Notice emailed to the client']);
 ask(500, 712, 280, 100, ['What does the', 'client reply?']);
-box(500, 840, 300, 64, 'agent', ['2 working days later: writes a reminder.', 'Staff approve it and it is emailed.']);
+box(500, 840, 300, 64, 'agent', ['2 working days later, and at least 3 working', 'days after the notice: writes a reminder.', 'Staff approve it and it is emailed.']);
 ask(500, 947, 260, 90, ['Does the client', 'reply now?']);
 box(500, 1052, 300, 44, 'agent', ['Proposes a new date for the visit']);
 box(500, 1126, 300, 44, 'staff', ['Approve the new date']);
@@ -129,10 +129,10 @@ box(500, 1200, 300, 44, 'agent', ['Visit moved in Simpro']);
 
 /* ---------- left column ---------- */
 box(150, 230, 224, 76, 'plain', ['No notice is sent:', 'a sales quote, the client asked for', 'none, the client is leaving,', 'or the job is on stop']);
-box(150, 345, 224, 64, 'plain', ['Booked too late for a notice', '(for example a repair):', 'no advance notice']);
+box(150, 345, 224, 76, 'agent', ['Booked less than 2 weeks ahead', '(for example a repair): writes a short', 'notice, emailed once staff approve.', 'No reminder, visit not moved.']);
 box(150, 430, 224, 44, 'staff', ['Press notify']);
 box(150, 510, 220, 56, 'agent', ['Client is told the technician', 'is on the way']);
-box(150, 947, 224, 44, 'client', ['Visit confirmed']);
+box(150, 947, 224, 56, 'client', ['Visit confirmed', '(by a reply, or marked by staff)']);
 box(150, 1042, 224, 72, 'agent', ['2 working days before the visit:', 'checks the date, time and technician', 'still match what the client was told.', 'Any change is flagged to staff.']);
 box(150, 1150, 224, 54, 'tech', ['Visits the site, tests,', 'and fills in the form']);
 
@@ -169,7 +169,7 @@ label(262, 698, ['A clear yes']);
 label(648, 680, ['Anything else']);
 label(514, 784, ['No reply by 2 weeks before the visit'], 'start');
 label(316, 933, ['Yes']);
-label(514, 1010, ['Still no reply 5 working days', 'after the 2-week mark'], 'start');
+label(514, 1010, ['Still no reply 3 working days', 'after the reminder'], 'start');
 label(968, 600, ['New', 'notice', 'for the', 'new', 'date'], 'end');
 label(830, 900, ['New date', 'needed']);
 label(22, 800, ['Visit', 'goes', 'ahead'], 'start');

@@ -56,6 +56,18 @@ Follow-up answers from Fernando (1 Dec 2026), Phase 1 rules:
   **working days**: reminder 2 working days later, visit moved 5 working days later if there is still no reply
   (about one week before the visit).
 
+Edge cases settled with Fernando (1 Dec 2026):
+- **Booked less than 2 weeks ahead:** the client still gets a short notice the day the job is booked (staff approve
+  it). It only informs: no reminder, the visit is not moved. The "on the way" message still goes out on the day.
+- **Minimum time to reply:** the first reminder never goes out sooner than 3 working days after the notice. The
+  visit is moved 3 working days after the reminder if there is still no reply.
+- **Confirmed another way** (phone, a new email, another address): staff can mark a visit confirmed by hand.
+- Edge cases still to settle: no email on file or a bounced email; Redmen changes or cancels the visit after the
+  notice; a moved visit landing less than 2 weeks away; staff not approving in time; "yes, but..." replies;
+  out-of-office replies; several open notices for one client; a late yes after the visit was moved; the client
+  going on stop or opting out mid-flow.
+- The flowchart `site-visits-process-flowchart.pdf` (source `docs/process-flowchart.html`) shows the agreed flow.
+
 ## Proposed chain (not approved yet, written before the meeting)
 | # | Step | Who does it | Crew |
 |---|---|---|---|

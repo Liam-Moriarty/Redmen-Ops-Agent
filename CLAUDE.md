@@ -83,6 +83,16 @@ Edge cases settled with Fernando (1 Dec 2026):
 - **A moved visit always gets a full notice:** the new date is picked at least 2 weeks away (Fernando left this to
   our judgment).
 - The flowchart `site-visits-process-flowchart.pdf` (source `docs/process-flowchart.html`) shows the agreed flow.
+- **Version 2 of the flowchart (2 Dec, draft, not agreed yet):** `site-visits-process-flowchart-v2.pdf` (source
+  `docs/process-flowchart-v2.html`). The visit notice and the service report are one flow that follows the Simpro
+  job timeline (job created, visit scheduled, Travelling, Onsite, work note and signatures, Completed, job status
+  moves on, invoicing outside). The 1 December flowchart is kept unchanged. New in version 2, each still to be
+  confirmed by Fernando:
+  - Every completed visit gets a service report for staff (work note, times, signatures); test visits add the
+    AS 1851 sheet.
+  - The Travelling step sends the "on the way" message; staff approve the wording beforehand, not each message.
+  - A visit confirmed by staff by phone (noted in the job) counts as confirmed.
+  - A return visit, or a moved visit, starts the flow again at "visit scheduled".
 
 ## Way forward (Fernando, 2 Dec 2026)
 - **Working prototype first.** We build a working prototype of the agreed flow, show it to the team for
@@ -209,4 +219,5 @@ Approval
 | 2 Dec | Flowchart compared with the documented OSA work (about 35% matches today's hand process; most of the rest is new by design). How a visit ends today recorded: progress step marked done, then invoicing by another department. |
 | 2 Dec | Learned: technicians use the Simpro app; Redmen has a start-to-finish job timeline that could trigger the agents. Timeline steps still to be collected. |
 | 2 Dec | Timeline of one real job read from screenshots and written up in `docs/simpro-structures.md`: entry kinds, the three mobile statuses, the filled attendance template. Proposed changes to the triggers noted, not agreed yet. |
+| 2 Dec | Flowchart version 2 drafted as a separate file: notice and service report as one flow on the Simpro timeline. Waiting for Fernando's review. |
 | 2 Dec | Next: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

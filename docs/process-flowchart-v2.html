@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site Visits Process v2</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  svg { display: block; width: 210mm; height: 296.5mm; }
+  text { font-family: "Segoe UI", Arial, Helvetica, sans-serif; fill: #1b1f24; }
+</style>
+</head>
+<body>
+<svg id="c" viewBox="0 0 1000 1412" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a424d"/>
+    </marker>
+  </defs>
+</svg>
+<script>
+const svg = document.getElementById('c');
+const NS = 'http://www.w3.org/2000/svg';
+const COL = {
+  tl:     { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.6 },
+  agent:  { fill: '#dbe9fb', stroke: '#2f6fbd' },
+  staff:  { fill: '#fde9c4', stroke: '#b9770e' },
+  client: { fill: '#d9f0dc', stroke: '#2e8540' },
+  plain:  { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
+  ask:    { fill: '#ffffff', stroke: '#3a424d' },
+};
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function lines(x, y, arr, size, weight, anchor) {
+  const lh = size * 1.25;
+  const y0 = y - ((arr.length - 1) * lh) / 2;
+  arr.forEach((t, i) => {
+    const e = el('text', { x, y: y0 + i * lh, 'font-size': size, 'font-weight': weight || 400,
+      'text-anchor': anchor || 'middle', 'dominant-baseline': 'central' });
+    e.textContent = t;
+  });
+}
+function box(x, y, w, h, kind, arr) {
+  const c = COL[kind];
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: kind === 'tl' ? h / 2 > 20 ? 20 : h / 2 : 7,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
+  lines(x, y, arr, 12.5, kind === 'tl' ? 600 : 400);
+}
+function ask(x, y, w, h, arr) {
+  const c = COL.ask;
+  el('polygon', { points: `${x},${y - h / 2} ${x + w / 2},${y} ${x},${y + h / 2} ${x - w / 2},${y}`,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': 1.6 });
+  lines(x, y, arr, 12.5, 600);
+}
+function path(pts, dashed, noArrow) {
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  const a = { d, fill: 'none', stroke: '#3a424d', 'stroke-width': 1.5,
+    'stroke-linejoin': 'round', 'stroke-dasharray': dashed ? '5 4' : 'none' };
+  if (!noArrow) a['marker-end'] = 'url(#arrow)';
+  el('path', a);
+}
+function label(x, y, arr, anchor) {
+  const w = Math.max(...arr.map(t => t.length)) * 6.1 + 8, h = arr.length * 14 + 4;
+  const x0 = anchor === 'start' ? x - 4 : anchor === 'end' ? x - w + 4 : x - w / 2;
+  el('rect', { x: x0, y: y - h / 2, width: w, height: h, fill: '#fff' });
+  lines(x, y, arr, 11.5, 600, anchor);
+}
+function band(y, h, title) {
+  el('rect', { x: 214, y, width: 752, height: h, rx: 9, fill: '#f7f8fa', stroke: '#c9ced6', 'stroke-width': 1.1 });
+  lines(228, y + 15, [title], 13, 700, 'start');
+}
+
+/* ---------- title and key ---------- */
+lines(40, 40, ['Site visits: the whole process (version 2)'], 25, 700, 'start');
+lines(40, 66, ['The visit notice and the service report as one flow, following the Simpro job timeline.'], 12.5, 400, 'start');
+lines(40, 83, ['Draft of 2 December 2026, not agreed yet. The 1 December flowchart is kept as it was.'], 12.5, 400, 'start');
+el('rect', { x: 612, y: 12, width: 360, height: 94, rx: 9, fill: '#fff6d6', stroke: '#b9770e', 'stroke-width': 1.4 });
+lines(626, 29, ['Phase 1 only'], 13.5, 700, 'start');
+['No real connection to Simpro yet. The records follow',
+ 'the Simpro structure and the real working process of',
+ 'the OSA (Operations Support Associate). Every email',
+ 'goes to one test mailbox, never to a real client.'].forEach((t, i) => lines(626, 48 + i * 14.5, [t], 11.5, 400, 'start'));
+const key = [[40, 'tl', 'Simpro timeline step'], [205, 'agent', 'Agent'], [285, 'staff', 'Staff'],
+  [360, 'client', 'Client'], [440, 'ask', 'Question'], [535, 'plain', 'Note']];
+key.forEach(k => {
+  const c = COL[k[1]];
+  el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
+    'stroke-width': c.sw ? 2.2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
+  lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
+});
+
+/* ---------- stage backgrounds ---------- */
+band(135, 768, '1. Before the visit: the visit notice');
+band(908, 142, '2. On the day of the visit');
+band(1058, 240, '3. After the visit: the service report');
+lines(110, 148, ['Simpro job timeline'], 12.5, 700);
+
+/* ---------- arrows (drawn first, under the boxes) ---------- */
+// timeline spine
+path([[110, 200], [110, 236]]);                        // job created -> visit scheduled
+path([[18, 262], [8, 262], [8, 966], [18, 966]]);      // visit goes ahead without the full notice
+path([[110, 735], [110, 757]]);                        // confirmed -> check
+path([[110, 847], [110, 942]]);                        // check -> travelling
+path([[110, 990], [110, 1006]]);                       // travelling -> onsite
+path([[110, 1042], [110, 1088]]);                      // onsite -> work note
+path([[110, 1136], [110, 1152]]);                      // work note -> completed
+path([[110, 1200], [110, 1307]]);                      // completed -> another visit?
+// before the visit
+path([[202, 262], [300, 262]]);                        // visit scheduled -> gets a notice?
+path([[550, 262], [650, 262]]);                        // no notice
+path([[425, 305], [425, 329]]);                        // -> 2 weeks away?
+path([[550, 372], [650, 372]]);                        // booked late
+path([[425, 415], [425, 439]]);                        // -> write notice
+path([[425, 507], [425, 529]]);
+path([[425, 569], [425, 591]]);
+path([[425, 631], [425, 652]]);
+path([[570, 611], [650, 611]], true);                  // no working email
+path([[290, 697], [202, 697]]);                        // yes -> confirmed
+path([[560, 697], [650, 697]]);                        // no reply -> reminder
+path([[425, 742], [425, 773]]);                        // another kind of reply -> staff
+path([[570, 807], [650, 807]]);                        // new date needed
+path([[800, 735], [800, 785]]);                        // still no reply -> new date
+path([[800, 829], [800, 849]]);
+path([[950, 873], [975, 873]], false, true);           // moved -> joins the line back to "visit scheduled"
+// on the day
+path([[202, 966], [280, 966]]);
+path([[202, 1024], [280, 1024]]);
+// after the visit
+path([[202, 1176], [235, 1176]]);
+path([[445, 1176], [485, 1176]]);
+path([[695, 1176], [735, 1176]]);
+path([[840, 1216], [840, 1232]]);
+path([[735, 1260], [695, 1260]]);
+// the end of the job, and the way back for another visit
+path([[210, 1345], [250, 1345]]);
+path([[440, 1345], [480, 1345]]);
+path([[110, 1383], [110, 1398], [975, 1398], [975, 212], [160, 212], [160, 236]]);
+
+/* ---------- timeline spine (left column) ---------- */
+box(110, 180, 184, 40, 'tl', ['Job created']);
+box(110, 262, 184, 52, 'tl', ['Visit scheduled', '(date, time, technician)']);
+box(110, 697, 184, 76, 'client', ['Visit confirmed:', 'the client replied, or', 'staff confirmed by phone', 'and noted it in the job']);
+box(110, 802, 184, 90, 'agent', ['2 working days before:', 'checks the date and the', 'technician still match what', 'the client was told. Changes', 'are flagged to staff.']);
+box(110, 966, 184, 48, 'tl', ['Travelling', '(set by the technician)']);
+box(110, 1024, 184, 36, 'tl', ['Onsite']);
+box(110, 1112, 184, 48, 'tl', ['Work note, photos', 'and signatures']);
+box(110, 1176, 184, 48, 'tl', ['Completed', '(this visit is finished)']);
+ask(110, 1345, 200, 76, ['Is another', 'visit needed?']);
+
+/* ---------- rules ---------- */
+el('rect', { x: 18, y: 338, width: 184, height: 284, rx: 9, fill: '#f7f8fa', stroke: '#6b7480', 'stroke-width': 1.2 });
+lines(30, 358, ['Rules for now'], 13, 700, 'start');
+let ry = 381;
+[
+  ['Every kind of job gets a', 'notice, monthly tests', 'included.'],
+  ['Nothing goes to a client', 'and nothing changes in', 'Simpro without staff', 'approval.'],
+  ['A yes at any time', 'confirms the visit.'],
+  ['Working days leave out', 'weekends and NSW', 'public holidays.'],
+  ['No limit yet on how many', 'times a visit is moved.'],
+].forEach(rule => {
+  el('circle', { cx: 31, cy: ry, r: 2.2, fill: '#3a424d' });
+  rule.forEach(t => { lines(39, ry, [t], 11.5, 400, 'start'); ry += 14.5; });
+  ry += 5.5;
+});
+
+/* ---------- 1. before the visit ---------- */
+ask(425, 262, 250, 86, ['Does this job', 'get a notice?']);
+ask(425, 372, 250, 86, ['Is the visit at least', '2 weeks away?']);
+box(425, 473, 290, 68, 'agent', ['Writes the notice 4 weeks before the visit,', 'or the day it is booked if that is later:', 'date, technician, wording for the job type']);
+box(425, 549, 290, 40, 'staff', ['Approve the notice with one click']);
+box(425, 611, 290, 40, 'agent', ['Notice emailed to the client']);
+ask(425, 697, 270, 90, ['Is the visit', 'confirmed?']);
+box(425, 807, 290, 68, 'staff', ['The agent shows the reply with a suggested', 'next step. Staff answer the client', 'or ask for a new date.']);
+
+box(800, 262, 300, 62, 'plain', ['No notice is sent: a sales quote, the client', 'asked for none, the client is leaving,', 'or the job is on stop']);
+box(800, 372, 300, 76, 'agent', ['Booked less than 2 weeks ahead (for example', 'a call-out): writes a short notice, emailed', 'once staff approve. No reminder, and the', 'visit is not moved.']);
+box(800, 483, 300, 76, 'agent', ['Any time after the notice, if the schedule', 'changes or is cancelled in Simpro: writes a', 'corrected notice or a cancellation the same', 'day. Staff approve it.']);
+box(800, 611, 300, 60, 'staff', ['No working email for the client: staff are', 'told straight away. No reminder, and the', 'visit is not moved.']);
+box(800, 697, 300, 76, 'agent', ['No reply 2 weeks before the visit: 2 working', 'days later (and at least 3 after the notice)', 'writes a reminder that says the visit may be', 'moved. Staff approve it and it is emailed.']);
+box(800, 807, 300, 44, 'agent', ['Proposes a new date, at least 2 weeks away']);
+box(800, 873, 300, 48, 'staff', ['Approve the new date. The visit is then', 'moved in Simpro.']);
+
+/* ---------- 2. on the day ---------- */
+box(425, 966, 290, 64, 'agent', ['Client is told the technician is on the way.', 'Staff approve the wording beforehand.', 'Sent once for each visit.']);
+box(425, 1024, 290, 36, 'agent', ['Keeps the arrival time for the report']);
+box(800, 984, 300, 64, 'plain', ['Proposed: the Travelling step sends the', 'message. Before, staff were to press', 'notify.']);
+
+/* ---------- 3. after the visit ---------- */
+box(340, 1176, 210, 80, 'agent', ['Builds the service report', 'for that visit: work note,', 'times and signatures. Test', 'visits add the AS 1851 sheet.']);
+box(590, 1176, 210, 80, 'agent', ['Checks the report:', 'complete, matches what the', 'technician recorded,', 'nothing added']);
+box(840, 1176, 210, 80, 'staff', ['Approve the report', 'with one click']);
+box(840, 1260, 210, 56, 'agent', ['Report emailed to staff.', 'The client receives nothing.']);
+box(590, 1260, 210, 56, 'agent', ['Any fault or failed test is', 'flagged for the defect process']);
+box(340, 1260, 210, 56, 'plain', ['Proposed: every visit gets a', 'report, not only test visits.']);
+
+/* ---------- the end of the job ---------- */
+box(345, 1345, 190, 56, 'tl', ['Job status moves on', 'in Simpro']);
+box(610, 1345, 260, 56, 'plain', ['Another department creates the invoice', '(outside this process)']);
+lines(756, 1338, ['Invoicing follows the job status,'], 11.5, 400, 'start');
+lines(756, 1353, ['not the Completed step.'], 11.5, 400, 'start');
+
+/* ---------- arrow labels ---------- */
+label(14, 312, ['No notice or short notice:', 'the visit goes ahead'], 'start');
+label(600, 262, ['No']);
+label(439, 317, ['Yes'], 'start');
+label(600, 372, ['No']);
+label(439, 427, ['Yes'], 'start');
+label(246, 697, ['Yes']);
+label(605, 697, ['No', 'reply']);
+label(439, 757, ['Another kind of reply'], 'start');
+label(610, 807, ['New', 'date']);
+label(814, 760, ['Still no reply 3 working', 'days after the reminder'], 'start');
+label(992, 427, ['Starts', 'again'], 'end');
+label(230, 1345, ['No']);
+label(560, 1398, ['Yes: a new visit is scheduled and the flow starts again']);
+</script>
+</body>
+</html>

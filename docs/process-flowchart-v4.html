@@ -96,7 +96,7 @@ path([[150, 739], [150, 778]]);
 path([[150, 822], [150, 869]]);
 path([[150, 921], [150, 979]]);
 [285, 520, 610, 705, 800, 895].forEach(y => path([[275, y], [320, y]], true, true));
-[285, 410, 520, 610, 895].forEach(y => path([[590, y], [680, y]]));   // triggers
+[285, 410, 520, 610, 705, 895].forEach(y => path([[590, y], [680, y]]));   // triggers
 path([[825, 937], [825, 968]]);
 path([[825, 1032], [825, 1066]]);
 path([[825, 1110], [825, 1136]]);
@@ -126,13 +126,14 @@ box(825, 285, 290, 76, 'agent', ['Proposes a technician and a day for the', 'job
 box(825, 410, 290, 76, 'mail', ['Email 1 to the client: a technician has', 'been assigned and will visit soon.', 'Staff are told in the conversation.']);
 box(825, 520, 290, 76, 'mail', ['Email 2 to the client: the technician', 'is on the way now.', 'Staff are told in the conversation.']);
 box(825, 610, 290, 52, 'agent', ['Tells staff in the conversation:', 'the technician has arrived']);
-box(825, 895, 290, 84, 'agent', ['Tells staff the visit is completed and', 'builds the service report: what was done', '(from the work note), photos, signatures,', 'plus the AS 1851 sheet from Redadair Forms']);
+box(825, 705, 290, 76, 'agent', ['Gets the technician’s work note and', 'photos, shows them to staff in the', 'conversation and keeps them for the report']);
+box(825, 895, 290, 84, 'agent', ['Tells staff the visit is completed and', 'builds the service report from the note', 'and photos it kept, the signatures, and', 'the AS 1851 sheet from Redadair Forms']);
 box(825, 1000, 290, 64, 'agent', ['Checks the report: complete, matches', 'what the technician recorded,', 'nothing added']);
 box(825, 1088, 290, 44, 'staff', ['Staff approve the report with one click']);
 box(825, 1166, 290, 60, 'mail', ['Email 3 to the client:', 'the service report']);
 
 /* ---------- labels ---------- */
-[285, 410, 520, 610, 895].forEach(y => label(635, y, ['Trigger']));
+[285, 410, 520, 610, 705, 895].forEach(y => label(635, y, ['Trigger']));
 label(455, 345, ['The proposed schedule goes to staff']);
 
 /* ---------- notes ---------- */

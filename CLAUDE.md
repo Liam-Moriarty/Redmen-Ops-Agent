@@ -53,6 +53,9 @@ three points. Each trigger starts its step by itself.
   the proposed schedule first**; only then is the technician assigned in Simpro. That assignment is trigger 1.
 - **Staff are told in the conversation** at every change of the technician's status (assigned, Travelling, Onsite,
   Completed), read from the technician's logs.
+- **Work note and photos (Fernando, 2 Dec):** when the technician adds the work note, the agent gets the note and
+  its photos, shows them to staff in the conversation, and keeps them so they go into the service report built
+  after "Completed".
 - Not decided yet for scheduling: where absence and leave are recorded (Simpro or elsewhere), so the made-up
   records can copy it; what "fully booked" means (hours or number of jobs per day); and whether the
   proposal also weighs what the OSA weighs today (kind of job and skills, subcontractor for plumbing and

@@ -108,6 +108,9 @@ Edge cases settled with Fernando (1 Dec 2026):
 - Host Python is 3.15, which ADK does not support: always run Python in containers (3.12).
 
 ## Useful references
+- `docs/simpro-structures.md`: the Simpro record structures (field names, value lists, example JSON) for schedules,
+  jobs, sites, contacts, customers, technicians, assets and test results, from the Simpro developer documentation.
+  The made-up Phase 1 records must follow it.
 - `..\starter-project`: working visit-notice drafter, review loop (`agents/signals_agent/review_loop.py`),
   checklist (`signals/visit_check.py`), MCP server pattern, Docker stack.
 - `..\cp-cr-sandbox` (branch `agent-sandbox`): the Hub copy; our Signals Captain in `agents/signals_captain/` shows how a

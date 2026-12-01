@@ -8,52 +8,52 @@ Project: Site Visits Captain (rows 75 and 77 of the DS Projects Master List)
 1. When the operations team advises clients, is it only for technician site visits, or also for repairs,
    product deliveries and other work? Which kinds of job get a notice?
 
-   Answer:
+   Answer: for now all of the jobs will get notice.
 
 2. Do the monthly required tests also get a 2-4 week notice?
 
-   Answer:
+   Answer: yes 2-4 week
 
 3. Must every client get the notices, or can they be turned off for a client who finds them a nuisance?
    (Do clients ever ask to stop receiving them?)
 
-   Answer:
+   Answer: they can be turn off for specific jobs and also all of the jobs will not get notified
 
 4. Are there other cases where no notice must go out?
    (Known so far: jobs marked "CLIENT ON STOP / DO NOT SCHEDULE".)
 
-   Answer:
+   Answer: for now below is to be followed;
+   1. the client asked not to receive notices
+   2. the job is still in Simpro but the client is leaving.
+   3. such as a sales quote.
 
 5. How are notices sent: email, phone, WhatsApp or similar?
 
-   Answer:
+   Answer: for now let's use email (gmail)
 
 6. How does the client confirm?
 
-   Answer:
+   Answer: first today by replying yes or anything that the users confirms it.
 
 7. If the client does not reply: after how many days is a reminder sent, how many reminders, and if there is
    still no confirmation is the visit moved or does it go ahead?
 
-   Answer:
+   Answer: we will remind in 2 days and in the 5th day no response we will moved the visit on the available date.
 
 ## Service reports (row 77)
 
 8. After a monthly test today, does the client receive anything from Redmen?
    If yes, who sends it and can we see one?
 
-   Answer:
+   Answer: the technician only confirms that it visited the result if pass/fail notes of result the client will not see it.
 
 ## What we need from Redmen
 
-- [ ] A blank AS 1851 test sheet (the agent's main job is to fill this sheet in correctly)
-- [ ] A filled-in test sheet, to see how pass / fail results are written
-- [ ] The GoFormz form the technician fills in on site
+- [ ] A blank AS 1851 test sheet (the agent's main job is to fill this sheet in correctly) - we will have access on this later on
+- [ ] A filled-in test sheet, to see how pass / fail results are written - already answer on 2
+- [ ] The GoFormz form the technician fills in on site - answer: we will not use goformz we will use redadair forms that we will have access later on
 
 ## Optional, if there is time
 
-- Who approves the notices before they go out, and roughly how many go out each week?
-- Can we see a real notice letter and two or three client replies?
-
-## Notes from the meeting
-
+- Who approves the notices before they go out, and roughly how many go out each week? - answer for now we will have make the staff to approve it.
+- Can we see a real notice letter and two or three client replies? - we will create our own notice letter that's answerable on email by the user.

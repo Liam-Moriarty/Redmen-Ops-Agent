@@ -30,7 +30,22 @@ We are still studying the process. Nothing is built. Next step is to finish the 
 - **Working assumption, to confirm with Redmen:** the test sheet goes out after the visit and does not wait for a
   repair; a failed test is flagged to the defect process.
 
-## Proposed chain (not approved yet)
+## Answers from the meeting with Chris (1 Dec 2026)
+Full text in `docs/meeting-chris-2026-12-01.md`. Most answers are "for now" working rules for Phase 1.
+- **Every kind of job gets a notice**, monthly tests included, 2-4 weeks ahead. Exception: a sales quote.
+- **No notice when:** the client asked not to receive notices (can be switched off for specific jobs or for all of
+  the client's jobs); the client is leaving (job still in Simpro); the job is a sales quote. Plus the known
+  "CLIENT ON STOP / DO NOT SCHEDULE".
+- **Sent by email (Gmail).** We write our own notice letter; the client answers it by replying to the email.
+- **Confirmation:** the client replies "yes" or anything that confirms. The agent reads the free-text reply.
+- **No reply:** a reminder after 2 days; still no reply on day 5: the visit is moved to an available date.
+- **Approval:** staff approve the notices (which staff, and how many notices a week, not said).
+- **Service report today: the client receives nothing.** The technician only records that the visit happened and
+  the pass / fail result with notes. So Row 77 is a new service, not a copy of a hand process.
+- **GoFormz is not used.** The technician's form is in **Redadair Forms**; access comes later. The blank AS 1851
+  test sheet also comes later. This replaces "GoFormz" wherever it appears below and in the Phase 1 decision above.
+
+## Proposed chain (not approved yet, written before the meeting)
 | # | Step | Who does it | Crew |
 |---|---|---|---|
 | 1 | Find booked visits 14-28 days ahead | Agent, daily | Visit watch |
@@ -62,48 +77,47 @@ We are still studying the process. Nothing is built. Next step is to finish the 
 ## Open questions
 Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
 
-The question list for the meeting with Chris on 1 Dec 2026 is in `docs/meeting-chris-2026-12-01.md`.
+Answered on 1 Dec: see "Answers from the meeting with Chris" above. What is still open:
 
 ### Visit notice (Row 75)
 Which visits get a notice
-- Which kinds of Simpro job get a notice: all, or only some (testing, Lev 1 / Lev 2 service, annual detector test,
-  flow test, repairs, passive, AFSS audit)?
-- Does every monthly AS 1851 test visit get a 2-4 week notice, or only the bigger ones (six-monthly, annual)?
-- A job booked less than 14 days ahead: a notice straight away, or none?
-- When must no notice go out? Known: "CLIENT ON STOP / DO NOT SCHEDULE". Others to check: client opted out, standing
-  arrangement, site always staffed, nobody on site, return visit, contract ended.
+- A job booked less than 14 days ahead (urgent repair, call-out): a notice straight away, or none?
+- Where is "no notices" recorded, and is it per job or per kind of job? Where is "client is leaving" recorded?
+- Not raised yet: standing arrangement, site always staffed, nobody on site, return visit, subcontractor jobs.
 
-What the notice says and who gets it (not walked through with Fernando yet)
-- The exact wording and layout used today. Does it change by job type (alarms sounding, water isolated)?
-- Is the arrival window always booked time -15 / +45 min (the figure comes from AFSS audits)?
+What the notice says and who gets it (ours to design now; Redmen should review the wording)
+- Does the wording change by job type (alarms sounding, water isolated)?
+- Arrival window: booked time -15 / +45 min (figure from AFSS audits), or something else?
 - Is the technician named? What if a subcontractor attends?
 - Which Simpro contact receives it (customer, site contact, building manager)? What if there is no email?
-- How it is sent: email, GoFormz PDF attached, or a GoFormz link.
+- Which mailbox sends it and receives the replies?
 
-Confirmation, reminders and changes (not walked through yet)
-- How the client confirms (email reply, GoFormz, phone), where the reply lands (TeamInbox / Zoho) and where
-  "confirmed" is recorded (Simpro attendance template?).
-- Reminder after how many days, and how many reminders?
-- Still not confirmed 2 working days before: go ahead, phone, or move the visit?
-- Client asks for a new date: who rebooks in Simpro?
+Confirmation, reminders and changes
+- Are the 2 and 5 days counted from the day the notice is sent, and are they working days? Moving the visit on day 5
+  would happen 9-23 days before the visit.
+- Moving a visit: who approves the new date (it is a write to Simpro), is the client told the new date, how many times
+  can a visit be moved, and what if a monthly test would fall outside its due period?
+- A reply that is not a clear yes (new date asked, a question, out of office): who handles it?
+- Where is "confirmed" recorded (Simpro attendance template?)
 - Redmen changes the date or technician after the notice went out: is a new notice sent?
+- Is the readiness check 2 working days before the visit still wanted?
 
 Approval
-- Who approves in the Hub: the OSA? One OSA or several? How many notices per day or week?
+- Which staff approve (OSA?), and how many notices per week? Every job each month may be too many to approve one by one.
 
 ### Service report (Row 77)
-- How are AS 1851 test sheets made and sent today, and by whom? Who approves them in the Hub?
-- Is the test sheet a separate document, or the GoFormz form exported as a PDF?
-- How does Redmen handle a failed test today (same-day report, DARN, fixed on the spot)?
+- Is the client to receive the AS 1851 test sheet from now on (Row 77 says yes; today they receive nothing)?
+- What the sheet looks like: waits for the blank AS 1851 sheet and Redadair Forms access.
+- How does Redmen handle a failed test today (same-day report, DARN, fixed on the spot)? Who approves the sheet?
 
 ### To collect
-- A real client notice letter (blank + filled, one per job type if they differ) and 3-5 real client replies.
+- The blank AS 1851 test sheet and access to Redadair Forms (form field names). Promised for later.
 - A real Simpro job (schedule, site, contacts) and a filled attendance template.
 - The full "SEE NOTE 1-42" text of the Redmen Operations workflow.
-- A blank and a filled AS 1851 monthly test sheet (fire detection, sprinklers) and the GoFormz test form (field names).
 
 ## Progress
 | Date | Done |
 |---|---|
 | 30 Nov | Project folder created; background notes copied; decisions above recorded. No code. |
 | 30 Nov | Study of the visit notice: questions for Redmen listed under Open questions. Service report study started. |
+| 1 Dec | Meeting with Chris held; answers recorded and the open questions cut down to what is still unknown. |

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site Visits: How a Job Runs Today</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  svg { display: block; width: 210mm; height: 296.5mm; }
+  text { font-family: "Segoe UI", Arial, Helvetica, sans-serif; fill: #1b1f24; }
+</style>
+</head>
+<body>
+<svg id="c" viewBox="0 0 1000 1412" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a424d"/>
+    </marker>
+  </defs>
+</svg>
+<script>
+const svg = document.getElementById('c');
+const NS = 'http://www.w3.org/2000/svg';
+const COL = {
+  tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
+  staff: { fill: '#fde9c4', stroke: '#b9770e' },
+  tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
+  plain: { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
+  ask:   { fill: '#ffffff', stroke: '#3a424d' },
+};
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function lines(x, y, arr, size, weight, anchor) {
+  const lh = size * 1.25;
+  const y0 = y - ((arr.length - 1) * lh) / 2;
+  arr.forEach((t, i) => {
+    const e = el('text', { x, y: y0 + i * lh, 'font-size': size, 'font-weight': weight || 400,
+      'text-anchor': anchor || 'middle', 'dominant-baseline': 'central' });
+    e.textContent = t;
+  });
+}
+function box(x, y, w, h, kind, arr) {
+  const c = COL[kind];
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: kind === 'tl' ? Math.min(h / 2, 18) : 7,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
+  lines(x, y, arr, 12.5);
+}
+function ask(x, y, w, h, arr) {
+  const c = COL.ask;
+  el('polygon', { points: `${x},${y - h / 2} ${x + w / 2},${y} ${x},${y + h / 2} ${x - w / 2},${y}`,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': 1.6 });
+  lines(x, y, arr, 12.5, 600);
+}
+function path(pts, dashed, noArrow) {
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  const a = { d, fill: 'none', stroke: dashed ? '#6b7480' : '#3a424d', 'stroke-width': 1.5,
+    'stroke-linejoin': 'round', 'stroke-dasharray': dashed ? '3 4' : 'none' };
+  if (!noArrow) a['marker-end'] = 'url(#arrow)';
+  el('path', a);
+}
+function label(x, y, arr, anchor) {
+  const w = Math.max(...arr.map(t => t.length)) * 6.1 + 8, h = arr.length * 14 + 4;
+  const x0 = anchor === 'start' ? x - 4 : anchor === 'end' ? x - w + 4 : x - w / 2;
+  el('rect', { x: x0, y: y - h / 2, width: w, height: h, fill: '#fff' });
+  lines(x, y, arr, 11.5, 600, anchor);
+}
+
+/* ---------- title and key ---------- */
+lines(40, 40, ['Site visits: how a job runs today'], 25, 700, 'start');
+lines(40, 66, ['As described by the OSA (Operations Support Associate) and seen on one real Simpro job.'], 12.5, 400, 'start');
+lines(40, 83, ['Written on 2 December 2026. This replaces the earlier flowcharts.'], 12.5, 400, 'start');
+const key = [[40, 'staff', 'OSA and office staff'], [205, 'tech', 'Technician'], [305, 'tl', 'Simpro timeline entry'],
+  [475, 'ask', 'Question'], [570, 'plain', 'Outside our process']];
+key.forEach(k => {
+  const c = COL[k[1]];
+  el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
+    'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
+  lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
+});
+lines(300, 152, ['What happens'], 13.5, 700);
+lines(740, 152, ['What Simpro records on the job timeline'], 13.5, 700);
+
+/* ---------- frame: inside our process ---------- */
+el('rect', { x: 60, y: 335, width: 890, height: 760, rx: 10, fill: '#f7f8fa', stroke: '#6b7480',
+  'stroke-width': 1.3, 'stroke-dasharray': '6 5' });
+
+/* ---------- arrows (drawn first, under the boxes) ---------- */
+path([[300, 225], [300, 263]]);
+path([[300, 307], [300, 357]]);
+path([[300, 413], [300, 450]]);
+path([[300, 550], [300, 616]]);                       // no: nothing sent
+path([[450, 500], [570, 500]]);                       // yes: client asked
+path([[740, 538], [740, 588], [304, 588]]);           // rejoin
+path([[300, 664], [300, 706]]);
+path([[300, 754], [300, 794]]);
+path([[300, 870], [300, 912]]);
+path([[300, 968], [300, 1016]]);
+path([[300, 1064], [300, 1125]]);
+[285, 385, 640, 730, 832, 940, 1040].forEach(y => path([[465, y], [570, y]], true, true));
+
+/* ---------- what happens ---------- */
+box(300, 200, 330, 50, 'plain', ['Sales and the client agree on the service']);
+box(300, 285, 330, 44, 'staff', ['The job is created in Simpro']);
+box(300, 385, 330, 56, 'staff', ['The OSA gets the job and schedules', 'a technician for the visit']);
+ask(300, 500, 300, 100, ['Did the client ask to be', 'told before the visit?']);
+box(740, 500, 340, 76, 'staff', ['The client is contacted the way they asked,', 'for example a phone call 30 minutes before', 'the technician sets off']);
+box(300, 640, 330, 48, 'tech', ['The technician sets off for the site']);
+box(300, 730, 330, 48, 'tech', ['The technician arrives on site']);
+box(300, 832, 330, 76, 'tech', ['The technician writes the work note:', 'what was done, what was fixed, anything', 'left to do, with photos']);
+box(300, 940, 330, 56, 'tech', ['The technician and the customer sign', 'on the technician’s device']);
+box(300, 1040, 330, 48, 'tech', ['The technician marks the visit completed']);
+box(300, 1160, 330, 70, 'plain', ['The client receives no report.', 'Another department sends the invoice', 'directly to the client.']);
+
+/* ---------- what Simpro records ---------- */
+box(740, 285, 340, 44, 'tl', ['System: Job created.']);
+box(740, 385, 340, 44, 'tl', ['Schedule: Attend site from 14:00 to 15:15.']);
+box(740, 640, 340, 44, 'tl', ['Mobile status set to Travelling (14:03)']);
+box(740, 730, 340, 44, 'tl', ['Mobile status set to Onsite (14:45)']);
+box(740, 832, 340, 56, 'tl', ['Work Note: the technician’s own words,', 'photos attached']);
+box(740, 940, 340, 56, 'tl', ['Technician signature captured (15:00)', 'Customer signature captured (15:02)']);
+box(740, 1040, 340, 44, 'tl', ['Mobile status set to Completed (15:06)']);
+
+/* ---------- labels ---------- */
+label(340, 335, ['Inside our process: from the OSA getting the job to the visit marked completed'], 'start');
+label(510, 500, ['Yes']);
+label(314, 568, ['No: nothing is sent to the client'], 'start');
+
+/* ---------- notes ---------- */
+lines(575, 1136, ['Also worth knowing'], 13, 700, 'start');
+let ny = 1158;
+[
+  ['Every timeline entry carries the person’s name,', 'the date and the time.'],
+  ['The times shown are from one real job', '(November 2024).'],
+  ['That job had a second visit two days later', 'by another technician.'],
+].forEach(n => {
+  el('circle', { cx: 580, cy: ny, r: 2.2, fill: '#3a424d' });
+  n.forEach(t => { lines(589, ny, [t], 11.5, 400, 'start'); ny += 14.5; });
+  ny += 5.5;
+});
+lines(40, 1290, ['Job creation (after sales) and invoicing are shown for context only. They are not part of our process.'], 11.5, 400, 'start');
+lines(40, 1307, ['The agent’s part is not drawn yet: this chart shows only how the work runs today.'], 11.5, 400, 'start');
+</script>
+</body>
+</html>

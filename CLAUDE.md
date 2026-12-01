@@ -14,10 +14,38 @@ This is a **new project**, separate from `..\starter-project` (the Signals agent
 process and the systems are in `docs/redadair-notes.md` (copied from the starter project on 30 Nov 2026).
 
 ## Status: study first, no code yet
-The study is closed for now (2 Dec). Nothing is built. Next step is to agree a design for a working prototype, then
-plan and build it. The open questions below are picked up after the team has seen the prototype.
+Nothing is built. On 2 Dec the OSA described how a job really runs, and it differs from what we had designed.
+**The section "How a job runs today" below is now the starting point.** The agent's part has to be designed again
+on top of it; then plan and build a working prototype.
+
+## How a job runs today (OSA, told to Fernando, 2 Dec 2026) - current starting point
+Flowchart: `site-visits-process-flowchart-v3.pdf` (source `docs/process-flowchart-v3.html`). **It replaces the two
+earlier flowcharts** (1 Dec and version 2), which Fernando said to forget. Their files are still in the folder.
+Where anything further down this file conflicts with this section, this section wins.
+
+1. Sales and the client agree on the service, and the job is created in Simpro. **Not part of our process**
+   (context only). Jobs are not created by the client.
+2. The OSA gets the job and schedules a technician for the visit.
+3. **No notification is sent to the client unless the client asked for one**, in the way they asked (for example
+   "call me 30 minutes before you set off").
+4. The technician sets mobile status to **Travelling** (time logged).
+5. The technician arrives: mobile status **Onsite** (time logged).
+6. The technician writes the **work note**: what was done, what was fixed, anything left to do, with photos.
+7. The customer and the technician **sign**.
+8. The technician sets mobile status to **Completed**.
+9. **The client receives no report.** They receive the invoice directly from another department. **Invoicing is
+   not part of our process.**
+
+What this leaves open (not decided; to settle with Fernando before designing the agent's part):
+- This conflicts with the Master List and the 1 Dec meeting with Chris (every job gets a notice 2 to 4 weeks ahead).
+  What should the agent do about notices now: only the on-request contact, or still the advance notice?
+- With no report going to the client, what does the agent make after "Completed", and for whom?
+- Who makes the on-request contact (OSA or technician), and where is the client's request recorded?
 
 ## Decided so far (Fernando, 30 Nov 2026)
+Note (2 Dec): the project-level decisions here still stand (one Captain, stack, Phase 1 made-up records, approval
+by a person). The notice and report rules in the sections that follow were written before the OSA's description
+and are kept as history until the agent's part is designed again.
 - **"Fully agentic" = the agent does all the work; a person approves anything that goes to a client with one click.**
   This follows the Hub's rule (nothing is sent to a client and nothing is written to Simpro without a person's approval).
 - **One new Captain** for the visit chain, with crews as needed. It is not part of the Signals Captain.
@@ -220,4 +248,5 @@ Approval
 | 2 Dec | Learned: technicians use the Simpro app; Redmen has a start-to-finish job timeline that could trigger the agents. Timeline steps still to be collected. |
 | 2 Dec | Timeline of one real job read from screenshots and written up in `docs/simpro-structures.md`: entry kinds, the three mobile statuses, the filled attendance template. Proposed changes to the triggers noted, not agreed yet. |
 | 2 Dec | Flowchart version 2 drafted as a separate file: notice and service report as one flow on the Simpro timeline. Waiting for Fernando's review. |
-| 2 Dec | Next: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | The OSA's description of the real process recorded: no client notification unless asked, no report to the client, invoice from another department. New flowchart of today's process made (`site-visits-process-flowchart-v3.pdf`); it replaces the earlier two. |
+| 2 Dec | Next: decide what the agent does on top of today's process (notices, and what follows "Completed"). After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

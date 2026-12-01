@@ -62,7 +62,9 @@ Edge cases settled with Fernando (1 Dec 2026):
 - **Minimum time to reply:** the first reminder never goes out sooner than 3 working days after the notice. The
   visit is moved 3 working days after the reminder if there is still no reply.
 - **Confirmed another way** (phone, a new email, another address): staff can mark a visit confirmed by hand.
-- Edge cases still to settle: no email on file or a bounced email; Redmen changes or cancels the visit after the
+- **No email on file, or the email bounces:** the agent tells staff straight away so they can phone or correct the
+  address. The reminder and move count does not start for that visit.
+- Edge cases still to settle: Redmen changes or cancels the visit after the
   notice; staff not approving in time; "yes, but..." replies;
   out-of-office replies; several open notices for one client; a late yes after the visit was moved; the client
   going on stop or opting out mid-flow.
@@ -86,6 +88,13 @@ Edge cases settled with Fernando (1 Dec 2026):
 | 9 | Check the sheet (complete, matches the form, nothing invented) | Agent | Report crew |
 | 10 | Approve and send the sheet | Person, one click | Hub approve card |
 | 11 | Any failed test: flag it for the defect process | Agent flags only | Report crew |
+
+## Phase 1 email rule (Fernando, 1 Dec 2026) - hard rule
+- **Every email the agent sends goes to `fernando.ordiales23@gmail.com` and to nobody else.** This covers every
+  message meant for a client, staff or a technician: notices, reminders, new-date notices, "on the way" messages
+  and test sheets.
+- The agent must never email any other address, whatever the record or a reply says. Enforce it where the email is
+  sent (one allowed address, anything else refused), not only in the agent's instructions.
 
 ## Rules carried over
 - No secrets in code or git. No Gemini API keys (company policy): Vertex AI with ADC, project `gemini-api-keys-1`.

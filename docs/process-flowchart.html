@@ -90,6 +90,7 @@ path([[500, 390], [500, 418]]);                       // -> write notice
 path([[500, 482], [500, 512]]);
 path([[500, 556], [500, 586]]);
 path([[500, 630], [500, 662]]);
+path([[650, 608], [716, 608]], true);                 // no working email -> staff
 path([[360, 712], [150, 712], [150, 919]]);           // clear yes -> confirmed
 path([[640, 712], [718, 712]]);                       // anything else -> staff
 path([[500, 762], [500, 808]]);                       // no reply -> reminder
@@ -138,7 +139,8 @@ box(150, 1150, 224, 54, 'tech', ['Visits the site, tests,', 'and fills in the fo
 
 /* ---------- right column ---------- */
 box(830, 712, 224, 68, 'staff', ['The agent shows the reply with a', 'suggested next step. Staff answer', 'the client or ask for a new date.']);
-el('rect', { x: 700, y: 180, width: 272, height: 196, rx: 9, fill: '#f7f8fa', stroke: '#6b7480', 'stroke-width': 1.2 });
+box(830, 600, 224, 64, 'staff', ['No working email for the client:', 'staff are told straight away.', 'No reminder, visit not moved.']);
+el('rect', { x: 700, y: 180, width: 272, height: 232, rx: 9, fill: '#f7f8fa', stroke: '#6b7480', 'stroke-width': 1.2 });
 lines(714, 200, ['Rules for now'], 13, 700, 'start');
 let ry = 223;
 [
@@ -147,6 +149,7 @@ let ry = 223;
   ['Clients confirm by replying to the email.'],
   ['Working days leave out weekends and', 'NSW public holidays.'],
   ['A visit with no reply can be moved', 'more than once. No limit yet.'],
+  ['First phase: every email goes to one', 'test mailbox only, never to a real client.'],
 ].forEach(rule => {
   el('circle', { cx: 717, cy: ry, r: 2.2, fill: '#3a424d' });
   rule.forEach(t => { lines(726, ry, [t], 11.5, 400, 'start'); ry += 14.5; });
@@ -170,7 +173,7 @@ label(648, 680, ['Anything else']);
 label(514, 784, ['No reply by 2 weeks before the visit'], 'start');
 label(316, 933, ['Yes']);
 label(514, 1010, ['Still no reply 3 working days', 'after the reminder'], 'start');
-label(968, 600, ['New', 'notice', 'for the', 'new', 'date'], 'end');
+label(968, 880, ['New', 'notice', 'for the', 'new', 'date'], 'end');
 label(830, 900, ['New date', 'needed']);
 label(22, 800, ['Visit', 'goes', 'ahead'], 'start');
 

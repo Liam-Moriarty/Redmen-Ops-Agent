@@ -85,6 +85,11 @@ Edge cases settled with Fernando (1 Dec 2026):
 - **The open questions wait until after the prototype.** They are discussed once the agent is built; the prototype
   may settle some of them on its own. Where a rule is missing, the prototype uses a sensible working rule.
 - **The notice letter asks nothing of the client.** It only informs; a reply confirms; no reply follows the flowchart.
+- **What the notice letter says (Fernando, 2 Dec):**
+  - **No arrival window and no time.** The technician's time is not known, so the notice gives the date only.
+  - **The technician is named.**
+  - **The wording changes by job type** (for example alarms sounding, water isolated).
+  - **The first notice does not say the visit may be moved.** That is said in the reminder only.
 
 ## Proposed chain (not approved yet, written before the meeting)
 | # | Step | Who does it | Crew |
@@ -138,9 +143,10 @@ Which visits get a notice
 - Not raised yet: standing arrangement, site always staffed, nobody on site, return visit, subcontractor jobs.
 
 What the notice says and who gets it (ours to design now; Redmen should review the wording)
-- Does the wording change by job type (alarms sounding, water isolated)?
-- Arrival window: booked time -15 / +45 min (figure from AFSS audits), or something else?
-- Is the technician named? What if a subcontractor attends?
+- **Answered (Fernando, 2 Dec):** wording changes by job type; no arrival window; the technician is named; the
+  "visit may be moved" line is in the reminder only. See "Way forward" above.
+- Which job types need their own wording, and what each one says (ours to draft; Redmen should review).
+- What if a subcontractor attends?
 - **Answered (Fernando, 2 Dec):** the client is not asked to do anything. The notice only informs them of the
   visit. A reply confirms it; with no reply, the reminder and move steps on the flowchart apply. Nothing is forced.
 - Which Simpro contact receives it (customer, site contact, building manager)?
@@ -175,4 +181,5 @@ Approval
 | 1 Dec | Visit notice rules and the main edge cases settled with Fernando; flowchart of the whole process made (`site-visits-process-flowchart.pdf`). |
 | 1 Dec | Phase 1 email rule set (one allowed mailbox). Simpro record structures written to `docs/simpro-structures.md`. |
 | 2 Dec | Notice letter question answered (the client is asked to do nothing). Decided: working prototype first, team evaluation, open questions after. No code yet. |
+| 2 Dec | Notice letter content settled: date only (no arrival window), technician named, wording by job type, move warning in the reminder only. |
 | 2 Dec | Next: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

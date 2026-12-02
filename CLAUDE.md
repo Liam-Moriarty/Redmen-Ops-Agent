@@ -36,6 +36,41 @@ Where anything further down this file conflicts with this section, this section 
 9. **The client receives no report.** They receive the invoice directly from another department. **Invoicing is
    not part of our process.**
 
+### The team lead's check of this process (reply to Fernando's email, 2 Dec 2026)
+Fernando treats the team lead's reply as the most reliable account. **The v3 flowchart is not yet updated to it.**
+The process as the team lead wrote it:
+1. Sales creates a quote and the client accepts it. Sales sends the approval to **COPS**, and COPS converts the
+   quote to a job. (Outside our scope. What COPS stands for is not known yet.)
+2. Once there is a job, the OSA gets the job number, **checks the available schedule and checks the gear
+   availability**.
+3. **The OSA sends a notice and waits for the approval. Once approved, the job is locked in Simpro**, and details
+   are put on the job (parking, access instructions, material location).
+4. Travelling, Onsite, work note with photos (as before). **The technician creates a DARN if there are defects.**
+5. Signatures, Completed (as before).
+6. The client receives no report. Another department sends the invoice, **or the client receives a quote from the
+   sales team for repairs**.
+
+Answers to the questions:
+- **Contact before a visit:** the technician must call the client, and can ask the OSA to call for them. The request
+  is noted in the job scope.
+- **A technician who cannot continue or leaves early:** they still press Completed on the current job and tell
+  their OSA. The OSA plots "off sick" in Simpro. The technician presses end of day.
+- **Client says the work is unfinished or faulty:** Redmen investigates first; if it is Redmen's fault, the same
+  job is used.
+- Not answered: whether subcontractors use the Simpro app.
+
+What this changes (our reading, to confirm):
+- **Step 3 conflicts with what the OSA told us** (no notification unless the client asks). Per the team lead there
+  is a notice and an approval before the visit, and the job is locked after it. Whose approval, how the notice is
+  sent and what happens with no approval must be asked. Our email 1 has no approval step today.
+- **Completed does not prove the work was done**: it is also pressed when a technician leaves early. The service
+  report must not be built on Completed alone.
+- **Absence is in Simpro** ("off sick" plotted by the OSA), so the Scheduling crew can read it, and an "off sick"
+  entry on the day is the signal that a technician's remaining visits will not happen.
+- **Gear availability is part of scheduling**, not only who is free.
+- **Defects go to a DARN and then a repair quote from sales**: the service report must agree with the DARN.
+- There are more app statuses than three (at least "end of day").
+
 ## The fully agentic process (Fernando, 2 Dec 2026) - what we build
 Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).
 The earlier "version 4" flowchart of this process was deleted by Fernando on 2 Dec; where "version 4" is named

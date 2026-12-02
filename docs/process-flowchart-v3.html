@@ -26,7 +26,6 @@ const COL = {
   staff: { fill: '#fde9c4', stroke: '#b9770e' },
   tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
   plain: { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
-  ask:   { fill: '#ffffff', stroke: '#3a424d' },
 };
 function el(name, attrs, parent) {
   const e = document.createElementNS(NS, name);
@@ -49,12 +48,6 @@ function box(x, y, w, h, kind, arr) {
     fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
   lines(x, y, arr, 12.5);
 }
-function ask(x, y, w, h, arr) {
-  const c = COL.ask;
-  el('polygon', { points: `${x},${y - h / 2} ${x + w / 2},${y} ${x},${y + h / 2} ${x - w / 2},${y}`,
-    fill: c.fill, stroke: c.stroke, 'stroke-width': 1.6 });
-  lines(x, y, arr, 12.5, 600);
-}
 function path(pts, dashed, noArrow) {
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
   const a = { d, fill: 'none', stroke: dashed ? '#6b7480' : '#3a424d', 'stroke-width': 1.5,
@@ -71,76 +64,79 @@ function label(x, y, arr, anchor) {
 
 /* ---------- title and key ---------- */
 lines(40, 40, ['Site visits: how a job runs today'], 25, 700, 'start');
-lines(40, 66, ['As described by the OSA (Operations Support Associate) and seen on one real Simpro job.'], 12.5, 400, 'start');
-lines(40, 83, ['Written on 2 December 2026. This replaces the earlier flowcharts.'], 12.5, 400, 'start');
+lines(40, 66, ['As described by the OSA (Operations Support Associate) and checked by the team lead.'], 12.5, 400, 'start');
+lines(40, 83, ['Written on 2 December 2026.'], 12.5, 400, 'start');
 const key = [[40, 'staff', 'OSA and office staff'], [205, 'tech', 'Technician'], [305, 'tl', 'Simpro timeline entry'],
-  [475, 'ask', 'Question'], [570, 'plain', 'Outside our process']];
+  [475, 'plain', 'Other departments']];
 key.forEach(k => {
   const c = COL[k[1]];
   el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
     'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
   lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
 });
-lines(300, 152, ['What happens'], 13.5, 700);
-lines(740, 152, ['What Simpro records on the job timeline'], 13.5, 700);
+lines(300, 150, ['What happens'], 13.5, 700);
+lines(740, 150, ['What Simpro records on the job timeline'], 13.5, 700);
 
-/* ---------- frame: inside our process ---------- */
-el('rect', { x: 60, y: 335, width: 890, height: 760, rx: 10, fill: '#f7f8fa', stroke: '#6b7480',
+/* ---------- frame: the OSA and technician part ---------- */
+el('rect', { x: 60, y: 312, width: 890, height: 746, rx: 10, fill: '#f7f8fa', stroke: '#6b7480',
   'stroke-width': 1.3, 'stroke-dasharray': '6 5' });
 
 /* ---------- arrows (drawn first, under the boxes) ---------- */
-path([[300, 225], [300, 263]]);
-path([[300, 307], [300, 357]]);
-path([[300, 413], [300, 450]]);
-path([[300, 550], [300, 616]]);                       // no: nothing sent
-path([[450, 500], [570, 500]]);                       // yes: client asked
-path([[740, 538], [740, 588], [304, 588]]);           // rejoin
-path([[300, 664], [300, 706]]);
-path([[300, 754], [300, 794]]);
-path([[300, 870], [300, 912]]);
-path([[300, 968], [300, 1016]]);
-path([[300, 1064], [300, 1125]]);
-[285, 640, 730, 832, 940, 1040].forEach(y => path([[465, y], [570, y]], true, true));
+path([[300, 220], [300, 245]]);
+path([[300, 295], [300, 328]]);
+path([[300, 384], [300, 415]]);
+path([[300, 465], [300, 497]]);
+path([[300, 563], [300, 606]]);
+path([[300, 654], [300, 691]]);
+path([[300, 739], [300, 774]]);
+path([[300, 850], [300, 887]]);
+path([[300, 943], [300, 986]]);
+path([[300, 1034], [300, 1085]]);
+[270, 530, 630, 715, 812, 915, 1010].forEach(y => path([[465, y], [570, y]], true, true));
 
 /* ---------- what happens ---------- */
-box(300, 200, 330, 50, 'plain', ['Sales and the client agree on the service']);
-box(300, 285, 330, 44, 'staff', ['The job is created in Simpro']);
-box(300, 385, 330, 56, 'staff', ['The OSA gets the job and schedules', 'a technician for the visit']);
-ask(300, 500, 300, 100, ['Did the client ask to be', 'told before the visit?']);
-box(740, 500, 340, 76, 'staff', ['The client is contacted the way they asked,', 'for example a phone call 30 minutes before', 'the technician sets off']);
-box(300, 640, 330, 48, 'tech', ['The technician sets off for the site']);
-box(300, 730, 330, 48, 'tech', ['The technician arrives on site']);
-box(300, 832, 330, 76, 'tech', ['The technician writes the work note:', 'what was done, what was fixed, anything', 'left to do, with photos']);
-box(300, 940, 330, 56, 'tech', ['The technician and the customer sign', 'on the technician’s device']);
-box(300, 1040, 330, 48, 'tech', ['The technician marks the visit completed']);
-box(300, 1160, 330, 70, 'plain', ['The client receives no report.', 'Another department sends the invoice', 'directly to the client.']);
+box(300, 195, 330, 50, 'plain', ['Sales creates a quote and the client accepts it']);
+box(300, 270, 330, 50, 'plain', ['Sales sends the approval to COPS,', 'and COPS converts the quote to a job']);
+box(300, 356, 330, 56, 'staff', ['The OSA gets the job number, checks the', 'schedule and the gear, and books a technician']);
+box(300, 440, 330, 50, 'staff', ['The OSA sends a notice to the client', 'and waits for the approval']);
+box(300, 530, 330, 66, 'staff', ['Once approved, the job is locked in Simpro.', 'Parking, access instructions and material', 'location are put on the job.']);
+box(300, 630, 330, 48, 'tech', ['The technician sets off for the site']);
+box(300, 715, 330, 48, 'tech', ['The technician arrives on site']);
+box(300, 812, 330, 76, 'tech', ['The technician writes the work note: what', 'was done, what was fixed, anything left to', 'do, with photos. A DARN if there are defects.']);
+box(300, 915, 330, 56, 'tech', ['The technician and the customer sign', 'on the technician’s device']);
+box(300, 1010, 330, 48, 'tech', ['The technician marks the visit completed']);
+box(300, 1120, 330, 70, 'plain', ['The client receives no report.', 'Another department sends the invoice, or', 'sales sends a quote for repairs.']);
+box(740, 1120, 340, 50, 'plain', ['A DARN passes to COPS']);
+
+/* ---------- a call before the visit ---------- */
+box(740, 400, 340, 76, 'staff', ['If the client asked to be called before the', 'visit: the technician calls, or asks the OSA', 'to call. The request is noted in the job scope.']);
 
 /* ---------- what Simpro records ---------- */
-box(740, 285, 340, 44, 'tl', ['System: Job created.']);
-box(740, 640, 340, 44, 'tl', ['Mobile status set to Travelling (time logged)']);
-box(740, 730, 340, 44, 'tl', ['Mobile status set to Onsite (time logged)']);
-box(740, 832, 340, 56, 'tl', ['Work Note: the technician’s own words,', 'photos attached']);
-box(740, 940, 340, 56, 'tl', ['Technician signature captured (time logged)', 'Customer signature captured (time logged)']);
-box(740, 1040, 340, 44, 'tl', ['Mobile status set to Completed (time logged)']);
+box(740, 270, 340, 44, 'tl', ['System: Job created.']);
+box(740, 530, 340, 44, 'tl', ['Job locked']);
+box(740, 630, 340, 44, 'tl', ['Mobile status set to Travelling (time logged)']);
+box(740, 715, 340, 44, 'tl', ['Mobile status set to Onsite (time logged)']);
+box(740, 812, 340, 56, 'tl', ['Work Note: the technician’s own words,', 'photos attached']);
+box(740, 915, 340, 56, 'tl', ['Technician signature captured (time logged)', 'Customer signature captured (time logged)']);
+box(740, 1010, 340, 44, 'tl', ['Mobile status set to Completed (time logged)']);
 
 /* ---------- labels ---------- */
-label(340, 335, ['Inside our process: from the OSA getting the job to the visit marked completed'], 'start');
-label(510, 500, ['Yes']);
-label(314, 568, ['No: nothing is sent to the client'], 'start');
+label(340, 312, ['The OSA and technician part: from the job arriving to the visit marked completed'], 'start');
 
 /* ---------- notes ---------- */
-lines(575, 1136, ['Also worth knowing'], 13, 700, 'start');
-let ny = 1158;
+lines(40, 1206, ['Also worth knowing'], 13, 700, 'start');
+let ny = 1230;
 [
-  ['Every timeline entry carries the person’s name,', 'the date and the time.'],
-  ['The real job we looked at had a second visit', 'two days later by another technician.'],
-].forEach(n => {
-  el('circle', { cx: 580, cy: ny, r: 2.2, fill: '#3a424d' });
-  n.forEach(t => { lines(589, ny, [t], 11.5, 400, 'start'); ny += 14.5; });
-  ny += 5.5;
+  'A technician who cannot continue or leaves early still presses Completed on the current job and tells the OSA.',
+  'The OSA then plots "off sick" in Simpro, and the technician presses end of day.',
+  'If a client says the work is unfinished or faulty, it is investigated first. If it is Redmen’s fault, the same job is used.',
+  'Every timeline entry carries the person’s name, the date and the time.',
+].forEach(t => {
+  el('circle', { cx: 45, cy: ny, r: 2.2, fill: '#3a424d' });
+  lines(54, ny, [t], 11.5, 400, 'start');
+  ny += 19;
 });
-lines(40, 1290, ['Job creation (after sales) and invoicing are shown for context only. They are not part of our process.'], 11.5, 400, 'start');
-lines(40, 1307, ['The agent’s part is not drawn yet: this chart shows only how the work runs today.'], 11.5, 400, 'start');
+lines(40, 1330, ['Sales, COPS and invoicing are shown for context only.'], 11.5, 400, 'start');
 </script>
 </body>
 </html>

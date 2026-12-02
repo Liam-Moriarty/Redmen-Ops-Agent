@@ -37,7 +37,9 @@ Where anything further down this file conflicts with this section, this section 
    not part of our process.**
 
 ### The team lead's check of this process (reply to Fernando's email, 2 Dec 2026)
-Fernando treats the team lead's reply as the most reliable account. **The v3 flowchart is not yet updated to it.**
+Fernando treats the team lead's reply as the most reliable account. **The v3 flowchart was redrawn to it on 2 Dec**
+(it carries no agent wording, so it can be shown to Redmen staff). "Job locked" is drawn as a Simpro timeline entry,
+which is our guess: whether locking a job writes a timeline entry is not confirmed.
 The process as the team lead wrote it:
 1. Sales creates a quote and the client accepts it. Sales sends the approval to **COPS**, and COPS converts the
    quote to a job. (Outside our scope. What COPS stands for is not known yet.)
@@ -78,14 +80,17 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
 2. **We follow the team lead on the notice:** the client gets a notice by email and approves it before the job is
    locked. **The agents only draft. They never send anything. Staff approve and send every email by hand.** This
    covers the notice, the "on the way" email, the change emails and the service report.
-3. **A visit marked Completed is checked before a report is drafted** (our solution, accepted in principle when
-   Fernando asked for "the best solution"; still to confirm). The Service report crew drafts a report only when
+3. **A visit marked Completed is checked before a report is drafted** (our solution, **approved by Fernando on
+   2 Dec**). The Service report crew drafts a report only when
    the visit shows all of: an Onsite status, a work note with content, both signatures, and the test form where
    the job needs one. If anything is missing, or the technician was plotted "off sick" that day, it drafts
    nothing and tells staff in the technician's thread what is missing; staff decide whether the visit is finished
    or needs a return visit. The report always states what is still to do, taken from the work note.
 4. **A DARN is not ours.** When the technician creates one it passes to COPS. The charts only show that it passes
    on; COPS and the repair quote are outside our scope.
+
+5. **Accepted by Fernando (2 Dec):** because staff send every email, the "on the way" email reaches the client only
+   as fast as someone approves the draft, and may arrive after the technician. That is fine.
 
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
 
@@ -414,4 +419,5 @@ Approval
 | 2 Dec | Captain named "Redmen Ops"; five crews named and drawn with what is automated, what staff approve and what stays with people (`redmen-ops-captain-and-crews.pdf`). |
 | 2 Dec | Simple chart made (`redmen-ops-process-and-agents.pdf`). Fernando deleted the 1 Dec, version 2 and version 4 flowcharts; their sources were removed too. Charts left: today's process (v3) and the two Redmen Ops charts. Email drafted to the team lead to check v3. |
 | 2 Dec | Team lead replied. Design changed: staff schedule (no Scheduling crew), agents only draft and staff send every email, a completed visit is checked before a report is drafted, a DARN passes to COPS. Both Redmen Ops charts redrawn with four crews. |
-| 2 Dec | Next: update the v3 flowchart of today's process to the team lead's steps; ask the follow-up questions. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | Fernando approved the completed-visit check and accepted that "on the way" may arrive late. The v3 flowchart of today's process redrawn to the team lead's steps. |
+| 2 Dec | Next: ask the team lead the follow-up questions. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

@@ -20,7 +20,7 @@ on top of it; then plan and build a working prototype.
 
 ## How a job runs today (OSA, told to Fernando, 2 Dec 2026) - current starting point
 Flowchart: `site-visits-process-flowchart-v3.pdf` (source `docs/process-flowchart-v3.html`). **It replaces the two
-earlier flowcharts** (1 Dec and version 2), which Fernando said to forget. Their files are still in the folder.
+earlier flowcharts** (1 Dec and version 2), which Fernando said to forget. Fernando deleted both on 2 Dec.
 Where anything further down this file conflicts with this section, this section wins.
 
 1. Sales and the client agree on the service, and the job is created in Simpro. **Not part of our process**
@@ -37,8 +37,9 @@ Where anything further down this file conflicts with this section, this section 
    not part of our process.**
 
 ## The fully agentic process (Fernando, 2 Dec 2026) - what we build
-Flowchart: `site-visits-process-flowchart-v4.pdf` (source `docs/process-flowchart-v4.html`). It sits on top of
-"How a job runs today". The agent is connected to Simpro, watches each job's timeline, and emails the client at
+Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).
+The earlier "version 4" flowchart of this process was deleted by Fernando on 2 Dec; where "version 4" is named
+below, it means this process. It sits on top of "How a job runs today". The agent is connected to Simpro, watches each job's timeline, and emails the client at
 three points. Each trigger starts its step by itself.
 
 | # | Trigger in Simpro | What the agent does |
@@ -224,17 +225,8 @@ Edge cases settled with Fernando (1 Dec 2026):
   the sheet first. This differs from Row 77 on the Master List ("sent automatically to clients").
 - **A moved visit always gets a full notice:** the new date is picked at least 2 weeks away (Fernando left this to
   our judgment).
-- The flowchart `site-visits-process-flowchart.pdf` (source `docs/process-flowchart.html`) shows the agreed flow.
-- **Version 2 of the flowchart (2 Dec, draft, not agreed yet):** `site-visits-process-flowchart-v2.pdf` (source
-  `docs/process-flowchart-v2.html`). The visit notice and the service report are one flow that follows the Simpro
-  job timeline (job created, visit scheduled, Travelling, Onsite, work note and signatures, Completed, job status
-  moves on, invoicing outside). The 1 December flowchart is kept unchanged. New in version 2, each still to be
-  confirmed by Fernando:
-  - Every completed visit gets a service report for staff (work note, times, signatures); test visits add the
-    AS 1851 sheet.
-  - The Travelling step sends the "on the way" message; staff approve the wording beforehand, not each message.
-  - A visit confirmed by staff by phone (noted in the job) counts as confirmed.
-  - A return visit, or a moved visit, starts the flow again at "visit scheduled".
+- The 1 December flowchart and its "version 2" showed this earlier flow. Both were deleted by Fernando on 2 Dec
+  (PDF and source); they remain in the git history only.
 
 ## Way forward (Fernando, 2 Dec 2026)
 - **Working prototype first.** We build a working prototype of the agreed flow, show it to the team for
@@ -367,4 +359,5 @@ Approval
 | 2 Dec | Version 4 extended: the agent proposes the technician and the day (no fully booked technician), staff approve, and staff are told in the conversation at each status change. |
 | 2 Dec | Threads and three guardrails decided; edge cases listed. `docs/simpro-structures.md` updated for the agentic process (availability and leave, mobile status log, job timeline, work order note, photos, signatures, exact webhook list). |
 | 2 Dec | Captain named "Redmen Ops"; five crews named and drawn with what is automated, what staff approve and what stays with people (`redmen-ops-captain-and-crews.pdf`). |
-| 2 Dec | Next: Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | Simple chart made (`redmen-ops-process-and-agents.pdf`). Fernando deleted the 1 Dec, version 2 and version 4 flowcharts; their sources were removed too. Charts left: today's process (v3) and the two Redmen Ops charts. Email drafted to the team lead to check v3. |
+| 2 Dec | Next: wait for the team lead's check of the v3 flowchart. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

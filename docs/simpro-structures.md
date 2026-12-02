@@ -6,7 +6,7 @@ Swagger / OpenAPI 2.0 specification (`https://developer.simprogroup.com/apidoc/s
 
 Only the parts we need are listed. Every record has more fields (mostly money) that we leave out.
 
-**Updated on 2 Dec 2026** for the fully agentic process (`site-visits-process-flowchart-v4.pdf`), again from the same
+**Updated on 2 Dec 2026** for the fully agentic process (`redmen-ops-process-and-agents.pdf`), again from the same
 specification. The new parts are sections 6 and 10 to 13. Sections 1 to 9 were written for the earlier notice
 process; their record shapes are still right and still used.
 

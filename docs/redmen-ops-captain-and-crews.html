@@ -21,14 +21,12 @@
 <script>
 const svg = document.getElementById('c');
 const NS = 'http://www.w3.org/2000/svg';
+const DARK = '#22303f';
 const COL = {
-  captain: { fill: '#22303f', stroke: '#22303f' },
-  agent:   { fill: '#dbe9fb', stroke: '#2f6fbd' },
-  staff:   { fill: '#fde9c4', stroke: '#b9770e' },
-  tech:    { fill: '#e8dcf5', stroke: '#7a4bb0' },
-  tl:      { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
-  step:    { fill: '#f3f4f6', stroke: '#6b7480' },
-  plain:   { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
+  agent: { fill: '#dbe9fb', stroke: '#2f6fbd' },
+  staff: { fill: '#fde9c4', stroke: '#b9770e' },
+  tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
+  tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
 };
 function el(name, attrs, parent) {
   const e = document.createElementNS(NS, name);
@@ -37,7 +35,7 @@ function el(name, attrs, parent) {
   return e;
 }
 function lines(x, y, arr, size, weight, anchor, color) {
-  const lh = size * 1.25;
+  const lh = size * 1.3;
   const y0 = y - ((arr.length - 1) * lh) / 2;
   arr.forEach((t, i) => {
     const e = el('text', { x, y: y0 + i * lh, 'font-size': size, 'font-weight': weight || 400,
@@ -46,11 +44,18 @@ function lines(x, y, arr, size, weight, anchor, color) {
     e.textContent = t;
   });
 }
-function box(x, y, w, h, kind, arr, weight) {
+function rect(x, y, w, h, kind) {
   const c = COL[kind];
-  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 7,
-    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
-  lines(x, y, arr, 12.5, weight);
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 8,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6 });
+}
+/* a box with an optional bold first line */
+function cell(x, y, w, h, kind, title, arr) {
+  rect(x, y, w, h, kind);
+  if (!title) { lines(x, y, arr, 13.5); return; }
+  const lh = 17.5, y0 = y - (arr.length * lh) / 2;
+  lines(x, y0, [title], 13.5, 700);
+  arr.forEach((t, i) => lines(x, y0 + (i + 1) * lh, [t], 13.5));
 }
 function path(pts, both) {
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
@@ -61,92 +66,89 @@ function path(pts, both) {
 
 /* ---------- title and key ---------- */
 lines(40, 40, ['Redmen Ops: the Captain and its crews'], 25, 700, 'start');
-lines(40, 66, ['One Captain that staff talk to, and four crews that do the work in the background.'], 12.5, 400, 'start');
-lines(40, 83, ['Updated 3 December 2026 to follow the process chart step by step. The agents only draft; staff approve and send.'], 12.5, 400, 'start');
-const key = [[40, 'captain', 'Captain'], [125, 'agent', 'Crew (automated)'], [262, 'staff', 'Human in the loop (staff)'],
-  [448, 'tech', 'Stays with people'], [590, 'tl', 'Simpro'], [668, 'plain', 'Outside our process']];
+lines(40, 68, ['One Captain that staff talk to, and four crews that do the work in the background.'], 13, 400, 'start');
+const key = [[40, 'agent', 'Crew (automated)'], [185, 'staff', 'Staff'], [260, 'tech', 'Technician'], [365, 'tl', 'Simpro']];
 key.forEach(k => {
   const c = COL[k[1]];
-  el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
-    'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
-  lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
+  el('rect', { x: k[0], y: 92, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw ? 2 : 1.4 });
+  lines(k[0] + 27, 99, [k[2]], 12, 400, 'start');
 });
 
 /* ---------- the Captain ---------- */
-path([[195, 185], [280, 185]], true);
-path([[780, 185], [820, 185]], true);
-path([[530, 227], [530, 248]]);
-el('path', { d: 'M132,248 L867,248', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.6 });
-[132, 377, 622, 867].forEach(x => path([[x, 248], [x, 270]]));
+path([[195, 175], [280, 175]], true);
+path([[780, 175], [820, 175]], true);
+path([[530, 212], [530, 236]]);
+el('path', { d: 'M132,236 L867,236', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.6 });
+[132, 377, 622, 867].forEach(x => path([[x, 236], [x, 258]]));
 
-box(110, 185, 170, 70, 'staff', ['Staff', 'talk to Redmen Ops', 'in the conversation']);
-el('rect', { x: 280, y: 143, width: 500, height: 84, rx: 9, fill: COL.captain.fill });
-lines(530, 163, ['Redmen Ops (the Captain)'], 16, 700, 'middle', '#ffffff');
-lines(530, 188, ['The one agent staff talk to. It hands each job to the crews, shows staff the'], 11.5, 400, 'middle', '#ffffff');
-lines(530, 205, ['drafts to approve, and keeps the threads: one for all jobs, one per technician.'], 11.5, 400, 'middle', '#ffffff');
-box(900, 185, 160, 70, 'tl', ['Simpro', 'jobs, schedules,', 'technician statuses']);
+cell(110, 175, 170, 64, 'staff', null, ['Staff talk to', 'Redmen Ops']);
+el('rect', { x: 280, y: 138, width: 500, height: 74, rx: 9, fill: DARK });
+lines(530, 162, ['Redmen Ops (the Captain)'], 17, 700, 'middle', '#ffffff');
+lines(530, 189, ['Hands each job to the crews and shows staff the drafts to approve.'], 12.5, 400, 'middle', '#ffffff');
+cell(900, 175, 160, 64, 'tl', null, ['Simpro']);
 
 /* ---------- the crews ---------- */
-function card(cx, title, desc, tag, tagKind) {
-  el('rect', { x: cx - 116, y: 270, width: 232, height: 158, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
-  lines(cx, 291, [title], 14, 700);
-  desc.forEach((t, i) => lines(cx, 318 + i * 16, [t], 12));
-  const c = COL[tagKind];
-  el('rect', { x: cx - 100, y: 392, width: 200, height: 26, rx: 13, fill: tagKind === 'agent' ? '#ffffff' : c.fill, stroke: c.stroke, 'stroke-width': 1.3 });
-  lines(cx, 405, [tag], 11.5, 600);
+function card(cx, title, desc) {
+  el('rect', { x: cx - 116, y: 258, width: 232, height: 96, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
+  lines(cx, 282, [title], 14.5, 700);
+  desc.forEach((t, i) => lines(cx, 310 + i * 18, [t], 13));
 }
-card(132, 'Visit watch crew', ['Watches the Simpro job timeline', 'all day: assigned, Travelling,', 'Onsite, work note, Completed.', 'Spots a stopped or moved visit.'], 'Works in the background', 'agent');
-card(377, 'Client notice crew', ['Drafts the emails to the client:', 'the visit notice, on the way', '(once only), no longer on the', 'way, visit moved.'], 'Staff approve and send', 'staff');
-card(622, 'Field notes crew', ['Collects the technician’s work', 'note, photos and signatures,', 'and the test form from Redadair', 'Forms. Puts them in the thread.'], 'Works in the background', 'agent');
-card(867, 'Service report crew', ['Checks the visit was really', 'finished, drafts the service', 'report with the AS 1851 sheet,', 'and checks it against the record.'], 'Staff approve and send', 'staff');
+card(132, 'Visit watch crew', ['Watches each job in Simpro', 'and spots every change.']);
+card(377, 'Client notice crew', ['Drafts the emails', 'to the client.']);
+card(622, 'Field notes crew', ['Collects the work note,', 'photos and signatures.']);
+card(867, 'Service report crew', ['Checks the visit, then', 'drafts the report.']);
 
-/* ---------- the process, step by step ---------- */
-lines(15, 456, ['The process, step by step: who does what'], 15, 700, 'start');
-lines(150, 480, ['Step'], 13, 700);
-lines(372, 480, ['What Simpro records'], 13, 700);
-lines(548, 480, ['Who does it'], 13, 700);
-lines(817, 480, ['How'], 13, 700);
-/* each row: step, Simpro record (or null), who, who colour, how, how colour */
+/* ---------- the visit, stage by stage ---------- */
+lines(20, 400, ['A visit, stage by stage'], 17, 700, 'start');
+lines(345, 436, ['What people do'], 14, 700);
+lines(620, 436, ['What the crews do'], 14, 700);
+lines(875, 436, ['What staff do next'], 14, 700);
+/* each row: stage, people (kind, lines), crew (title, lines), staff lines (or null) */
 const rows = [
-  [['The client accepts the sales quote,', 'and COPS converts it to a job'], ['Job created'], ['Sales and COPS'], 'plain', ['Outside our process'], 'plain'],
-  [['The schedule and the gear are checked,', 'and a technician is booked'], ['Technician assigned'], ['OSA'], 'staff', ['Stays with people: staff choose the technician'], 'staff'],
-  [['A notice is emailed to the client'], null, ['Client notice crew'], 'agent', ['Drafted when the technician is assigned: the date (no', 'time) and the technician’s name. Staff approve and send it'], 'staff'],
-  [['The client approves; the job is locked and', 'parking, access, material details are added'], ['Job locked'], ['OSA'], 'staff', ['Stays with people. With no approval the visit', 'still goes ahead'], 'staff'],
-  [['If the client asked for a call before', 'the visit, the client is called'], null, ['Technician, or the OSA', 'when asked'], 'tech', ['Stays with people: the request is noted', 'in the job scope'], 'tech'],
-  [['The technician sets off for the site'], ['Mobile status:', 'Travelling'], ['Technician'], 'tech', ['Stays with people: status set in the Simpro app'], 'tech'],
-  [['The client is told the technician', 'is on the way'], null, ['Visit watch and', 'Client notice crews'], 'agent', ['Drafted once only for a visit. Staff approve and send it,', 'so it may reach the client after the technician'], 'staff'],
-  [['The technician arrives on site'], ['Mobile status:', 'Onsite'], ['Technician'], 'tech', ['Stays with people. The Visit watch crew tells staff', 'in the technician’s thread'], 'tech'],
-  [['The technician does the work and writes', 'the work note with photos'], ['Work Note,', 'photos attached'], ['Technician'], 'tech', ['Stays with people. A DARN for defects passes', 'to COPS (outside our process)'], 'tech'],
-  [['The technician and the customer sign'], ['Signatures captured'], ['Technician'], 'tech', ['Stays with people'], 'tech'],
-  [['The note, photos and signatures', 'are collected'], null, ['Field notes crew'], 'agent', ['Automated: kept in the technician’s thread, with the', 'test form from Redadair Forms'], 'agent'],
-  [['The technician marks the visit completed'], ['Mobile status:', 'Completed'], ['Technician'], 'tech', ['Stays with people. Also pressed when a technician', 'leaves early, so it starts a check, not the report'], 'tech'],
-  [['The visit is checked: was it really finished?'], null, ['Service report crew'], 'agent', ['Automated. Needs: Onsite, a work note, both signatures,', 'the test form if the job has one, no “off sick” that day'], 'agent'],
-  [['If anything is missing, no report is drafted'], null, ['Staff, asked by', 'Redmen Ops'], 'staff', ['Staff are told what is missing in the technician’s thread', 'and decide: finished, or a return visit'], 'staff'],
-  [['The service report is drafted and checked'], null, ['Service report crew'], 'agent', ['Automated: what was done and what is still to do, from', 'the work note, with the AS 1851 sheet from Redadair Forms'], 'agent'],
-  [['The report is emailed to the client'], null, ['Staff, asked by', 'Redmen Ops'], 'staff', ['Human in the loop: staff approve and send it'], 'staff'],
-  [['The invoice is sent to the client, or', 'a quote for repairs'], null, ['Another department,', 'or sales'], 'plain', ['Outside our process'], 'plain'],
-  [['At any time: the technician stops on the', 'way, or the visit is cancelled or moved'], null, ['Visit watch and', 'Client notice crews'], 'agent', ['An email about the change is drafted. Human in the loop:', 'staff approve and send it'], 'staff'],
+  [['1', 'Before', 'the visit'], 'staff', ['The OSA books the technician', 'and locks the job'],
+    'Client notice crew', ['drafts the visit notice'], ['Approve and send it']],
+  [['2', 'On the way'], 'tech', ['The technician sets off'],
+    'Visit watch and Client notice crews', ['draft the “on the way” email,', 'once only'], ['Approve and send it']],
+  [['3', 'On site'], 'tech', ['The technician does the work,', 'writes the note with photos,', 'and signs with the customer'],
+    'Field notes crew', ['collects the note, photos', 'and signatures'], null],
+  [['4', 'Visit', 'completed'], 'tech', ['The technician marks', 'the visit completed'],
+    'Service report crew', ['checks the visit', 'was really finished'], ['If something is missing,', 'decide what to do']],
+  [['5', 'Service', 'report'], null, null,
+    'Service report crew', ['drafts the report', 'for the client'], ['Approve and send it']],
+  [['', 'If plans', 'change'], 'tech', ['The technician stops on the', 'way, or the visit is moved'],
+    'Visit watch and Client notice crews', ['draft an email', 'about the change'], ['Approve and send it']],
 ];
-function cell(x, y, w, kind, arr, weight) {
-  const c = COL[kind];
-  el('rect', { x: x - w / 2, y: y - 19, width: w, height: 38, rx: kind === 'tl' ? 16 : 7,
-    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
-  lines(x, y, arr, 12, weight);
-}
 rows.forEach((r, i) => {
-  const y = 512 + i * 48 + (i === 17 ? 8 : 0);
-  if (i < 16) path([[150, y + 19], [150, y + 29]]);
-  if (r[1]) {
-    el('path', { d: 'M285,' + y + ' L297,' + y, fill: 'none', stroke: '#6b7480', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
-    cell(372, y, 150, 'tl', r[1]);
+  const y = 505 + i * 128 + (i === 5 ? 14 : 0), h = 100;
+  /* stage label */
+  el('rect', { x: 20, y: y - h / 2, width: 180, height: h, rx: 8, fill: DARK });
+  if (r[0][0]) {
+    el('circle', { cx: 56, cy: y, r: 19, fill: '#ffffff' });
+    lines(56, y, [r[0][0]], 19, 700, 'middle', DARK);
+    lines(90, y, r[0].slice(1), 15, 700, 'start', '#ffffff');
+  } else {
+    lines(110, y, r[0].slice(1), 15, 700, 'middle', '#ffffff');
   }
-  path([[637, y], [649, y]]);
-  cell(150, y, 270, 'step', r[0]);
-  cell(548, y, 178, r[3], r[2], 600);
-  cell(817, y, 336, r[5], r[4]);
+  if (i < 4) path([[110, y + h / 2], [110, y + 128 - h / 2]]);
+  /* people */
+  if (r[1]) { cell(345, y, 250, h, r[1], null, r[2]); path([[470, y], [485, y]]); }
+  /* crews */
+  cell(620, y, 270, h, 'agent', r[3], r[4]);
+  /* staff */
+  if (r[5]) { path([[755, y], [770, y]]); cell(875, y, 210, h, 'staff', null, r[5]); }
 });
-lines(15, 1378, ['Phase 1: no real connection to Simpro yet, and every email goes to one test mailbox, never to a real client.'], 11.5, 400, 'start');
-lines(15, 1395, ['The agents only draft. Staff approve and send every email, and staff choose the technician.'], 11.5, 400, 'start');
+
+/* ---------- notes ---------- */
+let ny = 1262;
+[
+  'The crews only draft. Staff approve and send every email, and staff choose the technician.',
+  'Not part of Redmen Ops: sales and creating the job, a DARN for defects, and the invoice.',
+  'Phase 1: every email goes to one test mailbox, never to a real client.',
+].forEach(t => {
+  el('circle', { cx: 26, cy: ny, r: 2.6, fill: '#3a424d' });
+  lines(38, ny, [t], 13, 400, 'start');
+  ny += 24;
+});
 </script>
 </body>
 </html>

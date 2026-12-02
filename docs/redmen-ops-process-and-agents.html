@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redmen Ops: Process and Agents</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  svg { display: block; width: 210mm; height: 296.5mm; }
+  text { font-family: "Segoe UI", Arial, Helvetica, sans-serif; fill: #1b1f24; }
+</style>
+</head>
+<body>
+<svg id="c" viewBox="0 0 1000 1412" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a424d"/>
+    </marker>
+  </defs>
+</svg>
+<script>
+const svg = document.getElementById('c');
+const NS = 'http://www.w3.org/2000/svg';
+const DARK = '#22303f';
+const COL = {
+  agent: { fill: '#dbe9fb', stroke: '#2f6fbd', sw: 2 },
+  staff: { fill: '#fde9c4', stroke: '#b9770e' },
+  tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
+  tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
+  step:  { fill: '#ffffff', stroke: '#6b7480' },
+  plain: { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
+};
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function lines(x, y, arr, size, weight, anchor, color) {
+  const lh = size * 1.25;
+  const y0 = y - ((arr.length - 1) * lh) / 2;
+  arr.forEach((t, i) => {
+    const e = el('text', { x, y: y0 + i * lh, 'font-size': size, 'font-weight': weight || 400,
+      'text-anchor': anchor || 'middle', 'dominant-baseline': 'central' });
+    if (color) e.style.fill = color;
+    e.textContent = t;
+  });
+}
+function rect(x, y, w, h, kind) {
+  const c = COL[kind];
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: kind === 'tl' ? Math.min(h / 2, 18) : 7,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
+}
+function box(x, y, w, h, kind, arr) { rect(x, y, w, h, kind); lines(x, y, arr, 12.5); }
+function agentBox(y, h, title, desc) {
+  rect(800, y, 300, h, 'agent');
+  const lh = 15.6, y0 = y - (desc.length * lh) / 2;
+  lines(800, y0, [title], 13.5, 700);
+  desc.forEach((t, i) => lines(800, y0 + (i + 1) * lh + 1, [t], 12));
+}
+function band(x, y1, y2) {
+  el('rect', { x, y: y1, width: 968 - x, height: y2 - y1, rx: 10, fill: '#f1f6fd', stroke: '#2f6fbd',
+    'stroke-width': 1.4, 'stroke-dasharray': '6 4' });
+}
+function path(pts, dashed) {
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  const a = { d, fill: 'none', stroke: dashed ? '#6b7480' : '#3a424d', 'stroke-width': dashed ? 1.5 : 1.7,
+    'stroke-dasharray': dashed ? '3 4' : 'none' };
+  if (!dashed) a['marker-end'] = 'url(#arrow)';
+  el('path', a);
+}
+
+/* ---------- title and key ---------- */
+lines(40, 40, ['Redmen Ops: the process and its agents'], 25, 700, 'start');
+lines(40, 66, ['Each box drawn around the process shows which agent handles that part.'], 12.5, 400, 'start');
+lines(40, 83, ['Draft of 2 December 2026. The details of each agent are in a separate document.'], 12.5, 400, 'start');
+const key = [[40, 'agent', 'Agent that handles it'], [205, 'tech', 'Technician'], [305, 'staff', 'Office staff'],
+  [410, 'tl', 'Simpro timeline entry'], [575, 'plain', 'Outside our process']];
+key.forEach(k => {
+  const c = COL[k[1]];
+  el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
+    'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
+  lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
+});
+lines(180, 160, ['What happens'], 13.5, 700);
+lines(480, 160, ['What Simpro records'], 13.5, 700);
+lines(800, 160, ['Which agent handles it'], 13.5, 700);
+
+/* ---------- the Captain's frame and the agents' boxes ---------- */
+el('rect', { x: 8, y: 330, width: 970, height: 810, rx: 12, fill: 'none', stroke: DARK, 'stroke-width': 2.4 });
+band(18, 356, 440);
+band(18, 454, 538);
+band(18, 552, 724);
+band(18, 738, 910);
+band(18, 924, 1016);
+band(345, 1040, 1124);
+
+/* ---------- arrows ---------- */
+path([[180, 228], [180, 262]]);
+path([[180, 308], [180, 372]]);
+path([[180, 424], [180, 470]]);
+path([[180, 522], [180, 574]]);
+path([[180, 622], [180, 654]]);
+path([[180, 702], [180, 758]]);
+path([[180, 810], [180, 840]]);
+path([[180, 888], [180, 944]]);
+path([[180, 996], [180, 1177]]);
+[285, 398, 598, 678, 784, 864, 970].forEach(y => path([[330, y], [355, y]], true));
+
+/* ---------- what happens ---------- */
+box(180, 205, 300, 46, 'plain', ['Sales and the client agree on the service']);
+box(180, 285, 300, 46, 'staff', ['The job is created in Simpro']);
+box(180, 398, 300, 52, 'step', ['A technician is scheduled', 'for the job']);
+box(180, 496, 300, 52, 'step', ['The client is told a technician', 'has been assigned']);
+box(180, 598, 300, 48, 'tech', ['The technician sets off for the site']);
+box(180, 678, 300, 48, 'tech', ['The technician arrives on site']);
+box(180, 784, 300, 52, 'tech', ['The technician writes the work note', 'with photos']);
+box(180, 864, 300, 48, 'tech', ['The technician and the customer sign']);
+box(180, 970, 300, 52, 'tech', ['The technician marks', 'the visit completed']);
+box(180, 1200, 300, 46, 'plain', ['Another department sends the invoice']);
+box(480, 1082, 250, 64, 'step', ['At any time: the technician', 'stops on the way, or the visit', 'is cancelled or moved']);
+
+/* ---------- what Simpro records ---------- */
+box(480, 285, 250, 44, 'tl', ['Job created']);
+box(480, 398, 250, 44, 'tl', ['Technician assigned to the job']);
+box(480, 598, 250, 44, 'tl', ['Mobile status set to Travelling']);
+box(480, 678, 250, 44, 'tl', ['Mobile status set to Onsite']);
+box(480, 784, 250, 44, 'tl', ['Work Note, photos attached']);
+box(480, 864, 250, 44, 'tl', ['Signatures captured']);
+box(480, 970, 250, 44, 'tl', ['Mobile status set to Completed']);
+
+/* ---------- which agent ---------- */
+agentBox(398, 68, 'Scheduling crew', ['Proposes the technician and the day.', 'Staff approve it.']);
+agentBox(496, 60, 'Client notice crew', ['Email 1: a technician has been assigned']);
+agentBox(638, 96, 'Visit watch crew', ['Sees Travelling and Onsite.', 'On Travelling, the Client notice crew', 'sends email 2: on the way.']);
+agentBox(824, 76, 'Field notes crew', ['Collects the note, photos and', 'signatures for the report.']);
+agentBox(970, 72, 'Service report crew', ['Builds and checks the report. Staff', 'approve it. Email 3 to the client.']);
+agentBox(1082, 68, 'Visit watch and Client notice crews', ['The client gets an email', 'about the change.']);
+
+/* ---------- the Captain's label ---------- */
+el('rect', { x: 520, y: 317, width: 440, height: 26, rx: 13, fill: DARK });
+lines(740, 330, ['Redmen Ops (the Captain) runs everything in this frame'], 12.5, 700, 'middle', '#ffffff');
+
+/* ---------- notes ---------- */
+lines(40, 1270, ['Redmen Ops is the one agent staff talk to. The crews work in the background.'], 11.5, 400, 'start');
+lines(40, 1287, ['Staff approve two things: the proposed schedule and the service report.'], 11.5, 400, 'start');
+lines(40, 1304, ['Phase 1: no real connection to Simpro yet, and every email goes to one test mailbox, never to a real client.'], 11.5, 400, 'start');
+</script>
+</body>
+</html>

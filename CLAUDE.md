@@ -73,7 +73,11 @@ three points. Each trigger starts its step by itself.
   process**.
 
 ### The Captain and its crews (Fernando, 2 Dec 2026)
-Chart: `redmen-ops-captain-and-crews.pdf` (source `docs/redmen-ops-captain-and-crews.html`).
+Two charts, kept separate on purpose (Fernando, 2 Dec):
+- **The simple one:** `redmen-ops-process-and-agents.pdf` (source `docs/redmen-ops-process-and-agents.html`). The
+  process with a box drawn around each part, naming the agent that handles it. Nothing more.
+- **The detailed one:** `redmen-ops-captain-and-crews.pdf` (source `docs/redmen-ops-captain-and-crews.html`). The
+  full detail of each agent. Fernando found this too detailed as the main chart; agent detail belongs here only.
 - **The Captain is named "Redmen Ops"** (operations). It is the one agent staff talk to: it hands each job to the
   crews, asks staff for approvals, and keeps the threads. New charts are named after it, not "site-visits-process".
 - **Five crews work in the background.** The crew names are our proposal; Fernando asked us to name them.

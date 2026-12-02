@@ -71,7 +71,25 @@ What this changes (our reading, to confirm):
 - **Defects go to a DARN and then a repair quote from sales**: the service report must agree with the DARN.
 - There are more app statuses than three (at least "end of day").
 
-## The fully agentic process (Fernando, 2 Dec 2026) - what we build
+## Design decisions after the team lead's check (Fernando, 2 Dec 2026) - these win over everything below
+Both Redmen Ops charts are redrawn to these. Where a later section says otherwise, this section wins.
+1. **The agent does not schedule technicians.** Staff choose the technician, because the choice depends on too many
+   cases and parameters. The Scheduling crew is cancelled; nothing about availability, leave or gear is built.
+2. **We follow the team lead on the notice:** the client gets a notice by email and approves it before the job is
+   locked. **The agents only draft. They never send anything. Staff approve and send every email by hand.** This
+   covers the notice, the "on the way" email, the change emails and the service report.
+3. **A visit marked Completed is checked before a report is drafted** (our solution, accepted in principle when
+   Fernando asked for "the best solution"; still to confirm). The Service report crew drafts a report only when
+   the visit shows all of: an Onsite status, a work note with content, both signatures, and the test form where
+   the job needs one. If anything is missing, or the technician was plotted "off sick" that day, it drafts
+   nothing and tells staff in the technician's thread what is missing; staff decide whether the visit is finished
+   or needs a return visit. The report always states what is still to do, taken from the work note.
+4. **A DARN is not ours.** When the technician creates one it passes to COPS. The charts only show that it passes
+   on; COPS and the repair quote are outside our scope.
+
+**Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
+
+## The fully agentic process (Fernando, 2 Dec 2026) - earlier version, partly replaced by the decisions above
 Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).
 The earlier "version 4" flowchart of this process was deleted by Fernando on 2 Dec; where "version 4" is named
 below, it means this process. It sits on top of "How a job runs today". The agent is connected to Simpro, watches each job's timeline, and emails the client at
@@ -395,4 +413,5 @@ Approval
 | 2 Dec | Threads and three guardrails decided; edge cases listed. `docs/simpro-structures.md` updated for the agentic process (availability and leave, mobile status log, job timeline, work order note, photos, signatures, exact webhook list). |
 | 2 Dec | Captain named "Redmen Ops"; five crews named and drawn with what is automated, what staff approve and what stays with people (`redmen-ops-captain-and-crews.pdf`). |
 | 2 Dec | Simple chart made (`redmen-ops-process-and-agents.pdf`). Fernando deleted the 1 Dec, version 2 and version 4 flowcharts; their sources were removed too. Charts left: today's process (v3) and the two Redmen Ops charts. Email drafted to the team lead to check v3. |
-| 2 Dec | Next: wait for the team lead's check of the v3 flowchart. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | Team lead replied. Design changed: staff schedule (no Scheduling crew), agents only draft and staff send every email, a completed visit is checked before a report is drafted, a DARN passes to COPS. Both Redmen Ops charts redrawn with four crews. |
+| 2 Dec | Next: update the v3 flowchart of today's process to the team lead's steps; ask the follow-up questions. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

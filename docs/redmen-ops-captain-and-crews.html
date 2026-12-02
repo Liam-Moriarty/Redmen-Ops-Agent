@@ -61,8 +61,8 @@ function path(pts, both) {
 
 /* ---------- title and key ---------- */
 lines(40, 40, ['Redmen Ops: the Captain and its crews'], 25, 700, 'start');
-lines(40, 66, ['One Captain that staff talk to, and five crews that do the work in the background.'], 12.5, 400, 'start');
-lines(40, 83, ['Draft of 2 December 2026. Built on how a job runs today and on the fully agentic process.'], 12.5, 400, 'start');
+lines(40, 66, ['One Captain that staff talk to, and four crews that do the work in the background.'], 12.5, 400, 'start');
+lines(40, 83, ['Draft of 2 December 2026, after the team lead’s check. The agents only draft; staff approve and send.'], 12.5, 400, 'start');
 const key = [[40, 'captain', 'Captain'], [125, 'agent', 'Crew (automated)'], [262, 'staff', 'Human in the loop (staff)'],
   [448, 'tech', 'Stays with people'], [590, 'tl', 'Simpro'], [668, 'plain', 'Outside our process']];
 key.forEach(k => {
@@ -76,30 +76,29 @@ key.forEach(k => {
 path([[195, 185], [280, 185]], true);
 path([[780, 185], [820, 185]], true);
 path([[530, 227], [530, 248]]);
-el('path', { d: 'M108,248 L892,248', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.6 });
-[108, 304, 500, 696, 892].forEach(x => path([[x, 248], [x, 270]]));
+el('path', { d: 'M132,248 L867,248', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.6 });
+[132, 377, 622, 867].forEach(x => path([[x, 248], [x, 270]]));
 
 box(110, 185, 170, 70, 'staff', ['Staff', 'talk to Redmen Ops', 'in the conversation']);
 el('rect', { x: 280, y: 143, width: 500, height: 84, rx: 9, fill: COL.captain.fill });
 lines(530, 163, ['Redmen Ops (the Captain)'], 16, 700, 'middle', '#ffffff');
-lines(530, 188, ['The one agent staff talk to. It hands each job to the crews, asks staff for'], 11.5, 400, 'middle', '#ffffff');
-lines(530, 205, ['approvals, and keeps the threads: one for all jobs, one for each technician.'], 11.5, 400, 'middle', '#ffffff');
+lines(530, 188, ['The one agent staff talk to. It hands each job to the crews, shows staff the'], 11.5, 400, 'middle', '#ffffff');
+lines(530, 205, ['drafts to approve, and keeps the threads: one for all jobs, one per technician.'], 11.5, 400, 'middle', '#ffffff');
 box(900, 185, 160, 70, 'tl', ['Simpro', 'jobs, schedules,', 'technician statuses']);
 
 /* ---------- the crews ---------- */
 function card(cx, title, desc, tag, tagKind) {
-  el('rect', { x: cx - 92, y: 270, width: 184, height: 184, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
-  lines(cx, 292, [title], 13.5, 700);
-  desc.forEach((t, i) => lines(cx, 320 + i * 15, [t], 11.5));
+  el('rect', { x: cx - 116, y: 270, width: 232, height: 184, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
+  lines(cx, 294, [title], 14, 700);
+  desc.forEach((t, i) => lines(cx, 326 + i * 16, [t], 12));
   const c = COL[tagKind];
-  el('rect', { x: cx - 84, y: 420, width: 168, height: 24, rx: 12, fill: tagKind === 'agent' ? '#ffffff' : c.fill, stroke: c.stroke, 'stroke-width': 1.3 });
-  lines(cx, 432, [tag], 11, 600);
+  el('rect', { x: cx - 100, y: 418, width: 200, height: 26, rx: 13, fill: tagKind === 'agent' ? '#ffffff' : c.fill, stroke: c.stroke, 'stroke-width': 1.3 });
+  lines(cx, 431, [tag], 11.5, 600);
 }
-card(108, 'Scheduling crew', ['Proposes a technician', 'and a day for each new job.', 'Only technicians who are', 'present: not fully booked,', 'absent or on leave.'], 'Staff approve the schedule', 'staff');
-card(304, 'Visit watch crew', ['Watches the Simpro job', 'timeline all day: assigned,', 'Travelling, Onsite, work', 'note, Completed. Spots a', 'stopped or moved visit.'], 'Works in the background', 'agent');
-card(500, 'Client notice crew', ['Emails the client:', 'technician assigned, on the', 'way (once only), no longer', 'on the way, visit moved.', 'Wording approved by staff.'], 'Works in the background', 'agent');
-card(696, 'Field notes crew', ['Collects the technician’s', 'work note, photos and', 'signatures, and the test', 'form from Redadair Forms.', 'Puts them in the thread.'], 'Works in the background', 'agent');
-card(892, 'Service report crew', ['Builds the service report', 'with the AS 1851 sheet,', 'checks it is complete and', 'matches the record, then', 'emails it to the client.'], 'Staff approve the report', 'staff');
+card(132, 'Visit watch crew', ['Watches the Simpro job timeline', 'all day: assigned, Travelling,', 'Onsite, work note, Completed.', 'Spots a stopped or moved visit.'], 'Works in the background', 'agent');
+card(377, 'Client notice crew', ['Drafts the emails to the client:', 'the visit notice, on the way', '(once only), no longer on the', 'way, visit moved.'], 'Staff approve and send', 'staff');
+card(622, 'Field notes crew', ['Collects the technician’s work', 'note, photos and signatures,', 'and the test form from Redadair', 'Forms. Puts them in the thread.'], 'Works in the background', 'agent');
+card(867, 'Service report crew', ['Checks the visit was really', 'finished, drafts the service', 'report with the AS 1851 sheet,', 'and checks it against the record.'], 'Staff approve and send', 'staff');
 
 /* ---------- the process, step by step ---------- */
 lines(20, 490, ['The process, step by step: who does what'], 15, 700, 'start');
@@ -107,20 +106,20 @@ lines(175, 516, ['Step'], 13, 700);
 lines(495, 516, ['Who does it'], 13, 700);
 lines(820, 516, ['How'], 13, 700);
 const rows = [
-  [['Sales and the client agree on the service,', 'and the job is created in Simpro'], ['Sales and office staff'], 'plain', ['Outside our process'], 'plain'],
-  [['A technician and a day are chosen', 'for the job'], ['Scheduling crew'], 'agent', ['Automated: the crew proposes, leaving out', 'anyone fully booked, absent or on leave'], 'agent'],
-  [['The proposed schedule is checked'], ['Staff, asked by Redmen Ops'], 'staff', ['Human in the loop: staff approve with one', 'click, then the technician is assigned'], 'staff'],
-  [['The client is told a technician', 'has been assigned'], ['Client notice crew'], 'agent', ['Automated: email 1'], 'agent'],
+  [['The client accepts the sales quote,', 'and COPS converts it to a job'], ['Sales and COPS'], 'plain', ['Outside our process'], 'plain'],
+  [['The schedule and the gear are checked,', 'and a technician is assigned'], ['OSA'], 'staff', ['Stays with people: staff choose', 'the technician'], 'staff'],
+  [['A notice is emailed to the client'], ['Client notice crew'], 'agent', ['Drafted by the crew. Human in the loop:', 'staff approve and send it'], 'staff'],
+  [['The client approves; the job is locked and', 'parking, access, material details are added'], ['OSA'], 'staff', ['Stays with people'], 'staff'],
   [['The technician sets off for the site'], ['Technician'], 'tech', ['Stays with people: status set in the Simpro app'], 'tech'],
-  [['The client is told the technician', 'is on the way'], ['Visit watch crew, then Client notice crew'], 'agent', ['Automated: email 2, once only for a visit'], 'agent'],
-  [['The technician arrives, does the work, writes', 'the work note and signs with the customer'], ['Technician'], 'tech', ['Stays with people'], 'tech'],
+  [['The client is told the technician', 'is on the way'], ['Visit watch and Client notice crews'], 'agent', ['Drafted once only for a visit. Human in', 'the loop: staff approve and send it'], 'staff'],
+  [['The technician arrives, does the work, writes', 'the work note and signs with the customer'], ['Technician'], 'tech', ['Stays with people. A DARN for defects', 'passes to COPS (outside our process)'], 'tech'],
   [['The note, photos and signatures', 'are collected'], ['Field notes crew'], 'agent', ['Automated: kept in the technician’s thread'], 'agent'],
-  [['The technician marks the visit completed'], ['Technician'], 'tech', ['Stays with people: this starts the report'], 'tech'],
-  [['The service report is built and checked'], ['Service report crew'], 'agent', ['Automated: with the AS 1851 sheet', 'from Redadair Forms'], 'agent'],
-  [['The report is read before it goes out'], ['Staff, asked by Redmen Ops'], 'staff', ['Human in the loop: staff approve with one click'], 'staff'],
-  [['The report is emailed to the client'], ['Service report crew'], 'agent', ['Automated: email 3'], 'agent'],
+  [['The technician marks the visit completed'], ['Technician'], 'tech', ['Stays with people: this starts the', 'check and the report'], 'tech'],
+  [['The visit is checked: was it really finished?'], ['Service report crew'], 'agent', ['Automated: if something is missing, staff', 'are told and no report is drafted'], 'agent'],
+  [['The service report is drafted and checked'], ['Service report crew'], 'agent', ['Automated: with the AS 1851 sheet', 'from Redadair Forms'], 'agent'],
+  [['The report is emailed to the client'], ['Staff, asked by Redmen Ops'], 'staff', ['Human in the loop: staff approve', 'and send it'], 'staff'],
   [['The invoice is sent to the client'], ['Another department'], 'plain', ['Outside our process'], 'plain'],
-  [['At any time: the technician stops on the way,', 'or the visit is cancelled or moved'], ['Visit watch crew, then Client notice crew'], 'agent', ['Automated: the client gets an email', 'about the change'], 'agent'],
+  [['At any time: the technician stops on the way,', 'or the visit is cancelled or moved'], ['Visit watch and Client notice crews'], 'agent', ['Drafted by the crews. Human in the loop:', 'staff approve and send it'], 'staff'],
 ];
 rows.forEach((r, i) => {
   const y = 552 + i * 58 + (i === 13 ? 10 : 0);
@@ -132,7 +131,7 @@ rows.forEach((r, i) => {
   box(820, y, 320, 46, r[4], r[3]);
 });
 lines(20, 1372, ['Phase 1: no real connection to Simpro yet, and every email goes to one test mailbox, never to a real client.'], 11.5, 400, 'start');
-lines(20, 1389, ['Emails 1 and 2 and the two change emails use wording staff approved beforehand. The report waits for staff (to confirm).'], 11.5, 400, 'start');
+lines(20, 1389, ['The agents only draft. Staff approve and send every email, and staff choose the technician.'], 11.5, 400, 'start');
 </script>
 </body>
 </html>

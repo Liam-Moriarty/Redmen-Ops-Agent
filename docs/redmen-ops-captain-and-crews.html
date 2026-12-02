@@ -25,7 +25,6 @@ const DARK = '#22303f';
 const COL = {
   agent: { fill: '#dbe9fb', stroke: '#2f6fbd' },
   staff: { fill: '#fde9c4', stroke: '#b9770e' },
-  tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
   tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
 };
 function el(name, attrs, parent) {
@@ -34,119 +33,105 @@ function el(name, attrs, parent) {
   (parent || svg).appendChild(e);
   return e;
 }
-function lines(x, y, arr, size, weight, anchor, color) {
-  const lh = size * 1.3;
-  const y0 = y - ((arr.length - 1) * lh) / 2;
-  arr.forEach((t, i) => {
-    const e = el('text', { x, y: y0 + i * lh, 'font-size': size, 'font-weight': weight || 400,
-      'text-anchor': anchor || 'middle', 'dominant-baseline': 'central' });
-    if (color) e.style.fill = color;
-    e.textContent = t;
-  });
-}
-function rect(x, y, w, h, kind) {
-  const c = COL[kind];
-  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 8,
-    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6 });
-}
-/* a box with an optional bold first line */
-function cell(x, y, w, h, kind, title, arr) {
-  rect(x, y, w, h, kind);
-  if (!title) { lines(x, y, arr, 13.5); return; }
-  const lh = 17.5, y0 = y - (arr.length * lh) / 2;
-  lines(x, y0, [title], 13.5, 700);
-  arr.forEach((t, i) => lines(x, y0 + (i + 1) * lh, [t], 13.5));
+function text(x, y, t, size, weight, anchor, color) {
+  const e = el('text', { x, y, 'font-size': size, 'font-weight': weight || 400,
+    'text-anchor': anchor || 'middle', 'dominant-baseline': 'central' });
+  if (color) e.style.fill = color;
+  e.textContent = t;
 }
 function path(pts, both) {
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
-  const a = { d, fill: 'none', stroke: '#3a424d', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'marker-end': 'url(#arrow)' };
+  const a = { d, fill: 'none', stroke: '#3a424d', 'stroke-width': 1.8, 'stroke-linejoin': 'round', 'marker-end': 'url(#arrow)' };
   if (both) a['marker-start'] = 'url(#arrow)';
   el('path', a);
 }
+/* a label that sits on an arrow, on a white patch */
+function label(x, y, arr) {
+  const w = Math.max(...arr.map(t => t.length)) * 6.9 + 14, h = arr.length * 18 + 8;
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, fill: '#ffffff' });
+  arr.forEach((t, i) => text(x, y - ((arr.length - 1) * 18) / 2 + i * 18, t, 12.5, 600));
+}
 
 /* ---------- title and key ---------- */
-lines(40, 40, ['Redmen Ops: the Captain and its crews'], 25, 700, 'start');
-lines(40, 68, ['One Captain that staff talk to, and four crews that do the work in the background.'], 13, 400, 'start');
-const key = [[40, 'agent', 'Crew (automated)'], [185, 'staff', 'Staff'], [260, 'tech', 'Technician'], [365, 'tl', 'Simpro']];
-key.forEach(k => {
+text(40, 40, 'Redmen Ops: the Captain and its crews', 25, 700, 'start');
+text(40, 68, 'What the Captain and each crew mainly do, and where their information comes from.', 13, 400, 'start');
+[[40, 'agent', 'Crew (automated)'], [185, 'staff', 'Staff'], [260, 'tl', 'Redmen’s systems']].forEach(k => {
   const c = COL[k[1]];
   el('rect', { x: k[0], y: 92, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw ? 2 : 1.4 });
-  lines(k[0] + 27, 99, [k[2]], 12, 400, 'start');
+  text(k[0] + 27, 99, k[2], 12, 400, 'start');
 });
 
-/* ---------- the Captain ---------- */
-path([[195, 175], [280, 175]], true);
-path([[780, 175], [820, 175]], true);
-path([[530, 212], [530, 236]]);
-el('path', { d: 'M132,236 L867,236', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.6 });
-[132, 377, 622, 867].forEach(x => path([[x, 236], [x, 258]]));
+/* ---------- staff and the Captain ---------- */
+path([[226, 200], [290, 200]], true);
+path([[637, 270], [637, 298]]);
+el('path', { d: 'M132,298 L867,298', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.8 });
+[132, 377, 622, 867].forEach(x => path([[x, 298], [x, 322]]));
 
-cell(110, 175, 170, 64, 'staff', null, ['Staff talk to', 'Redmen Ops']);
-el('rect', { x: 280, y: 138, width: 500, height: 74, rx: 9, fill: DARK });
-lines(530, 162, ['Redmen Ops (the Captain)'], 17, 700, 'middle', '#ffffff');
-lines(530, 189, ['Hands each job to the crews and shows staff the drafts to approve.'], 12.5, 400, 'middle', '#ffffff');
-cell(900, 175, 160, 64, 'tl', null, ['Simpro']);
+el('rect', { x: 16, y: 140, width: 210, height: 120, rx: 9, fill: COL.staff.fill, stroke: COL.staff.stroke, 'stroke-width': 1.6 });
+text(121, 168, 'Staff', 16, 700);
+['Read the updates,', 'approve and send', 'every email'].forEach((t, i) => text(121, 196 + i * 19, t, 13.5));
+
+el('rect', { x: 290, y: 130, width: 694, height: 140, rx: 10, fill: DARK });
+text(318, 158, 'Redmen Ops (the Captain)', 18, 700, 'start', '#ffffff');
+['The one agent staff talk to.', 'Hands each job to the crew that is needed.', 'Shows staff every draft, to approve and send.',
+ 'Keeps the threads: one for all jobs, and one for each technician.'].forEach((t, i) => {
+  el('circle', { cx: 324, cy: 190 + i * 21, r: 2.6, fill: '#ffffff' });
+  text(336, 190 + i * 21, t, 13.5, 400, 'start', '#ffffff');
+});
+
+/* ---------- arrows from the systems up to the crews (drawn under the boxes) ---------- */
+path([[132, 820], [132, 590]]);
+path([[377, 820], [377, 590]]);
+path([[560, 820], [560, 590]]);
+path([[690, 820], [690, 590]]);
 
 /* ---------- the crews ---------- */
-function card(cx, title, desc) {
-  el('rect', { x: cx - 116, y: 258, width: 232, height: 96, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
-  lines(cx, 282, [title], 14.5, 700);
-  desc.forEach((t, i) => lines(cx, 310 + i * 18, [t], 13));
+function card(cx, title, job, gets) {
+  el('rect', { x: cx - 116, y: 322, width: 232, height: 268, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
+  text(cx, 350, title, 15.5, 700);
+  job.forEach((t, i) => text(cx, 390 + i * 19, t, 13.5));
+  el('path', { d: 'M' + (cx - 96) + ',496 L' + (cx + 96) + ',496', stroke: COL.agent.stroke, 'stroke-width': 1, fill: 'none' });
+  text(cx, 518, 'STAFF GET', 11, 700, 'middle', '#2f6fbd');
+  gets.forEach((t, i) => text(cx, 542 + i * 19, t, 13.5, 600));
 }
-card(132, 'Visit watch crew', ['Watches each job in Simpro', 'and spots every change.']);
-card(377, 'Client notice crew', ['Drafts the emails', 'to the client.']);
-card(622, 'Field notes crew', ['Collects the work note,', 'photos and signatures.']);
-card(867, 'Service report crew', ['Checks the visit, then', 'drafts the report.']);
+card(132, 'Visit watch crew', ['Watches every job in Simpro,', 'all day. When something', 'changes, it tells staff and', 'starts the crew that is needed.'],
+  ['Updates in the', 'technician’s thread']);
+card(377, 'Client notice crew', ['Drafts every email to the', 'client: the visit notice,', '“on the way”, and a', 'change of plans.'],
+  ['Email drafts', 'to approve and send']);
+card(622, 'Field notes crew', ['Collects what the technician', 'recorded on site, and keeps', 'it ready for the report.'],
+  ['The note and photos in', 'the technician’s thread']);
+card(867, 'Service report crew', ['Checks the visit was really', 'finished. If it was, drafts the', 'service report. If not, tells', 'staff what is missing.'],
+  ['A report draft', 'to approve and send']);
 
-/* ---------- the visit, stage by stage ---------- */
-lines(20, 400, ['A visit, stage by stage'], 17, 700, 'start');
-lines(345, 436, ['What people do'], 14, 700);
-lines(620, 436, ['What the crews do'], 14, 700);
-lines(875, 436, ['What staff do next'], 14, 700);
-/* each row: stage, people (kind, lines), crew (title, lines), staff lines (or null) */
-const rows = [
-  [['1', 'Before', 'the visit'], 'staff', ['The OSA books the technician', 'and locks the job'],
-    'Client notice crew', ['drafts the visit notice'], ['Approve and send it']],
-  [['2', 'On the way'], 'tech', ['The technician sets off'],
-    'Visit watch and Client notice crews', ['draft the “on the way” email,', 'once only'], ['Approve and send it']],
-  [['3', 'On site'], 'tech', ['The technician does the work,', 'writes the note with photos,', 'and signs with the customer'],
-    'Field notes crew', ['collects the note, photos', 'and signatures'], null],
-  [['4', 'Visit', 'completed'], 'tech', ['The technician marks', 'the visit completed'],
-    'Service report crew', ['checks the visit', 'was really finished'], ['If something is missing,', 'decide what to do']],
-  [['5', 'Service', 'report'], null, null,
-    'Service report crew', ['drafts the report', 'for the client'], ['Approve and send it']],
-  [['', 'If plans', 'change'], 'tech', ['The technician stops on the', 'way, or the visit is moved'],
-    'Visit watch and Client notice crews', ['draft an email', 'about the change'], ['Approve and send it']],
-];
-rows.forEach((r, i) => {
-  const y = 505 + i * 128 + (i === 5 ? 14 : 0), h = 100;
-  /* stage label */
-  el('rect', { x: 20, y: y - h / 2, width: 180, height: h, rx: 8, fill: DARK });
-  if (r[0][0]) {
-    el('circle', { cx: 56, cy: y, r: 19, fill: '#ffffff' });
-    lines(56, y, [r[0][0]], 19, 700, 'middle', DARK);
-    lines(90, y, r[0].slice(1), 15, 700, 'start', '#ffffff');
-  } else {
-    lines(110, y, r[0].slice(1), 15, 700, 'middle', '#ffffff');
-  }
-  if (i < 4) path([[110, y + h / 2], [110, y + 128 - h / 2]]);
-  /* people */
-  if (r[1]) { cell(345, y, 250, h, r[1], null, r[2]); path([[470, y], [485, y]]); }
-  /* crews */
-  cell(620, y, 270, h, 'agent', r[3], r[4]);
-  /* staff */
-  if (r[5]) { path([[755, y], [770, y]]); cell(875, y, 210, h, 'staff', null, r[5]); }
-});
+/* ---------- what each crew reads ---------- */
+text(254, 616, 'WHAT EACH CREW READS', 11, 700, 'middle', '#4a525c');
+label(132, 705, ['The job timeline:', 'technician assigned,', 'Travelling, Onsite,', 'Completed, and any', 'change to the visit']);
+label(377, 705, ['The client’s contact,', 'the site, the visit date', 'and the technician’s', 'name']);
+label(560, 705, ['Work note,', 'photos,', 'signatures']);
+label(690, 705, ['Test', 'form']);
+['Reads nothing itself.', 'It works from what', 'Visit watch and Field', 'notes collected.'].forEach((t, i) => text(867, 678 + i * 18, t, 12.5, 400, 'middle', '#4a525c'));
+
+/* ---------- the systems ---------- */
+el('rect', { x: 16, y: 820, width: 594, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
+text(313, 850, 'Simpro', 18, 700);
+['Jobs, schedules, technician statuses, work notes, photos and signatures.',
+ 'Redmen Ops asks Simpro for anything new at short intervals.',
+ 'It only reads: it changes nothing in Simpro.'].forEach((t, i) => text(313, 890 + i * 28, t, 13.5));
+
+el('rect', { x: 640, y: 820, width: 344, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
+text(812, 850, 'Redadair Forms', 18, 700);
+['The technician’s test form, which', 'becomes the AS 1851 test sheet.', 'Read only.'].forEach((t, i) => text(812, 890 + i * 28, t, 13.5));
 
 /* ---------- notes ---------- */
-let ny = 1262;
+let ny = 1040;
 [
   'The crews only draft. Staff approve and send every email, and staff choose the technician.',
-  'Not part of Redmen Ops: sales and creating the job, a DARN for defects, and the invoice.',
+  'Phase 1: no real connection yet. Records shaped like Simpro’s and Redadair Forms’ stand in for them.',
   'Phase 1: every email goes to one test mailbox, never to a real client.',
+  'The steps of a visit, in order, are on the other chart: “Redmen Ops: the process and its agents”.',
 ].forEach(t => {
-  el('circle', { cx: 26, cy: ny, r: 2.6, fill: '#3a424d' });
-  lines(38, ny, [t], 13, 400, 'start');
+  el('circle', { cx: 22, cy: ny, r: 2.6, fill: '#3a424d' });
+  text(34, ny, t, 13, 400, 'start');
   ny += 24;
 });
 </script>

@@ -72,6 +72,23 @@ three points. Each trigger starts its step by itself.
 - The earlier notice rules (2-4 weeks ahead, reply to confirm, reminders, moving a visit) are **not part of this
   process**.
 
+### The Captain and its crews (Fernando, 2 Dec 2026)
+Chart: `redmen-ops-captain-and-crews.pdf` (source `docs/redmen-ops-captain-and-crews.html`).
+- **The Captain is named "Redmen Ops"** (operations). It is the one agent staff talk to: it hands each job to the
+  crews, asks staff for approvals, and keeps the threads. New charts are named after it, not "site-visits-process".
+- **Five crews work in the background.** The crew names are our proposal; Fernando asked us to name them.
+
+| Crew | What it does | Staff approval |
+|---|---|---|
+| Scheduling crew | Proposes a technician and a day for each new job; only technicians who are present | Staff approve the schedule |
+| Visit watch crew | Watches the Simpro job timeline; raises the triggers; spots a stopped or moved visit | None |
+| Client notice crew | Emails the client: assigned, on the way (once), no longer on the way, visit moved | Wording approved beforehand |
+| Field notes crew | Collects the work note, photos, signatures and the Redadair test form into the technician's thread | None |
+| Service report crew | Builds the service report with the AS 1851 sheet, checks it, emails it to the client | Staff approve the report |
+
+- **Stays with people:** setting off, the work on site, the work note, signing, marking the visit completed.
+- **Outside our process:** sales and job creation, invoicing.
+
 ### What Simpro offers for this process (from its API specification, 2 Dec)
 Details and example JSON in `docs/simpro-structures.md`, sections 6 and 10 to 13.
 - **Simpro does not call us when a technician sets Travelling, Onsite or Completed.** It only calls us for jobs,
@@ -345,4 +362,5 @@ Approval
 | 2 Dec | The fully agentic process set by Fernando and drawn (`site-visits-process-flowchart-v4.pdf`): three triggers from the Simpro timeline, three emails to the client, the last one carrying the service report. |
 | 2 Dec | Version 4 extended: the agent proposes the technician and the day (no fully booked technician), staff approve, and staff are told in the conversation at each status change. |
 | 2 Dec | Threads and three guardrails decided; edge cases listed. `docs/simpro-structures.md` updated for the agentic process (availability and leave, mobile status log, job timeline, work order note, photos, signatures, exact webhook list). |
-| 2 Dec | Next: Fernando confirms the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | Captain named "Redmen Ops"; five crews named and drawn with what is automated, what staff approve and what stays with people (`redmen-ops-captain-and-crews.pdf`). |
+| 2 Dec | Next: Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

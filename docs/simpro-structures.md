@@ -596,4 +596,5 @@ What it tells us:
   `job.attachment.created` fires for work order attachments.
 - What `mobileSignatures` holds.
 - Whether Redmen records leave and absence as Simpro activity schedules, and under which activity names.
-- Whether subcontractors use the Simpro app (if not, their jobs raise no statuses at all).
+- Subcontractors also use Simpro (Fernando, 2 Dec), so their visits should raise the same statuses; to see on a
+  real subcontractor job.

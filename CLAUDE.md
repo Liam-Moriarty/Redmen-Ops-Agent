@@ -92,6 +92,13 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
 5. **Accepted by Fernando (2 Dec):** because staff send every email, the "on the way" email reaches the client only
    as fast as someone approves the draft, and may arrive after the technician. That is fine.
 
+6. **The notice (Fernando, 2 Dec):** by email only for now. **Every job can get a notice.** **With no approval from
+   the client the visit still goes ahead**, because the work was already approved at the sales stage before it
+   reached operations. So there are no reminders and no moving of a visit for a missing reply.
+7. **Subcontractors also use Simpro**, so their visits raise the same statuses.
+8. **COPS:** what it is does not matter to us and is not to be asked about. It only appears on the charts as the
+   place a quote becomes a job and where a DARN goes.
+
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
 
 ## The fully agentic process (Fernando, 2 Dec 2026) - earlier version, partly replaced by the decisions above
@@ -420,4 +427,5 @@ Approval
 | 2 Dec | Simple chart made (`redmen-ops-process-and-agents.pdf`). Fernando deleted the 1 Dec, version 2 and version 4 flowcharts; their sources were removed too. Charts left: today's process (v3) and the two Redmen Ops charts. Email drafted to the team lead to check v3. |
 | 2 Dec | Team lead replied. Design changed: staff schedule (no Scheduling crew), agents only draft and staff send every email, a completed visit is checked before a report is drafted, a DARN passes to COPS. Both Redmen Ops charts redrawn with four crews. |
 | 2 Dec | Fernando approved the completed-visit check and accepted that "on the way" may arrive late. The v3 flowchart of today's process redrawn to the team lead's steps. |
-| 2 Dec | Next: ask the team lead the follow-up questions. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 2 Dec | Fernando answered the follow-up questions himself: notice by email only, every job, the visit goes ahead with no approval; subcontractors use Simpro; COPS is not to be asked about. |
+| 2 Dec | Next: confirm the four crew names; then pick a way to build the prototype and write the design document. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

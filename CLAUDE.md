@@ -72,6 +72,18 @@ three points. Each trigger starts its step by itself.
 - The earlier notice rules (2-4 weeks ahead, reply to confirm, reminders, moving a visit) are **not part of this
   process**.
 
+### What Simpro offers for this process (from its API specification, 2 Dec)
+Details and example JSON in `docs/simpro-structures.md`, sections 6 and 10 to 13.
+- **Simpro does not call us when a technician sets Travelling, Onsite or Completed.** It only calls us for jobs,
+  schedules, leave, notes and attachments. The agent must ask Simpro for the statuses at short intervals, so emails
+  2 and 3 are only as fast as that asking.
+- Simpro can work out free technicians itself (`/available/technicians/`), and records leave as "activity
+  schedules". Whether Redmen keeps leave in Simpro is still to confirm.
+- The work note is the work order's `DescriptionNotes`, with a flag saying whether the customer may see it. Photos
+  are work order attachments. Signatures have their own record.
+- A status has two times: when the technician pressed it and when Simpro received it. A phone with no signal sends
+  late, so an "on the way" email must not go out for a status that is already old.
+
 ### Threads and guardrails (Fernando, 2 Dec 2026) - decided
 - **Threads:** one thread holds the list of all jobs. Each technician has their own thread with that technician's
   progress, history and logs (a different technician, a different thread).
@@ -332,4 +344,5 @@ Approval
 | 2 Dec | The OSA's description of the real process recorded: no client notification unless asked, no report to the client, invoice from another department. New flowchart of today's process made (`site-visits-process-flowchart-v3.pdf`); it replaces the earlier two. |
 | 2 Dec | The fully agentic process set by Fernando and drawn (`site-visits-process-flowchart-v4.pdf`): three triggers from the Simpro timeline, three emails to the client, the last one carrying the service report. |
 | 2 Dec | Version 4 extended: the agent proposes the technician and the day (no fully booked technician), staff approve, and staff are told in the conversation at each status change. |
+| 2 Dec | Threads and three guardrails decided; edge cases listed. `docs/simpro-structures.md` updated for the agentic process (availability and leave, mobile status log, job timeline, work order note, photos, signatures, exact webhook list). |
 | 2 Dec | Next: Fernando confirms the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

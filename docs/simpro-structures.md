@@ -6,6 +6,25 @@ Swagger / OpenAPI 2.0 specification (`https://developer.simprogroup.com/apidoc/s
 
 Only the parts we need are listed. Every record has more fields (mostly money) that we leave out.
 
+**Updated on 2 Dec 2026** for the fully agentic process (`site-visits-process-flowchart-v4.pdf`), again from the same
+specification. The new parts are sections 6 and 10 to 13. Sections 1 to 9 were written for the earlier notice
+process; their record shapes are still right and still used.
+
+## Which Simpro record serves which step of the process
+| Step on the flowchart | What the agent needs from Simpro | Section |
+|---|---|---|
+| Job created (the agent starts) | The job, its site, customer and contacts | 2, 3, 4 |
+| Agent proposes a technician and a day | Who is free, who is booked, who is on leave | 10 |
+| Staff approve, technician assigned | Create the schedule (a write to Simpro) | 1, 10 |
+| Email 1: a technician has been assigned | The new schedule, the client's email address | 1, 3, 6 |
+| Email 2: the technician is on the way | Mobile status `Travelling` | 11 |
+| Technician has arrived | Mobile status `Onsite` | 11 |
+| Work note and photos collected | Work order notes and attachments | 12 |
+| Signatures | Mobile signatures of the work order | 12 |
+| Visit completed, service report built | Mobile status `Completed`, work order, asset tests | 11, 12, 8 |
+| Guardrails (stopped travelling, visit cancelled or moved) | Schedule changes, mobile status log | 6, 11, 13 |
+| Hand-over to invoicing (outside) | Job `Stage` and `Status` | 2, 6 |
+
 ## How the API works (the parts that shape our records)
 - Every route starts with `/api/v1.0/companies/{companyID}/`. A single-company build uses `0`. Redmen's build has
   several companies (1 = Red Men Fire Protection, see `redadair-notes.md`), so the company ID is part of every record.
@@ -66,6 +85,16 @@ Moving a visit is a change to the schedule under its cost center:
 { "Staff": 27, "Date": "2027-01-11", "Blocks": [ { "StartTime": "09:00", "EndTime": "10:30", "ScheduleRate": 1 } ] }
 ```
 (`POST` on the same list creates one, `DELETE` removes one.) Phase 1 writes nothing to Simpro; this is for later.
+
+**Assigning a technician is creating a schedule.** After staff approve the agent's proposal:
+`POST /jobs/{jobID}/sections/{sectionID}/costCenters/{costCenterID}/schedules/` with
+
+```json
+{ "Staff": 27, "Date": "2026-12-28", "Blocks": [ { "StartTime": "09:00", "EndTime": "10:30", "ScheduleRate": 1 } ], "Notes": "", "IsLocked": false }
+```
+The answer is the full schedule record shown above (with its new `ID`, `TotalHours` and `RecurringScheduleID`).
+`Staff` is the staff ID, `ScheduleRate` the ID of a schedule rate (`GET /setup/labor/scheduleRates/`).
+Simpro then raises `job.schedule.created`, which is our trigger for email 1 (section 6).
 
 ### 2. Job: what the visit is for, and who to tell
 `GET /jobs/{jobID}`
@@ -190,10 +219,20 @@ Moving a visit is a change to the schedule under its cost center:
 
 ### 6. Knowing when something changed
 Two ways, both in the specification:
-- **Webhooks** (`/setup/webhooks/`): Simpro calls our address when an event happens. Events we care about:
-  `job.schedule.created`, `job.schedule.updated`, `job.schedule.deleted`, `job.created`, `job.updated`,
-  `job.status`, `job.stage.complete`, `job.note.created`, `job.asset.tested`, `site.updated`, `contact.updated`,
-  `company.customer.updated`, `customer.contract.updated`.
+- **Webhooks** (`/setup/webhooks/`): Simpro calls our address when an event happens. A subscription has `Name`,
+  `CallbackURL`, `Secret`, `Email`, `Description`, `Events` and `Status`. The job and schedule events in the
+  specification, all of them:
+  `job.created`, `job.updated`, `job.deleted`, `job.status`,
+  `job.stage.pending`, `job.stage.progress`, `job.stage.complete`, `job.stage.invoiced`, `job.stage.archived`,
+  `job.schedule.created`, `job.schedule.updated`, `job.schedule.deleted`,
+  `activity.schedule.created`, `activity.schedule.updated`, `activity.schedule.deleted`,
+  `job.note.created`, `job.note.updated`,
+  `job.attachment.created`, `job.attachment.updated`, `job.attachment.deleted`,
+  `job.asset.assigned`, `job.asset.removed`, `job.asset.tested`.
+  Others we may use: `site.updated`, `contact.updated`, `company.customer.updated`, `customer.contract.updated`.
+- **There is no webhook for a mobile status or for a work order.** `Travelling`, `Onsite` and `Completed` do not
+  call us. The agent has to ask Simpro for them at short intervals (section 11). This is the main technical point
+  of the new process: emails 2 and 3 are only as fast as that asking.
 
   ```json
   {
@@ -210,10 +249,20 @@ Two ways, both in the specification:
   and must be read from a real test event. Each call carries an `X-Response-Signature` header (SHA1 HMAC of the body
   with the subscription's secret).
 - **Logs** (`/logs/schedules/`, `/logs/jobs/`): `ID`, `ScheduleID` or `JobID`, `Message`, `Staff`, `DateLogged`.
-- **Mobile status log** (`/logs/mobileStatus/`): the status a technician sets in the Simpro mobile app, with
-  `Staff`, `WorkOrder {ID, Type, ProjectID, CostCenterID}`, `Status {ID, Name, Color}`, `Latitude`, `Longitude`,
-  `DateLogged`. If Redmen's technicians use it, a "travelling" status could trigger the "on the way" message
-  without staff pressing notify.
+- **Mobile status log** (`/logs/mobileStatus/`) and **job timeline** (`/jobs/{jobID}/timelines/`): see section 11.
+
+How each trigger of the process is noticed:
+
+| Trigger | How the agent notices it |
+|---|---|
+| Job created | Webhook `job.created` |
+| Technician assigned | Webhook `job.schedule.created` |
+| Schedule changed, moved or removed | Webhooks `job.schedule.updated`, `job.schedule.deleted` |
+| Travelling, Onsite, Completed | No webhook: read `/logs/mobileStatus/` or the job timeline at short intervals |
+| Work note written | No webhook: read the work order (section 12); the timeline shows a `Work Note` entry |
+| Photos attached | Webhook `job.attachment.created` (to confirm it also fires for work order attachments) |
+| Technician on leave or absent | Webhooks `activity.schedule.*` (section 10) |
+| Job handed to invoicing | Webhooks `job.stage.complete`, `job.stage.invoiced`, `job.status` |
 
 ## Records for the service report (Row 77)
 Simpro itself holds asset tests in the shape an AS 1851 sheet needs. Whether Redmen records monthly tests here or
@@ -282,6 +331,180 @@ Asset custom field types: `List | Text | Date | Numeric | Barcode | Hyperlink`.
 ]
 ```
 
+## Records for the fully agentic process (added 2 Dec 2026)
+
+### 10. Who is free: availability, bookings and leave
+The agent proposes only technicians who are present: not fully booked, absent or on leave. Three sources.
+
+**a. Free time slots, worked out by Simpro.** `GET /available/technicians/`
+
+| Query field | Meaning |
+|---|---|
+| `StartDate`, `EndDate` | The date range, `YYYY-MM-DD`. Required. |
+| `Duration` | Length of the slot wanted, in minutes. At least 15. Required. |
+| `TechnicianIDs` | Only these technicians (comma-separated). |
+| `TimeStart`, `TimeEnd` | Only slots inside these times (`HH:MM`). |
+| `ZoneID` | Only technicians of this zone. |
+| `CostCenterID` | Only technicians with this cost center / skill. |
+| `Limit` | How many technicians to return. Default 10, at most 50. |
+
+```json
+[
+  {
+    "Technician": { "ID": 27, "Name": "Daniel Reyes" },
+    "Availability": [
+      { "Date": "2026-12-28", "Slots": [ { "StartTime": "09:00", "EndTime": "10:30" }, { "StartTime": "13:00", "EndTime": "14:30" } ] }
+    ]
+  }
+]
+```
+The specification names only `Technician` ("ID and Name") and `Availability` ("entries with Date and Time slots")
+and types both loosely. **The inner field names above (`Slots`, `StartTime`, `EndTime`) are our guess** and must be
+read from a real answer. Whether this route already leaves out leave and other activities must also be tried.
+
+**b. What a technician is already booked for.** `GET /schedules/` returns every schedule of every kind (section 1);
+`Type` tells them apart (`job`, `quote`, `lead`, `activity`) and `TotalHours` and `Blocks` give the booked time.
+A technician is fully booked for a day when the booked hours fill the working day. The working day comes from the
+employee record: `GET /employees/{employeeID}` has `Availability` ("available hours for individual days, weekends,
+or all weekdays"), `Zones`, `DefaultZone` and `AssignedCostCenters` (the kinds of work the person does).
+Teams (`GET /setup/teams/{teamID}`) have `Availability`, `CostCenters`, `Members` and `Zones`.
+
+**c. Leave and absence.** In Simpro these are **activity schedules**: a schedule that books a person for an
+activity instead of a job. `GET /activitySchedules/` and `GET /activitySchedules/{scheduleID}`
+
+```json
+{
+  "ID": 48377,
+  "TotalHours": 8,
+  "Notes": "",
+  "IsLocked": false,
+  "RecurringScheduleID": null,
+  "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 },
+  "Date": "2026-12-29",
+  "Blocks": [
+    { "Hrs": 8, "StartTime": "08:00", "ISO8601StartTime": "2026-12-29T08:00:00+11:00", "EndTime": "16:00", "ISO8601EndTime": "2026-12-29T16:00:00+11:00", "ScheduleRate": { "ID": 1, "Name": "Normal Time" } }
+  ],
+  "Activity": { "ID": 6, "Name": "Annual Leave" },
+  "DateModified": "2026-12-01T09:15:00+11:00"
+}
+```
+- The kinds of activity are the company's own list: `GET /setup/activities/` gives `ID`, `Name`, `Billable`,
+  `ScheduleRate`, `Archived`. Which names Redmen uses for leave, sick leave and training must be asked.
+- Whether Redmen records leave in Simpro at all, or in another system, is still to confirm.
+
+### 11. The technician's statuses: Travelling, Onsite, Completed
+`GET /logs/mobileStatus/` and `GET /logs/mobileStatus/{logID}`: one record each time a technician sets a status in
+the Simpro app.
+
+```json
+{
+  "ID": 915204,
+  "Staff": { "ID": 27, "Name": "Daniel Reyes" },
+  "WorkOrder": { "ID": 66120, "Type": "Job", "ProjectID": 20417, "CostCenterID": 31562, "_href": "/api/v1.0/companies/1/jobs/20417/sections/18834/costCenters/31562/workOrders/66120" },
+  "Status": { "ID": 2, "Name": "Travelling", "Color": "#F6B26B" },
+  "Latitude": -33.8611,
+  "Longitude": 151.2054,
+  "DateLogged": "2026-12-28T08:41:00+11:00",
+  "DateSynced": "2026-12-28T08:41:06+11:00"
+}
+```
+- `WorkOrder` ties the status to one job and cost center, so a technician with several jobs in a day sets off the
+  email for the right client. `WorkOrder.Type` is `Job | Quote`.
+- `Status.Name` is typed as a number in the specification, which looks like a mistake; the screen shows the words
+  `Travelling`, `Onsite`, `Completed`. The status IDs and any other status names Redmen uses must be read from the
+  real build.
+- **`DateLogged` is when the technician pressed it; `DateSynced` is when Simpro received it.** A phone with no
+  signal sends late. An "on the way" email must not go out for a status that is already old.
+- The list takes the usual `columns`, `orderby`, `page`, `pageSize` and field filters. Filtering by `DateLogged`
+  or by `If-Modified-Since`, to ask only for what is new, must be tried on the real build.
+
+`GET /jobs/{jobID}/timelines/` is the Activity timeline seen on the job screen:
+
+```json
+[
+  { "Type": "Mobile Status", "Message": "Mobile status set to Completed (10:22)", "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 }, "Date": "2026-12-28" },
+  { "Type": "Signature", "Message": "Customer signature captured (10:19)", "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 }, "Date": "2026-12-28" },
+  { "Type": "Work Note", "Message": "Monthly test completed. All zones responded.", "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 }, "Date": "2026-12-28" },
+  { "Type": "Mobile Status", "Message": "Mobile status set to Onsite (09:04)", "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 }, "Date": "2026-12-28" },
+  { "Type": "Mobile Status", "Message": "Mobile status set to Travelling (08:41)", "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 }, "Date": "2026-12-28" },
+  { "Type": "Schedule", "Message": "Attend site from 09:00 to 10:30.", "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 }, "Date": "2026-12-28" },
+  { "Type": "System", "Message": "Job created.", "Staff": { "ID": 12, "Name": "Marisol Tan", "Type": "employee", "TypeId": 12 }, "Date": "2026-11-20" }
+]
+```
+- The four fields (`Type`, `Message`, `Staff`, `Date`) are from the specification. The `Type` words and the message
+  wording are copied from the real job screen, not from the specification, and must be checked on a real answer.
+- The timeline is the simplest thing to show in a technician's thread. The mobile status log is the better trigger,
+  because it has exact times and the work order.
+
+### 12. Work note, photos and signatures
+A **work order** is one technician's piece of work on one day. `GET /jobWorkOrders/` lists them across jobs (`ID`,
+`Staff`, `WorkOrderDate`, `Project {ID, Name, SectionID, CostCenterID, CostCenterName}`).
+`GET /jobs/{jobID}/sections/{sectionID}/costCenters/{costCenterID}/workOrders/{workOrderID}`
+
+```json
+{
+  "ID": 66120,
+  "Staff": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 },
+  "WorkOrderDate": "2026-12-28",
+  "DescriptionNotes": "<p>Monthly test completed. All zones responded. Zone 3 detector replaced.</p>",
+  "DescriptionNotesCustomerVisible": true,
+  "MaterialNotes": "",
+  "Approved": false,
+  "Materials": [ { "ItemID": 4410, "PartNo": "P-850P", "ItemName": "Addressable smoke detector", "Storage": { "ID": 2, "Name": "Van 7" }, "Used": 1 } ],
+  "Blocks": [ { "Hrs": 1.3, "StartTime": "09:04", "ISO8601StartTime": "2026-12-28T09:04:00+11:00", "EndTime": "10:22", "ISO8601EndTime": "2026-12-28T10:22:00+11:00", "ScheduleRate": { "ID": 1, "Name": "Normal Time" } } ],
+  "ScheduledHrs": 1.5,
+  "ScheduledStartTime": "09:00",
+  "ISO8601ScheduledStartTime": "2026-12-28T09:00:00+11:00",
+  "ScheduledEndTime": "10:30",
+  "ISO8601ScheduledEndTime": "2026-12-28T10:30:00+11:00",
+  "CustomFields": [],
+  "WorkOrderAssets": [ { "Asset": { "ID": 77120, "AssetType": { "ID": 9, "Name": "Fire Detection and Alarm System" } }, "Result": "Pass" } ],
+  "DateModified": "2026-12-28T10:22:30+11:00"
+}
+```
+- **`DescriptionNotes` is the technician's work note** (work completed, HTML). `DescriptionNotesCustomerVisible`
+  says whether Redmen lets the customer see it; a note marked not visible must not go into the service report
+  without staff seeing it.
+- `Blocks` are the actual times worked; the `Scheduled...` fields are what was booked. `Approved` is the work
+  order's own approval in Simpro, separate from our staff approval.
+- `WorkOrderAssets[].Result`: `NoTest | Fail | Pass` (the detail is in section 8).
+
+**Photos** are attachments of the work order:
+`GET .../workOrders/{workOrderID}/attachments/files/` lists `ID` and `Filename`;
+`GET .../workOrders/{workOrderID}/attachments/files/{fileID}` gives
+
+```json
+{
+  "ID": "a3f9c1",
+  "Filename": "zone3-detector-replaced.jpg",
+  "MimeType": "image/jpeg",
+  "FileSizeBytes": 2483102,
+  "DateAdded": "2026-12-28T10:11:00+11:00",
+  "AddedBy": { "ID": 27, "Name": "Daniel Reyes", "Type": "employee", "TypeId": 27 }
+}
+```
+- Job-level attachments (`/jobs/{jobID}/attachments/files/`) have the same fields plus `Folder`, `Public` (shown in
+  the customer portal) and `Email` (shown in the forms tab).
+- The specification lists these fields only. **How the picture itself is fetched** (a content field on request, or
+  a download link) must be tried on the real build.
+- Whether the technician's photos land on the work order or on the job, at Redmen, must be seen on a real job.
+
+**Signatures:** `GET .../workOrders/{workOrderID}/mobileSignatures/`
+
+```json
+[ { "Technician": "<signature image data>", "Client": "<signature image data>" } ]
+```
+The specification gives two text fields, `Technician` and `Client`, and nothing more. What the text holds (image
+data or a link) and where the signing times seen on the timeline come from must be read from a real answer.
+
+### 13. What the guardrails read
+| Guardrail | What the agent reads |
+|---|---|
+| "On the way" goes once per visit | Our own record per schedule: has email 2 been sent. Simpro does not store it. |
+| The technician set off but will not continue | Not a Simpro record of its own. Signs: `Travelling` with no `Onsite` after it, a later status on another work order, or the schedule changed (`job.schedule.updated` / `.deleted`). To ask Redmen what technicians actually do. |
+| The technician cancels the visit for the day and moves it | `job.schedule.updated` (new `Date`) or `job.schedule.deleted` followed by `job.schedule.created`; the schedule log (`/logs/schedules/`: `ScheduleID`, `Message`, `Staff`, `DateLogged`) says who changed it. |
+| A second visit on the same job | A new schedule and a new work order on the same job; each visit has its own statuses, note and signatures. |
+
 ## A real Redmen job, as seen on screen (2 Dec 2026)
 Two screenshots of one Redmen service job in Simpro (an electrical call-out from November 2024), shown by Fernando.
 Client names and phone numbers are left out here on purpose. This is one job only; a monthly test may look different.
@@ -347,15 +570,30 @@ What it tells us:
   the attendance template in its description, and dated OSA lines in its notes.
 - Keep the same record split as Simpro: schedule, job, site, site contact, customer, technician, asset, test result.
   Keep Simpro's field names and value lists exactly, so a real connection can replace the made-up records.
-- The daily search for visits is a search of **schedules** by date, joined to the job, site and contacts.
-- "What the client was told" is not stored in Simpro. We keep our own record per schedule (schedule ID, date, start
-  and end time, technician, when the notice went out, the reply) and compare it with the schedule each day.
-- Three things need a place Simpro does not give: the "no notices" switch, the "client is leaving" mark and the
-  "confirmed" mark. Options are a custom field, a tag or a job note. To agree with Redmen.
+- For the fully agentic process the made-up records are, per job: the job, site, contacts and customer; the
+  technicians with their working hours; job schedules and activity schedules (leave) for several technicians, so
+  the proposal has someone booked, someone on leave and someone free; one work order per visit with its note,
+  photos and signatures; and mobile status log records that arrive over time (Travelling, Onsite, Completed).
+- The made-up records must also be able to play the awkward cases: Travelling set twice, Travelling with no
+  Onsite, a status that arrives late (`DateSynced` well after `DateLogged`), a schedule moved to another day, a
+  second visit on the same job, a visit with no work note.
+- "What the client was told" is not stored in Simpro. We keep our own record per schedule: which emails went out
+  and when (email 1, email 2, the two guardrail emails, the report), and the state of the report.
+- Events arrive two ways, as on the real build: pushed for jobs, schedules, leave and attachments (webhooks);
+  asked for at intervals for the technician's statuses and the work note.
 
 ## To check on the real build later
 - Filtering schedules by `Date` with `between()`, and the exact format of `Reference` / `Project`.
 - The keys inside `reference` of a schedule webhook event.
 - Which company ID Redmen's jobs use, and Redmen's own status names, tags, custom fields and asset types.
 - Whether monthly test results are entered against Simpro assets or only in Redadair Forms.
-- The OAuth2 grant type we would be given, and the API call limits.
+- The OAuth2 grant type we would be given, and the API call limits. The call limits matter more now, because the
+  technician's statuses have to be asked for at short intervals.
+- The real answer of `/available/technicians/` (inner field names; whether leave is already taken out).
+- Redmen's mobile status names and IDs, and whether `/logs/mobileStatus/` can be asked for "only what is new".
+- The real `Type` words and message wording of `/jobs/{jobID}/timelines/`.
+- How a photo's content is fetched, whether photos sit on the work order or the job, and whether
+  `job.attachment.created` fires for work order attachments.
+- What `mobileSignatures` holds.
+- Whether Redmen records leave and absence as Simpro activity schedules, and under which activity names.
+- Whether subcontractors use the Simpro app (if not, their jobs raise no statuses at all).

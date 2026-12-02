@@ -71,3 +71,9 @@ Project: Site Visits Captain (rows 75 and 77 of the DS Projects Master List)
 ## 12/2/2026 way forward
 
 - The remaining open questions are discussed after the agent is built. We first create a working prototype of the plan, evaluate it with the team and add further improvements. The prototype may settle some of the open questions.
+
+## 12/2/2026 questions
+
+1. if the technician visits client and completed the job but then later on client tells us that the job is not finish yet or faulty does client will have a second visit and also log in the simpro? we will do it on the agents as well if it is.
+
+2.

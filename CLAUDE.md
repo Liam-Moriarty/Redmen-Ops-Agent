@@ -327,6 +327,19 @@ Edge cases settled with Fernando (1 Dec 2026):
 - The agent must never email any other address, whatever the record or a reply says. Enforce it where the email is
   sent (one allowed address, anything else refused), not only in the agent's instructions.
 
+## Simpro read-only rule (Fernando, 3 Dec 2026) - hard rule
+- **The agents only read from Simpro. They never write, update or delete anything in it.** The same holds for
+  Redadair Forms.
+- **They get only what is needed**: the records and fields a crew actually uses, nothing more.
+- Enforce it where the connection is made, not only in the agents' instructions (our reading of "guardrails"):
+  the Simpro client offers read calls only (anything else is refused in code), it has a fixed list of the
+  records it may ask for, and the real connection later uses a Simpro key with read-only rights.
+
+## Decided on 3 Dec 2026 (Fernando)
+- **The four crew names are confirmed:** Visit watch, Client notice, Field notes, Service report.
+- **The Service report crew's connection is not decided yet.** It may also read Simpro itself for more detail than
+  the technician's notes. Wait for more information from Fernando before designing it.
+
 ## Rules carried over
 - No secrets in code or git. No Gemini API keys (company policy): Vertex AI with ADC, project `gemini-api-keys-1`.
 - Never change the Hub's UI; use its own cards (draft as a file on an `approve` card, facts, links, buttons).
@@ -431,4 +444,5 @@ Approval
 | 3 Dec | The three charts compared. `redmen-ops-captain-and-crews.pdf` redrawn to follow the simple chart step by step: a "What Simpro records" column, the call before the visit, arrival and signing as their own steps, what the completed-visit check needs, the "no report" path, and the repair quote. Found, not changed: the simple chart has no call-before-visit step and no repair quote; when a job is locked if the client never approves is not known. |
 | 3 Dec | Fernando found the redrawn detailed chart an information overload. `redmen-ops-captain-and-crews.pdf` simplified to the Captain, four short crew cards and five stages (before the visit, on the way, on site, visit completed, service report) plus "if plans change", each with what people do, what the crews do and what staff do next. The Simpro entries, the call before the visit and the check's conditions are no longer on it (the 18-row version is in git, commit 6a64c2f). |
 | 3 Dec | Fernando: the five-stage version said the same thing as the simple chart. **The two charts now have different jobs:** `redmen-ops-process-and-agents.pdf` shows the steps of a visit in order; `redmen-ops-captain-and-crews.pdf` shows what the Captain and each crew mainly do, what staff get from each, and what each crew reads from Simpro and Redadair Forms. It has no process steps. Drawn on it as our assumption, to confirm: Redmen Ops only reads from both systems, and the Service report crew reads nothing itself (it works from what Visit watch and Field notes collected). |
+| 3 Dec | Fernando confirmed the four crew names and set the Simpro read-only rule (no write, update or delete; only what is needed; enforced by guardrails). The Service report crew's own connection to Simpro waits for more information. Chart updated to say both. |
 | 2 Dec | Next: confirm the four crew names; then pick a way to build the prototype and write the design document. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |

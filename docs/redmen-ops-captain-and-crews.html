@@ -109,14 +109,14 @@ label(132, 705, ['The job timeline:', 'technician assigned,', 'Travelling, Onsit
 label(377, 705, ['The client’s contact,', 'the site, the visit date', 'and the technician’s', 'name']);
 label(560, 705, ['Work note,', 'photos,', 'signatures']);
 label(690, 705, ['Test', 'form']);
-['Reads nothing itself.', 'It works from what', 'Visit watch and Field', 'notes collected.'].forEach((t, i) => text(867, 678 + i * 18, t, 12.5, 400, 'middle', '#4a525c'));
+['Works from what Visit', 'watch and Field notes', 'collected. Reading Simpro', 'itself: still to decide.'].forEach((t, i) => text(867, 678 + i * 18, t, 12.5, 400, 'middle', '#4a525c'));
 
 /* ---------- the systems ---------- */
 el('rect', { x: 16, y: 820, width: 594, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
 text(313, 850, 'Simpro', 18, 700);
 ['Jobs, schedules, technician statuses, work notes, photos and signatures.',
  'Redmen Ops asks Simpro for anything new at short intervals.',
- 'It only reads: it changes nothing in Simpro.'].forEach((t, i) => text(313, 890 + i * 28, t, 13.5));
+ 'Read only: it takes only what it needs, and can never add, change or delete.'].forEach((t, i) => text(313, 890 + i * 28, t, 13.5));
 
 el('rect', { x: 640, y: 820, width: 344, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
 text(812, 850, 'Redadair Forms', 18, 700);

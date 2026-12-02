@@ -72,6 +72,19 @@ three points. Each trigger starts its step by itself.
 - The earlier notice rules (2-4 weeks ahead, reply to confirm, reminders, moving a visit) are **not part of this
   process**.
 
+### Threads and guardrails (Fernando, 2 Dec 2026) - decided
+- **Threads:** one thread holds the list of all jobs. Each technician has their own thread with that technician's
+  progress, history and logs (a different technician, a different thread).
+- **Guardrail 1:** the client is told "the technician is on the way" **only once** per visit, however many times
+  Travelling is set.
+- **Guardrail 2:** if the technician set off and then decides not to continue, the client gets an email saying the
+  technician is no longer on the way (the earlier email is no longer true).
+- **Guardrail 3:** if the technician cancels the visit for the day and moves it, the client gets an email about
+  the change.
+- These settle edge cases 1, 6 (cancel and move) and 13 below. Still to find out: how Simpro shows that a
+  technician stopped travelling or cancelled for the day (a status, a changed schedule, or nothing), and whether
+  these two emails use wording approved beforehand like emails 1 and 2 (our proposal).
+
 ### Edge cases from the QA of version 4 (2 Dec) - rules proposed by us, not agreed yet
 Must settle before the build (a wrong email could reach a client, or the flow stops without anyone noticing):
 1. **Travelling set more than once or by mistake** (seen on the real job: once in the morning with no arrival, again

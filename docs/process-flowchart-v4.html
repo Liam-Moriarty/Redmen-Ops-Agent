@@ -123,11 +123,11 @@ box(455, 895, 270, 52, 'tl', ['Mobile status set to Completed', '(time logged)']
 
 /* ---------- what the agent does ---------- */
 box(825, 285, 290, 76, 'agent', ['Proposes a technician and a day for the', 'job. Only technicians who are present:', 'not fully booked, absent or on leave.']);
-box(825, 410, 290, 76, 'mail', ['Email 1 to the client: a technician has', 'been assigned and will visit soon.', 'Staff are told in the conversation.']);
-box(825, 520, 290, 76, 'mail', ['Email 2 to the client: the technician', 'is on the way now.', 'Staff are told in the conversation.']);
-box(825, 610, 290, 52, 'agent', ['Tells staff in the conversation:', 'the technician has arrived']);
-box(825, 705, 290, 76, 'agent', ['Gets the technician’s work note and', 'photos, shows them to staff in the', 'conversation and keeps them for the report']);
-box(825, 895, 290, 84, 'agent', ['Tells staff the visit is completed and', 'builds the service report from the note', 'and photos it kept, the signatures, and', 'the AS 1851 sheet from Redadair Forms']);
+box(825, 410, 290, 76, 'mail', ['Email 1 to the client: a technician has', 'been assigned and will visit soon.', 'Noted in the technician’s thread.']);
+box(825, 520, 290, 76, 'mail', ['Email 2 to the client, once only: the', 'technician is on the way now.', 'Noted in the technician’s thread.']);
+box(825, 610, 290, 52, 'agent', ['Notes in the technician’s thread:', 'the technician has arrived']);
+box(825, 705, 290, 76, 'agent', ['Gets the technician’s work note and', 'photos, puts them in the technician’s', 'thread and keeps them for the report']);
+box(825, 895, 290, 84, 'agent', ['Notes the visit as completed and builds', 'the service report from the note and', 'photos it kept, the signatures, and', 'the AS 1851 sheet from Redadair Forms']);
 box(825, 1000, 290, 64, 'agent', ['Checks the report: complete, matches', 'what the technician recorded,', 'nothing added']);
 box(825, 1088, 290, 44, 'staff', ['Staff approve the report with one click']);
 box(825, 1166, 290, 60, 'mail', ['Email 3 to the client:', 'the service report']);
@@ -144,15 +144,20 @@ let ny = 1004;
   ['The agent is connected to Simpro and', 'watches each job’s timeline.'],
   ['It proposes the technician and the day:', 'only those present that day, not fully', 'booked, absent or on leave.'],
   ['Staff approve the schedule first. If it is', 'not right, they change it or ask again.'],
-  ['After that, each trigger starts its step', 'by itself. Nobody has to press anything', 'until the report.'],
-  ['Staff are told in the conversation at', 'every change of the technician’s status.'],
+  ['After that, each trigger starts its step', 'by itself until the report.'],
+  ['One thread lists all the jobs. Each', 'technician has their own thread with', 'progress, history and logs.'],
   ['Emails 1 and 2 use wording approved', 'beforehand. Email 3 is approved by staff', '(to confirm).'],
 ].forEach(n => {
   el('circle', { cx: 337, cy: ny, r: 2.2, fill: '#3a424d' });
   n.forEach(t => { lines(346, ny, [t], 11.5, 400, 'start'); ny += 14.5; });
   ny += 5.5;
 });
-lines(40, 1300, ['Job creation (after sales) and invoicing are shown for context only. They are not part of our process.'], 11.5, 400, 'start');
+/* ---------- guardrails ---------- */
+lines(22, 1284, ['Guardrails'], 13.5, 700, 'start');
+box(170, 1338, 300, 76, 'agent', ['Email 2 goes out only once for a visit,', 'even if Travelling is set again']);
+box(500, 1338, 300, 76, 'mail', ['The technician set off but will not', 'continue: the client gets an email that', 'the technician is no longer on the way']);
+box(830, 1338, 300, 76, 'mail', ['The technician cancels the visit for the', 'day and moves it: the client gets an', 'email about the change']);
+lines(22, 1396, ['Job creation (after sales) and invoicing are shown for context only. They are not part of our process.'], 11.5, 400, 'start');
 </script>
 </body>
 </html>

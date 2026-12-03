@@ -257,3 +257,13 @@ class TimelineEntry(_Record):
     message: str = Field(alias="Message")
     staff: StaffRef = Field(alias="Staff")
     date: dt.date = Field(alias="Date")
+
+
+class ScheduleLog(_Record):
+    """One line of the schedule log (`/logs/schedules/`): who changed a booking and what they did."""
+
+    id: int = Field(alias="ID")
+    schedule_id: int = Field(alias="ScheduleID")
+    message: str = Field(alias="Message")
+    staff: StaffRef = Field(alias="Staff")
+    date_logged: dt.datetime = Field(alias="DateLogged")

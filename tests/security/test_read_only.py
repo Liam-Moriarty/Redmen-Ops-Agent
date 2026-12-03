@@ -1,0 +1,212 @@
+import ast
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import httpx
+import pytest
+
+import redmen_ops
+from redmen_ops.domain import simpro_models
+from redmen_ops.gateways.ports import SimproReader
+from redmen_ops.gateways.read_only import (
+    ALLOWED_COLUMNS,
+    READ_ROUTES,
+    ReadOnlyTransport,
+    WriteRefused,
+    check_request,
+)
+
+BASE = "/api/v1.0/companies/1/"
+WO = BASE + "jobs/20417/sections/18834/costCenters/31562/workOrders/66120"
+
+
+@pytest.mark.parametrize(
+    "method", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "HEAD", "post", "Patch"]
+)
+def test_every_method_but_get_is_refused(method: str) -> None:
+    with pytest.raises(WriteRefused):
+        check_request(method, BASE + "schedules/", None)
+
+
+def test_get_in_any_case_passes() -> None:
+    check_request("get", BASE + "schedules/", None)
+
+
+def test_a_route_off_the_list_is_refused() -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "customers/companies/", None)  # the whole customer list
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        BASE + "jobs/20417",
+        BASE + "schedules/",
+        BASE + "schedules/48213",
+        BASE + "sites/3391",
+        BASE + "customers/companies/518",
+        BASE + "logs/mobileStatus/",
+        WO,
+        WO + "/attachments/files/",
+        WO + "/attachments/files/a3f9c1",
+        WO + "/mobileSignatures/",
+        BASE + "activitySchedules/",
+        BASE + "jobWorkOrders/",
+    ],
+)
+def test_a_listed_route_passes(path: str) -> None:
+    check_request("GET", path, None)
+
+
+def test_a_listed_route_with_listed_columns_passes() -> None:
+    check_request("GET", BASE + "jobs/20417", "ID,Name,Site")
+
+
+def test_a_column_off_the_list_is_refused() -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "jobs/20417", "ID,Total,Banking")
+
+
+def test_an_empty_column_name_is_refused() -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "jobs/20417", "ID,,Name")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        BASE + "jobs/20417/../customers/companies/",
+        BASE + "jobs/../jobs/20417",
+        BASE + "jobs/./20417",
+        "/api/v1.0//companies/1/jobs/20417",
+        BASE + "jobs/%2e%2e/20417",
+        BASE + "jobs/20417?columns=ID",
+        BASE + "jobs/20417#top",
+        BASE + "jobs/20417\\x",
+        BASE + "jobs/20417 ",
+        BASE + "jobs/20417\n",
+        "https://evil.example" + BASE + "jobs/20417",
+        "//evil.example" + BASE + "jobs/20417",
+        "http://evil.example/api/v1.0/companies/1/jobs/20417",
+        "api/v1.0/companies/1/jobs/20417",
+        BASE + "jobs/abc",
+        BASE + "jobs/20417/",
+        "/api/v1.0/companies/x/jobs/20417",
+        BASE + "schedules/48213/blocks",
+    ],
+)
+def test_path_tricks_are_refused(path: str) -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", path, None)
+
+
+def test_allowed_columns_are_the_model_aliases() -> None:
+    assert ALLOWED_COLUMNS["jobs"] == {f.alias for f in simpro_models.Job.model_fields.values()}
+    assert ALLOWED_COLUMNS["schedules"] == {f.alias for f in simpro_models.Schedule.model_fields.values()}
+    assert "Banking" not in ALLOWED_COLUMNS["jobs"]
+    assert all(isinstance(v, frozenset) and v for v in ALLOWED_COLUMNS.values())
+
+
+def test_every_route_has_one_pattern() -> None:
+    assert len(READ_ROUTES) == 11
+    assert len({p.pattern for p in READ_ROUTES}) == 11
+
+
+class Recorder(httpx.AsyncBaseTransport):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        self.calls += 1
+        return httpx.Response(200, json={"ID": 1}, request=request)
+
+
+def client(inner: Recorder) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=ReadOnlyTransport(inner, "simpro.example"), base_url="https://simpro.example"
+    )
+
+
+async def test_transport_never_calls_the_inner_transport_on_a_refusal() -> None:
+    inner = Recorder()
+    async with client(inner) as http:
+        with pytest.raises(WriteRefused):
+            await http.post(BASE + "jobs/20417", json={"Name": "x"})
+        with pytest.raises(WriteRefused):
+            await http.delete(BASE + "jobs/20417")
+        with pytest.raises(WriteRefused):
+            await http.get(BASE + "customers/companies/")
+        with pytest.raises(WriteRefused):
+            await http.get(BASE + "jobs/20417", params={"columns": "ID,Banking"})
+    assert inner.calls == 0
+
+
+async def test_transport_passes_a_good_read() -> None:
+    inner = Recorder()
+    async with client(inner) as http:
+        response = await http.get(BASE + "jobs/20417", params={"columns": "ID,Name", "pageSize": "10"})
+    assert response.status_code == 200 and inner.calls == 1
+
+
+async def test_transport_refuses_another_host() -> None:
+    inner = Recorder()
+    async with httpx.AsyncClient(transport=ReadOnlyTransport(inner, "simpro.example")) as http:
+        with pytest.raises(WriteRefused):
+            await http.get("https://evil.example" + BASE + "jobs/20417")
+    assert inner.calls == 0
+
+
+async def test_transport_refuses_encoding_that_hides_the_path() -> None:
+    inner = Recorder()
+    async with client(inner) as http:
+        with pytest.raises(WriteRefused):
+            await http.get(BASE + "jobs/%32%30417")
+        with pytest.raises(WriteRefused):
+            await http.get(BASE + "jobs/20417/%2e%2e/20418")
+    assert inner.calls == 0
+
+
+async def test_transport_refuses_a_body_even_on_get() -> None:
+    inner = Recorder()
+
+    async def body() -> AsyncIterator[bytes]:
+        yield b"x"
+
+    async with client(inner) as http:
+        with pytest.raises(WriteRefused):
+            await http.request("GET", BASE + "jobs/20417", content=b"x")
+        with pytest.raises(WriteRefused):
+            await http.request("GET", BASE + "jobs/20417", content=body())
+    assert inner.calls == 0
+
+
+async def test_transport_refuses_two_column_parameters() -> None:
+    inner = Recorder()
+    async with client(inner) as http:
+        with pytest.raises(WriteRefused):
+            await http.get(BASE + "jobs/20417?columns=ID&columns=Name")
+    assert inner.calls == 0
+
+
+def test_the_port_has_only_read_methods() -> None:
+    names = [n for n in vars(SimproReader) if not n.startswith("_")]
+    assert names and all(n.startswith(("list_", "get_")) for n in names)
+
+
+WRITING_CALLS = {"post", "put", "patch", "delete", "request", "stream", "send"}
+
+
+def test_no_module_in_src_uses_a_writing_http_call() -> None:
+    src = Path(redmen_ops.__file__).parent
+    offenders = []
+    for path in sorted(src.rglob("*.py")):
+        if path.relative_to(src).as_posix() == "gateways/read_only.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr in WRITING_CALLS
+            ):
+                offenders.append(f"{path.name}:{node.lineno} .{node.func.attr}()")
+    assert offenders == []

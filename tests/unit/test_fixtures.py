@@ -27,6 +27,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "signatures": simpro_models.MobileSignatures,
     "activity_schedules": simpro_models.ActivitySchedule,
     "timelines": simpro_models.TimelineEntry,
+    "schedule_logs": simpro_models.ScheduleLog,
     "test_forms": forms_models.TestForm,
 }
 

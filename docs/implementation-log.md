@@ -109,3 +109,29 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Test output:** `54 passed`; ruff check and format clean; mypy: no issues in 10 source files.
 
 **Still open:** the factory that passes `start` (anchor day 07:00 Sydney) to `OffsetClock` belongs to a later task. The generator used to write the JSON is not in the repo.
+
+## Task 4: Read-only gateways (2026-12-03)
+
+**Built:**
+- `gateways/ports.py` (`SimproReader`, `FormsReader`: async, read methods only), `gateways/read_only.py` (`WriteRefused`, `check_request`, `READ_ROUTES` with 11 patterns, `ALLOWED_COLUMNS` built from the model aliases, `ReadOnlyTransport(inner, allowed_host)`), `gateways/fixture_simpro.py`, `gateways/fixture_forms.py`, `gateways/factory.py` (`get_simpro`, `get_forms`, `get_clock`, `reset_gateways`).
+- New made-up file `fixtures/simpro/schedule_logs.json` (one log for schedule 48217, 07:30 on the base day) and a `ScheduleLog` model; `tests/unit/test_fixtures.py` lists the new file.
+- Tests: `tests/security/test_read_only.py`, `tests/unit/test_fixture_gateways.py`.
+
+**Changed from the plan:**
+- `check_request` does not use `posixpath.normpath` (it would drop the trailing slash that tells a list from a record). It refuses `.` and `..` segments, `//`, `?`, `#`, `%`, backslash and anything outside printable ASCII instead, which is stricter.
+- HEAD is refused as well as the write methods.
+- The 48217 move is kept in a schedule log that `FixtureSimpro` reads itself (no log method on the port); the old date inside the message is shifted by the same day shift as the loader, in `FixtureSimpro`.
+- 11 route patterns, not 12: one pattern covers both the attachment list and one attachment file.
+
+**Did not work:** first test run had two wrong expectations of mine (route count 12; 48217 missing from the list for its old date). Fixed the tests. A first shell heredoc with the test files failed on quoting; files were then written with the editor tool.
+
+**Decisions taken while building:**
+- Before the move, 48217's `DateModified` is shown as the log time minus one day (the stored one is the move itself and would lie in the future).
+- `list_mobile_status(since)` filters on `DateSynced >= since` (a late-synced status still reaches a poller), sorted by synced time.
+- A work order exists once any status of it is visible; before its `DateModified` its note is empty and its signatures are None.
+- Streaming request bodies are refused (cannot be inspected); more than one `columns` parameter is refused.
+- The static test that bans writing HTTP calls found nothing outside `gateways/read_only.py`.
+
+**Test output:** `123 passed`; ruff check, ruff format --check and mypy src clean.
+
+**Still open:** the real (non-fixture) readers for Simpro and Redadair Forms are not built (Phase 1 uses fixtures only); the route list is from `docs/simpro-structures.md`, not from a real build.

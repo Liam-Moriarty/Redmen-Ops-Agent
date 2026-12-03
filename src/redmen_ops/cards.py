@@ -191,7 +191,7 @@ def _form(visit: Visit, notes: FieldNotes) -> str:
 
 def field_notes_card(visit: Visit, notes: FieldNotes) -> None:
     sid = visit.schedule.id
-    note = notes.work_note.strip()[:NOTE_CHARS] or "None yet"
+    note = redact(notes.work_note).strip()[:NOTE_CHARS] or "None yet"  # redact first, then cut
     facts = [
         *visit_facts(visit, _rules()),
         _fact("Work note", note),

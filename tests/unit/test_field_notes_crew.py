@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from helpers import deps_at, run_crew
 
 from redmen_ops.crews import field_notes
@@ -53,3 +54,28 @@ async def test_a_bad_job_reference_gives_failed_and_no_card() -> None:
 async def test_a_visit_that_is_gone_gives_done_and_a_stopped_card() -> None:
     result, cards = await run_crew(field_notes.run, "99999:field_notes", deps_at("16:00"), "field_notes")
     assert result.outcome == "done" and cards[0]["icon"] == "stopped"
+
+
+async def test_the_refs_the_look_emits_run_to_done() -> None:
+    set_deps(deps_at("16:00"))
+    refs = [i["job"] for i in await field_notes.find()]
+    set_deps(None)
+    for ref in refs:
+        result, cards = await run_crew(field_notes.run, ref, deps_at("16:00"), "field_notes")
+        assert result.outcome == "done"
+        assert cards[0]["id"] == "notes-" + ref.split(":")[0]
+
+
+async def test_the_failure_log_holds_no_contact_details(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def boom(*_a: object, **_k: object) -> None:
+        raise ValueError("bad contact tom.whelan@harbourstreetdental.example 0400 555 027")
+
+    monkeypatch.setattr(field_notes, "assemble_visit", boom)
+    with caplog.at_level("DEBUG"):
+        result, cards = await run_crew(field_notes.run, "48213:field_notes", deps_at("16:00"), "field_notes")
+    assert result.outcome == "failed" and cards == []
+    text = caplog.text
+    assert "ValueError" in text
+    assert "tom.whelan" not in text and "harbourstreetdental" not in text and "555 027" not in text

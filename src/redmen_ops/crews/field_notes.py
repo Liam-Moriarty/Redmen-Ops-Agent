@@ -9,6 +9,7 @@ from redadair_hub_agent import CrewJob, CrewResult, step
 from redmen_ops.cards import field_notes_card, stopped_card
 from redmen_ops.deps import get_deps
 from redmen_ops.domain.job_ref import BadJobRef, EventKind, JobRef
+from redmen_ops.guardrails.redact import redact
 from redmen_ops.logging_config import get_logger
 from redmen_ops.store.ledger import FieldNotes
 from redmen_ops.watch.assemble import assemble_visit
@@ -46,5 +47,5 @@ async def run(job: CrewJob) -> CrewResult:
         field_notes_card(visit, notes)
         return CrewResult("done", "The notes from site are collected.", fingerprint=job.job)
     except Exception as error:
-        log.error("field notes failed: %s: %s", type(error).__name__, error)
+        log.error("field notes failed: %s: %s", type(error).__name__, redact(str(error))[:300])
         return CrewResult("failed", "Something went wrong reading this visit. Nothing was changed.")

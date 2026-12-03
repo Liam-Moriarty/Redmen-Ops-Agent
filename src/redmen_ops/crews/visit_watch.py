@@ -11,6 +11,7 @@ from redmen_ops.clock import SYDNEY
 from redmen_ops.deps import get_deps
 from redmen_ops.domain.job_ref import BadJobRef, EventKind, JobRef
 from redmen_ops.domain.visit import Visit
+from redmen_ops.guardrails.redact import redact
 from redmen_ops.logging_config import get_logger
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import VisitEvent, detect_events, find_for
@@ -51,7 +52,8 @@ def _flags(visit: Visit, events: list[VisitEvent]) -> list[str]:
             s.status_name == "Onsite" and s.date_logged > set_off.occurred_at for s in visit.statuses
         )
         waited = deps.clock.now() - set_off.occurred_at
-        if not arrived and waited >= timedelta(minutes=rules.no_arrival_minutes):
+        stopped = any(e.kind == EventKind.STOPPED for e in events)
+        if not arrived and not stopped and waited >= timedelta(minutes=rules.no_arrival_minutes):
             flags.append(f"No arrival recorded {rules.no_arrival_minutes} minutes after setting off")
         if set_off.seen_at - set_off.occurred_at >= timedelta(minutes=rules.stale_status_minutes):
             flags.append(f"Set off at {_hhmm(set_off.occurred_at)}, received at {_hhmm(set_off.seen_at)}")
@@ -76,5 +78,5 @@ async def run(job: CrewJob) -> CrewResult:
         progress_card(visit, events, _flags(visit, events))
         return CrewResult("done", "The progress card for this visit is up to date.", fingerprint=job.job)
     except Exception as error:
-        log.error("visit watch failed: %s: %s", type(error).__name__, error)
+        log.error("visit watch failed: %s: %s", type(error).__name__, redact(str(error))[:300])
         return CrewResult("failed", "Something went wrong reading this visit. Nothing was changed.")

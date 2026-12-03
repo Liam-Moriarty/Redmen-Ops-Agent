@@ -189,3 +189,95 @@ async def test_run_crew_helper_returns_the_result_and_the_cards() -> None:
 
     result, collected = await run_crew(one_card, "1:completed", deps_at("16:00"), "x")
     assert result.outcome == "done" and len(collected) == 1
+
+
+DIRTY = "tom.whelan@harbourstreetdental.example and 0400 555 027"
+
+
+def assert_clean(collected: list[dict[str, Any]]) -> str:
+    text = dumped(collected)
+    assert not contains_email(text) and not contains_phone(text)
+    assert "harbourstreetdental" not in text and "555 027" not in text
+    return text
+
+
+async def dirty_visit() -> Any:
+    from dataclasses import replace
+
+    visit = await visit_at(48213)
+    return replace(
+        visit,
+        site_name=f"Site {DIRTY}",
+        contact_name=f"Tom {DIRTY}",
+        work_note=f"Panel replaced. {DIRTY}. Left on.",
+        job=visit.job.model_copy(update={"name": f"Job {DIRTY}"}),
+    )
+
+
+async def test_a_draft_text_with_contact_details_loses_them_but_keeps_the_rest() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.draft_card(visit, DraftKind.VISIT_NOTICE, 1, f"Hello,\nCall {DIRTY} soon.\nThanks", True, [])
+    finally:
+        _OUT.reset(token)
+    text = assert_clean(out.cards)
+    assert "Hello," in text and "soon." in text and "Thanks" in text
+
+
+async def test_a_problem_an_extra_fact_and_missing_sentences_are_redacted() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.draft_card(
+            visit,
+            DraftKind.SERVICE_REPORT,
+            1,
+            "x",
+            False,
+            [f"Problem {DIRTY}"],
+            [{"label": f"Label {DIRTY}", "value": f"Value {DIRTY}"}],
+        )
+        cards.missing_card(visit, [f"Missing {DIRTY}"])
+    finally:
+        _OUT.reset(token)
+    assert_clean(out.cards)
+
+
+async def test_visit_data_with_contact_details_never_reaches_a_card() -> None:
+    visit = await dirty_visit()
+    notes = FieldNotes(
+        visit.work_note, True, visit.photo_names, True, True, None, visit.schedule.date_modified
+    )
+    out, token = collect()
+    try:
+        cards.progress_card(visit, [], [])
+        field_notes_card(visit, notes)
+        cards.draft_card(visit, DraftKind.ON_THE_WAY, 1, "x", True, [])
+        cards.missing_card(visit, ["Nothing"])
+    finally:
+        _OUT.reset(token)
+    assert_clean(out.cards)
+
+
+async def test_a_button_label_with_contact_details_is_redacted() -> None:
+    out, token = collect()
+    try:
+        cards._post(title="T", actions=[{"decision": "x", "label": f"Call {DIRTY}"}])
+    finally:
+        _OUT.reset(token)
+    assert_clean(out.cards)
+
+
+async def test_a_phone_number_straddling_the_cut_is_removed_not_halved() -> None:
+    visit = await visit_at(48213)
+    note = "a" * 595 + " 0400 555 027 and more"
+    notes = FieldNotes(note, True, (), True, True, None, visit.schedule.date_modified)
+    out, token = collect()
+    try:
+        field_notes_card(visit, notes)
+    finally:
+        _OUT.reset(token)
+    value = next(f["value"] for f in out.cards[0]["facts"] if f["label"] == "Work note")
+    assert len(value) <= 600
+    assert "0400" not in value and "555" not in value and "027" not in value

@@ -7,7 +7,7 @@ from redadair_hub_agent import CrewResult
 from redmen_ops.crews import visit_watch
 from redmen_ops.deps import set_deps
 from redmen_ops.domain.job_ref import EventKind
-from redmen_ops.watch.events import find_for
+from redmen_ops.watch.events import detect_events, find_for
 
 
 async def run(ref: str, hhmm: str) -> tuple[CrewResult, list[dict[str, Any]]]:
@@ -52,7 +52,7 @@ async def test_the_result_is_done_with_the_job_as_fingerprint() -> None:
 
 
 async def test_no_arrival_after_90_minutes_is_flagged_on_the_card() -> None:
-    _, cards = await run("48214:travelling", "09:30")
+    _, cards = await run("48215:travelling", "11:30")
     warn = {"label": "Check", "value": "No arrival recorded 90 minutes after setting off", "tone": "warn"}
     assert warn in cards[0]["facts"]
 
@@ -89,3 +89,45 @@ async def test_an_unexpected_error_gives_failed_and_no_card(monkeypatch: pytest.
     result, cards = await run("48213:onsite", "10:30")
     assert result.outcome == "failed" and cards == []
     assert result.why == "Something went wrong reading this visit. Nothing was changed."
+
+
+async def test_no_arrival_is_not_flagged_when_the_visit_is_already_stopped() -> None:
+    _, cards = await run("48214:stopped", "09:30")  # a STOPPED event is present at 09:30
+    facts = cards[0]["facts"]
+    assert "No longer on the way" in [f["label"] for f in facts]
+    assert not [f for f in facts if f["value"].startswith("No arrival recorded")]
+
+
+async def test_no_arrival_is_flagged_for_travelling_only() -> None:
+    _, cards = await run("48215:travelling", "11:30")
+    values = [f["value"] for f in cards[0]["facts"] if f["label"] == "Check"]
+    assert "No arrival recorded 90 minutes after setting off" in values
+
+
+async def test_the_refs_the_look_emits_run_to_done() -> None:
+    first = deps_at("07:00")
+    await detect_events(first)  # the first look records the day the visit was booked for
+    later = deps_at("10:30", ledger=first.ledger)
+    result, cards = await run_crew(visit_watch.run, "48217:moved:2027-01-11", later, "visit_watch")
+    assert result.outcome == "done" and cards[0]["id"] == "visit-48217"
+    stopped, cards = await run("48214:stopped", "10:30")
+    assert stopped.outcome == "done" and cards[0]["id"] == "visit-48214"
+    set_deps(later)
+    emitted = {i["job"] for i in await visit_watch.find()}
+    set_deps(None)
+    assert {"48217:moved:2027-01-11", "48214:stopped"} <= emitted
+
+
+async def test_the_failure_log_holds_no_contact_details(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def boom(*_a: object, **_k: object) -> None:
+        raise ValueError("bad contact tom.whelan@harbourstreetdental.example 0400 555 027")
+
+    monkeypatch.setattr(visit_watch, "assemble_visit", boom)
+    with caplog.at_level("DEBUG"):
+        result, cards = await run("48213:onsite", "10:30")
+    assert result.outcome == "failed" and cards == []
+    text = caplog.text
+    assert "ValueError" in text
+    assert "tom.whelan" not in text and "harbourstreetdental" not in text and "555 027" not in text

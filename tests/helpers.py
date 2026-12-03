@@ -13,6 +13,7 @@ from redadair_hub_agent.app import _OUT, _Out
 import redmen_ops
 from redmen_ops.clock import SYDNEY
 from redmen_ops.deps import Deps, set_deps
+from redmen_ops.devtools.collect import collect_cards
 from redmen_ops.domain.visit import Visit
 from redmen_ops.gateways.fixture_forms import FixtureForms
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
@@ -97,12 +98,8 @@ async def run_crew(
 ) -> tuple[CrewResult, list[dict[str, Any]]]:
     """Run a crew function the way the Hub does and return its result and the cards it produced."""
     set_deps(deps)
-    out = _Out()
-    token = _OUT.set(out)
     try:
         job = CrewJob(crew=crew_key, job=job_ref, input={}, who={"name": "Jane Doe"}, kind="crew_job")
-        result = await fn(job)
+        return await collect_cards(fn, job)
     finally:
-        _OUT.reset(token)
         set_deps(None)
-    return result, list(out.cards)

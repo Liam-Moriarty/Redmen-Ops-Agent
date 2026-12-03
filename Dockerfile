@@ -23,6 +23,7 @@ RUN pip install -r ${REQUIREMENTS}
 
 COPY src ./src
 COPY vendor ./vendor
+COPY adk_apps ./adk_apps
 
 RUN useradd --uid 1000 --create-home app \
     && mkdir -p /data \

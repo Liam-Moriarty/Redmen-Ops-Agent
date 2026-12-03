@@ -20,6 +20,8 @@ Python runs in containers only (Python 3.12). Docker Desktop is needed; nothing 
 4. Check it: <http://127.0.0.1:8030/a2a/card> names Redmen Ops and its four crews.
 5. In the Hub connect the agent at `http://host.docker.internal:8030/a2a`. Stop it with `docker compose down`.
 
+To try the Captain and the crews on ADK's own web screen before the Hub, see "Test it on ADK before the Hub" in `docs/runbook.md`.
+
 Run the checks: `docker compose run --rm tests` (the whole suite), plus `ruff check .`, `ruff format --check .` and `mypy src`
 the same way.
 

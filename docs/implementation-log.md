@@ -482,3 +482,55 @@ been connected to the Hub; there is no GitHub remote, so no pull request.
   Checked: with the two ignores the audit reports "No known vulnerabilities found, 2 ignored". The package is unchanged.
 - Still open: the live break tests (Google sign-in), a test of the agent on ADK before the Hub connection, the GitHub
   remote and pull request, and the four smaller problems listed above.
+
+## ADK test entry point (4 Dec 2026)
+
+**Built:**
+- `adk_apps/redmen_ops/__init__.py` and `agent.py`: `root_agent = build_captain()` for `adk web`. `Dockerfile` copies `adk_apps`.
+- Compose service `adk` (profile `adk`, `127.0.0.1:8031:8000`, same hardening as `redmen-ops`, `HOME=/tmp`, shares the `ledger` volume).
+- `src/redmen_ops/devtools/collect.py` (`collect_cards`: the kit's per-message collection, private names, local testing only);
+  `tests/helpers.py::run_crew` now uses it.
+- `src/redmen_ops/devtools/play.py`: `python -m redmen_ops.devtools.play [--reset] [--crew <key>]`. Plays each crew's `find()`, then
+  `run()` for every job reference not played before, prints each card as plain text, remembers what was played in
+  `<ledger dir>/played.json`. Imported by nothing outside `devtools` (tested).
+- Tests: `tests/unit/test_adk_entry.py` (7), `tests/e2e/test_play.py` (7). Docs: runbook section "Test it on ADK before the Hub",
+  README line, CHANGELOG.
+
+**Changed from the plan:** Nothing in the brief was dropped. `--reset` forgets what was played and then plays as usual (the ledger is
+kept, so a visit notice already drafted is not drafted twice: the tool prints the crew's reason instead of a card).
+
+**Did not work:**
+- First `adk web` start: `ModuleNotFoundError: Fail to load 'redmen_ops' module. No module named 'redmen_ops.captain'`. ADK puts
+  `/app/adk_apps` first on the import path and the app folder has the same name as the service package, so `redmen_ops` meant the
+  app. Fixed in `adk_apps/redmen_ops/agent.py`: the app package adds the service package's folder to its own `__path__`.
+  A test starts it the way ADK does (`test_the_app_loads_the_way_adk_web_loads_it`).
+- `adk web` on the read-only root filesystem needs no change: it says the agents directory is not writable and uses in-memory
+  sessions (chats are forgotten when it stops). No tmpfs or `/data` path was needed.
+- `curl /` returns 307 (redirect to the screen); with `-L` it is 200.
+- The play tool's logging handler stayed on the root logger pointing at pytest's captured stderr and broke
+  `test_log_is_one_json_object_per_line` in the full run; the play test fixture now removes it.
+
+**Decisions taken while building:**
+- With the model off, the play tool puts a runner that raises on the two crews that can use a model, so no network call is tried.
+- Played references are saved per job, so an interrupted run does not replay what was done.
+
+**Test output:**
+```
+$ docker compose run --rm tests
+1173 passed, 35 deselected in 82.01s (0:01:22)
+$ docker compose run --rm tests ruff check .          -> All checks passed!
+$ docker compose run --rm tests ruff format --check . -> 114 files already formatted
+$ docker compose run --rm tests mypy src              -> Success: no issues found in 52 source files
+$ docker compose run --rm tests pytest tests/contract -q -> 16 passed
+kit check: READY TO DEPLOY
+```
+Real run, model off: `clock reset`, `clock +110`, then `play` printed `2026-12-04 08:50` and ended with
+`Played: visit-watch 12 new, 12 cards; client-notice 12 new, 12 cards; field-notes 0 new, 0 cards; service-report 0 new, 0 cards`.
+`adk web` came up: `/` gave 200 (with -L), `/list-apps` gave `["redmen_ops"]`, a session was created and the Captain loaded
+(`Found root_agent in redmen_ops.agent`).
+
+**Still open:**
+- With `REDMEN_OPS_GEMINI=off` the Captain on the web screen still reached the model (the Captain gets a plain model name and
+  ADK uses Vertex because `GOOGLE_GENAI_USE_VERTEXAI` is set and the `.gcloud` sign-in exists). "Off" only stops our own
+  crews' model use. Decide whether the ADK app should refuse to answer when the setting is off.
+- The Hub-only parts (cards in the chat, buttons, who is asking) cannot be tried here by design.

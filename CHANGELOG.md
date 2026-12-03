@@ -4,6 +4,11 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- A way to try Redmen Ops before the Hub: the Captain on ADK's own web screen (`adk_apps/redmen_ops`, compose service `adk`
+  in the profile `adk`, port 8031 on this PC only) and a play tool (`python -m redmen_ops.devtools.play`) that plays what
+  the four crews would draft and prints the cards as plain text. See "Test it on ADK before the Hub" in `docs/runbook.md`.
+
 ## [0.1.0] - 2026-12-03
 
 First version: Phase 1, on made-up records. Nothing is sent and nothing is written to Simpro or Redadair Forms.

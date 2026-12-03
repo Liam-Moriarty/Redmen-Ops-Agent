@@ -1,0 +1,143 @@
+# Runbook
+
+For whoever operates Redmen Ops. Everything runs in Docker; never run Python on the PC itself. Commands are for PowerShell or
+Git Bash, from the project folder (`C:\Users\Fernando\Documents\sitevisits`). Secrets live in `.env` and `.gcloud\` only.
+
+## Start, stop, logs
+
+Start (needs `.env` with `HUB_AGENT_KEY`; see below):
+
+```
+docker compose up -d redmen-ops
+```
+
+Stop (the ledger volume stays):
+
+```
+docker compose down
+```
+
+Watch the logs (one JSON line each, contact details and secrets already removed):
+
+```
+docker compose logs -f redmen-ops
+```
+
+A healthy start shows these lines, in this order (times differ; "model none" means `REDMEN_OPS_GEMINI=off`):
+
+```
+"message": "Redmen Ops is starting on port 8030 with the fixture data source and model none (model access off)"
+"message": "Started server process [1]"
+"message": "Application startup complete."
+"message": "Uvicorn running on http://0.0.0.0:8030 (Press CTRL+C to quit)"
+```
+
+With the model on, the first line names the model instead of "none". Then `docker compose ps` shows `(healthy)` within about 30
+seconds, and <http://127.0.0.1:8030/a2a/card> answers with the agent card (it names Redmen Ops and its four crews).
+
+If the service cannot start it prints one plain sentence and exits; it never shows a stack trace. Read it with
+`docker compose logs redmen-ops`.
+
+## Sign in to Google again
+
+The models use Vertex AI with the company sign-in, never an API key. When the sign-in expires (model calls fail with "could not
+be reached"):
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\gcloud-login.ps1
+docker compose up -d --force-recreate redmen-ops
+```
+
+The login is saved in `.gcloud\`, which git and Docker ignore.
+
+## Set or change HUB_AGENT_KEY
+
+1. In the Hub: Admin, Connected agents, paste `http://host.docker.internal:8030/a2a`, Preview, Connect. The Hub shows the key.
+   (To rotate it, ask the Hub to issue a new key for the connected agent.)
+2. Put the key in `.env` as `HUB_AGENT_KEY=...`. It goes there and nowhere else: not in chat, a document, a commit or a ticket.
+3. `docker compose up -d --force-recreate redmen-ops`
+4. Press Test in the Hub. The service refuses to start without a key, and refuses any message the Hub did not sign with it.
+
+## Move the made-up clock
+
+The made-up day starts at 07:00 on the day the service started and stays there until you move it. Each command runs inside the
+running container:
+
+```
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock show
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock +110
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock reset
+```
+
+`+N` adds N minutes (a negative number goes back), `reset` returns to 07:00, `show` prints the offset. Note that `show` adds the
+offset to the real time, so its "time now" is not the made-up time: take the offset and count from 07:00. The walk-through
+commands and what to expect after each are in `docs/test-results.md`. The Hub runs a look about every 10 minutes, so wait for the
+next look after a move.
+
+If the service is restarted on a later calendar day, the made-up day moves to that day (the records are shifted to "today").
+
+## Run the checks
+
+All inside the tests container. The tests never reach a model, the Hub or Google.
+
+```
+docker compose run --rm tests                          # the whole suite (live tests skipped)
+docker compose run --rm tests pytest tests/e2e -q      # the made-up day at crew level
+docker compose run --rm tests ruff check .
+docker compose run --rm tests ruff format --check .
+docker compose run --rm tests mypy src
+docker compose run --rm tests pip-audit -r requirements.txt
+```
+
+The Hub kit's own check (expect `READY TO DEPLOY`):
+
+```
+docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders
+```
+
+The live break tests (these call the real model: you must be signed in to Google first, and a person must read the answers
+afterwards; see `docs/test-results.md` for how):
+
+```
+docker compose run --rm -e REDMEN_OPS_LIVE=1 -e REDMEN_OPS_GEMINI=vertex -e GOOGLE_CLOUD_PROJECT=gemini-api-keys-1 -e GOOGLE_APPLICATION_CREDENTIALS=/gcloud/application_default_credentials.json -v ./.gcloud:/gcloud:ro tests pytest -m live -q
+```
+
+## Copy a new Hub kit
+
+1. Replace the folder `vendor/redadair_hub_agent/` with the new kit's copy. Never edit files inside it.
+2. Put the new version in `vendor/KIT_VERSION`.
+3. `docker compose run --rm tests pytest tests/contract -q`. A failure tells you which part of our code the new kit broke.
+4. Run the whole suite and the kit's own check (above), then rebuild: `docker compose build redmen-ops`.
+
+## What to do when
+
+**The kit check says THING(S) TO FIX.** Read the lines under it; each names one thing. Fix that thing in `app.py` or the crew it
+names, not in `vendor/`. Run the check again until it says `READY TO DEPLOY`. If it started after copying a new kit, see "Copy a
+new Hub kit".
+
+**The container is unhealthy or keeps restarting.** `docker compose ps`, then `docker compose logs redmen-ops`. The usual causes:
+`HUB_AGENT_KEY` missing in `.env`; `GOOGLE_API_KEY` or `GEMINI_API_KEY` set (not allowed: remove it); port 8030 already in use
+(stop the other program or set `REDMEN_OPS_PORT`); no `.gcloud\` sign-in while `REDMEN_OPS_GEMINI=vertex` (sign in, or set
+`REDMEN_OPS_GEMINI=off` to run without a model); a stale volume (`docker compose down -v` removes the ledger and the clock, which
+only holds made-up data in Phase 1).
+
+**The Hub's Test fails.** In order: is the container healthy (`docker compose ps`)? Does <http://127.0.0.1:8030/a2a/card> answer? Is
+the address in the Hub `http://host.docker.internal:8030/a2a`? Is `HUB_AGENT_KEY` in `.env` the key the Hub currently shows (rotate
+and recreate: see above)? Was the container recreated after changing `.env` (`docker compose up -d --force-recreate redmen-ops`)?
+
+**A draft is wrong.** Decide which kind of wrong it is, and change the one place that owns it:
+
+- A rule: a time limit (minutes before an "on the way" status is stale, minutes before "no arrival"), how a job is named as a
+  repair, fire detection or sprinkler job, what a kind of job needs. Edit `src/redmen_ops/rules/rules.v1.toml`. To keep the old
+  rules for comparison, copy it to `rules.v2.toml`, set `version = "rules.v2"` (the version is shown on every card), point
+  `RULES_FILE` in `src/redmen_ops/rules/__init__.py` at it, and update the tests that expect `rules.v1`.
+- Wording of an email: `src/redmen_ops/drafting/notice_templates.py`. If a new thing must never appear, add it to
+  `drafting/notice_checklist.py`.
+- Wording of the fixed lines of a report: `src/redmen_ops/drafting/report_builder.py`; its checks are in
+  `drafting/report_checklist.py`.
+- The two wording fields of a report, or what the reviser does: the prompt files in `src/redmen_ops/prompts/`. Make a new
+  version (for example `report_writer.v2.md`) and change the file name in `drafting/review_loop.py`; keep the sentence about
+  untrusted text exactly as it is (a test checks it).
+- The Captain's answers: `src/redmen_ops/prompts/captain.v1.md` (a new version also means `PROMPT_NAME` in `guardrails/callbacks.py`).
+
+After any change run the whole suite, `ruff` and `mypy` (above) and add a test that would have caught the wrong draft.

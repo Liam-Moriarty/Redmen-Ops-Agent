@@ -1,0 +1,139 @@
+# Architecture
+
+For a developer new to the project. Written on 2026-12-03 from the code as built (Phase 1), not from the plan.
+
+## What Redmen Ops is
+
+Redmen Ops follows each technician visit that Redmen books in Simpro, from the booking to the finished job. As things happen
+(a technician is booked, sets off, arrives, writes a note, signs, is marked completed) it puts a card in front of office staff
+in the company Hub, and for four kinds of client email and for the service report it attaches a draft. It **only drafts**: it
+sends no email and writes nothing to Simpro or Redadair Forms; staff check each draft and send it by hand. In Phase 1 it reads
+made-up records that have the same shapes as Simpro's, and a person can talk to it in the Hub chat (the Captain).
+
+## How a status in Simpro becomes a card
+
+```mermaid
+flowchart TD
+    S["Simpro / Redadair Forms<br/>(Phase 1: made-up records)"] --> P["Reader port<br/>SimproReader / FormsReader<br/>read methods only"]
+    P --> E["Event detection<br/>watch/events.py<br/>assigned, travelling, onsite, notes, completed, moved, stopped"]
+    E --> L["Look (finder)<br/>find() of each crew, run by the Hub every 10 minutes<br/>one job reference per new event"]
+    L --> C["Crew<br/>run(job): visit watch, client notice,<br/>field notes, service report"]
+    C --> A["assemble_visit()<br/>one clean Visit: text cleaned, contact details dropped"]
+    A --> K["Checklist<br/>completed-visit check, notice checklist, report checklist<br/>(the model, where used, only suggests)"]
+    K --> D["Card<br/>cards.py: one place that redacts, then the kit's card()<br/>draft as a text file, facts, buttons"]
+    D --> B["Staff button<br/>Draft is good / Needs changes / Not needed<br/>The visit is finished / Needs a return visit"]
+    B --> N["Decision<br/>crew's on_decision: records it, may re-draft,<br/>posts a closing card. Nothing is sent."]
+```
+
+Step by step:
+
+1. **Reader port.** `gateways/ports.py` lists what the service may ask of Simpro and Redadair Forms. Every method reads.
+2. **Event detection.** `watch/events.py` turns the schedules, mobile statuses, work orders and signatures into events with two
+   times each: when it happened and when Simpro had it. Cached for 30 seconds of clock time.
+3. **Look.** The Hub calls each crew's `find()` about every 10 minutes (`look_minutes`). `find()` returns one job reference
+   per event, such as `48213:on_the_way`. The Hub starts the crew once for each reference it has not seen before.
+4. **Crew.** `run(job)` reads the visit with `assemble_visit()`, which is the single place free text is cleaned and redacted.
+5. **Checklist.** Plain code decides what a draft may say (`drafting/*_checklist.py`) and whether a completed visit is really
+   finished (`domain/visit_check.py`).
+6. **Card.** `cards.py` redacts every word again on its way to the Hub and attaches the draft as a file.
+7. **Button and decision.** A press comes back to the crew's `on_decision`. Only the two drafting crews have one.
+
+## The parts, and the one job of each
+
+| Package | Its one job |
+|---|---|
+| `domain/` | The shapes of the data: Simpro records (`simpro_models.py`), the Redadair test form (`forms_models.py`, provisional), the `Visit` the crews see, the `JobRef` text that travels through a card button, and the completed-visit check |
+| `gateways/` | Reading from the outside world: the two read-only ports, the made-up readers (`fixture_*.py`), `factory.py` that builds them on the hand-driven clock, and `read_only.py`, the guard every real HTTP reader must go through |
+| `guardrails/` | Making text safe: `redact` (email and phone numbers), `untrusted` (clean a text, mark it as a record), `screen` and `callbacks` (the three guards of the Captain) |
+| `store/` | The service's own memory: a SQLite ledger of claims (never draft the same email twice), drafts, visit decisions, collected notes and the first day each visit was seen |
+| `rules/` | The working rules in one versioned file (`rules.v1.toml`): minutes before a status is stale, job kinds and their wording, what each needs |
+| `watch/` | Reading visits: `assemble.py` builds one clean `Visit`; `events.py` finds what has happened |
+| `drafting/` | Writing and checking text: the four notice templates, the report skeleton, the two checklists, and the review loop, which is the only place a model touches a draft |
+| `crews/` | The four crews: Visit watch (progress cards), Client notice (four emails), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
+| `captain/` | The one chat agent, "Redmen Ops", and its five read-only tools |
+| `app.py`, `__main__.py` | Declares the Hub agent (Captain, crews, looks, `writes=[]`) and serves it over A2A; refuses to start without a key or with an API key |
+| `cards.py`, `deps.py`, `settings.py`, `clock.py`, `logging_config.py` | Cards for the Hub; the shared readers, ledger, clock and rules; settings from the environment; the clock; redacting JSON logs |
+
+`vendor/redadair_hub_agent/` is a copy of the Hub kit (version in `vendor/KIT_VERSION`). It is never edited.
+
+## The two read-only ports and how Phase 2 plugs real readers in
+
+`SimproReader` has ten methods (`list_schedules`, `get_schedule`, `get_job`, `get_site`, `get_customer`,
+`list_mobile_status`, `get_work_order`, `list_attachments`, `get_signatures`, `list_activity_schedules`) and `FormsReader` has
+one (`get_test_form`). All are `async` and all only read; a test checks that no write-sounding method exists.
+
+In Phase 1 `FixtureSimpro` and `FixtureForms` answer from JSON files under `src/redmen_ops/fixtures/`. They keep Simpro's field
+names and value lists and show only what has happened by the made-up clock. In Phase 2 a new `gateways/http_simpro.py` and
+`http_forms.py` implement the same two classes on an `httpx.AsyncClient` whose transport is `ReadOnlyTransport`, and
+`gateways/factory.py` picks them with `REDMEN_OPS_DATA_SOURCE`. The crews do not change: they never know which reader they have.
+The Phase 2 reader must pass `columns=` on every request (the transport requires it), and a test must be added that every
+HTTP client in `src` uses `ReadOnlyTransport` (see `docs/security.md`).
+
+## Where a model is used, and where it is not
+
+| Where | What the model does | Where it is |
+|---|---|---|
+| The Captain | Answers staff in the chat, using five read-only tools | `captain/agent.py`, `prompts/captain.v1.md` |
+| The report writer | Turns the technician's raw work note into two wording fields of the report ("work completed", "still to do"). Code writes every other line | `drafting/review_loop.py` (`write_report_wording`), `prompts/report_writer.v1.md` |
+| The reviser (and the checker beside it) | Runs only when staff press "Needs changes" on a draft, or when a drafted report fails its checklist once. Rewrites the draft; a checklist decides whether the rewrite is allowed | `drafting/review_loop.py`, `prompts/*_checker.v1.md`, `prompts/*_reviser.v1.md` |
+
+Nowhere else. The visit notices, "on the way", "no longer on the way" and "visit moved" first drafts are fixed templates.
+Visit watch and Field notes are code. Event detection, the completed-visit check, redaction and every checklist are code.
+None of the drafting agents has a tool, none sees the earlier conversation, and each call uses a throwaway session.
+
+## What changes where
+
+| If this changes | Change only this |
+|---|---|
+| A working rule (minutes before a status is stale, job-type wording, what a finished visit needs) | `rules/rules.v1.toml`. To keep the old one: copy it to `rules.v2.toml`, set `version = "rules.v2"`, point `RULES_FILE` in `rules/__init__.py` at it, and update the tests that expect `rules.v1` |
+| The Redadair Forms shape | `domain/forms_models.py`, `gateways/fixture_forms.py` and its fixtures (`fixtures/forms/`) |
+| A Simpro field name or a new record we need | `domain/simpro_models.py`, a new method on the port and the fixture reader, `gateways/read_only.py` (route and column lists) |
+| What the Service report crew reads | `watch/assemble.py` |
+| Email wording | `drafting/notice_templates.py` (and its checklist if a new thing must be refused) |
+| Report wording | `drafting/report_builder.py` (fixed lines), `prompts/report_writer.v1.md` (the two wording fields), `drafting/report_checklist.py` |
+| A prompt | the file in `prompts/`; a new version is a new file name plus the name in `drafting/review_loop.py` (drafting agents) or `PROMPT_NAME` in `guardrails/callbacks.py` (the Captain) |
+| A crew added or removed | one file in `crews/`, one entry in `app.py` (`crew(...)` and `LOOKS`) |
+| The model | `REDMEN_OPS_MODEL` in `.env` |
+| The Hub kit version | Replace `vendor/redadair_hub_agent/`, update `vendor/KIT_VERSION`; `tests/contract/` tells you what broke |
+| Real systems (Phase 2) | New classes in `gateways/`; `factory.py` picks them by `REDMEN_OPS_DATA_SOURCE` (today it accepts `fixture` only) |
+| Real emailing (Phase 2) | The "Draft is good" button becomes an approving button (`approve: True`) and `writes=` is declared in `app.py`; `on_decision` sends only when the Hub says approved. Nothing in `domain/`, `drafting/` or `captain/` should need to change |
+
+## Changed from the plan
+
+Rulings made while building (the full ledger is in `.superpowers/sdd/2026-12-03-redmen-ops-phase-1/progress.md`; the
+unfiltered account per task is `docs/implementation-log.md`). Process rulings are marked "process".
+
+| Ruling | What changed, and why |
+|---|---|
+| R1 (process) | Each task was committed directly by its implementer, not through the git-manager helper, because a helper cannot start another helper |
+| R2 (process) | The test image installs git, because the hygiene tests ask git which files are tracked or ignored |
+| R3 | Settings gained `load_settings(env)`; `get_settings()` is the cached call on the real environment. Tests need to build settings from a plain dict |
+| R4 | `FieldNotes.photo_names` is a tuple: the dataclass is frozen and a test compares it to a tuple |
+| R5 | `watch/events.py` has `clear_event_cache()`, called by `set_deps()`, so tests never see stale events |
+| R6 (process) | The live run (Task 17) and the Hub connection (Task 18) were left for Fernando: they need his Google sign-in and his clicks |
+| R7 (process) | The plan file had been reformatted by an editor (tables aligned); committed as it was |
+| R8 | A new made-up file `schedule_logs.json` shows 48217's old day before the change time, so the moved-visit path has a before and an after |
+| R9 | The transport requires `columns` on every request and allow-lists query parameter names; the spec says to fetch only what is needed |
+| R10 | Job kinds are checked repair first, then fire detection, sprinkler, general: "alarm panel fault" is a repair and must not need a test form |
+| R11 | A signature counts only when a signature image is present: a blank signatures record is not a signature |
+| R12 | The visit notice keeps the fixture site's name ("... 14 Harbour Street"); the plan's pinned text differed only in that made-up name |
+| R13 | The report's wording blocks are one line each and may not hold a result after a colon; a plain-prose contradiction of a test result cannot be decided by code and is left to the writer prompt, the failed-test fact on the card, and staff |
+| R14 | The "fixed line inside the wording" rule was dropped once the blocks were checked by position: it wrongly failed ordinary notes that began "Customer: ..." |
+| R15 | No `LoopAgent` and no `exit_loop` tool: `review()` runs the rounds in code, `build_review_agents()` returns a tool-less checker and reviser. The loop agent was never run and is deprecated in the ADK, and an exit tool could blank a reply |
+| R16 | Model calls use the kit's throwaway session (`session_id=""`); a numbered session would be stored remotely on Agent Runtime |
+| R17 | An unapplied staff note, or a checker that still objects after three rounds, gives `passed=False` and the card shows "decide": the model's opinion may only make a result stricter |
+| R18 | The screen is a fast first layer, not the whole defence: where a pattern cannot tell an attack from ordinary work talk it lets the sentence through, because refusing staff is a defect |
+| R19 | The screen has a work-talk veto: a message that mentions the work is never refused as an override, persona or memory request. Adding allowed words one at a time never converged |
+| R20 | With a work word present, a request to reveal needs "your" or "system" beside "prompt" or "instructions", so "the original instructions from the client said ..." is not refused |
+| R21 | The speed checks that need no model run in the normal suite (`tests/perf`); only checks that call Gemini stay in `tests/live` |
+| R22 | The regex checks on the model's free answers are a first pass only: a person reads every recorded answer before a break test counts as passed |
+
+Other differences from the plan, from the build log:
+
+- **No technician threads.** The Hub sandbox has threads off, so one progress card per visit updates in place and a Captain tool
+  (`technician_day`) lists a technician's day.
+- **Ten visits, not eight** in the made-up records (schedule 48222 carries "a status on another work order").
+- **A second move of the same visit is not drafted again**: the claim is per visit and kind, and the Captain's `ask_crew` cannot
+  ask for a "visit moved" email either, so staff handle a second move by hand in Phase 1.
+- **"Cancelled" is not detected** in Phase 1: the made-up records hold no deleted schedule to read.
+- **Phase 1 sends no email at all**, which is stricter than the older "one test mailbox" rule in `CLAUDE.md`.

@@ -4,6 +4,46 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-03
+
+First version: Phase 1, on made-up records. Nothing is sent and nothing is written to Simpro or Redadair Forms.
+
 ### Added
-- The Hub agent (`redmen_ops.app:build`) with the Captain, four crews and four looks, served over A2A by `python -m redmen_ops`; it passes the kit's own "READY TO DEPLOY" check.
+- The Hub agent (`redmen_ops.app:build`): the Captain "Redmen Ops", four crews (Visit watch, Client notice, Field notes,
+  Service report) and four looks, served over A2A by `python -m redmen_ops`. It passes the Hub kit's own "READY TO DEPLOY" check.
+- Made-up Simpro and Redadair Forms records in the real shapes, read through two read-only ports, on a hand-driven clock
+  (`python -m redmen_ops.devtools.clock`).
+- Event detection from the technician's mobile statuses (set off, arrived, completed, moved, stopped) with the time the technician
+  pressed and the time Simpro received it.
+- Four fixed client email drafts (visit notice, "on the way", "no longer on the way", "visit moved") and a service report
+  draft, each checked by a fixed checklist, with the model used only for the report's two wording fields and for "Needs changes".
+- A check that a completed visit was really finished before a report is drafted; a "something is missing" card otherwise.
+- Cards for staff: progress per visit, drafts as a text file with Draft is good / Needs changes / Not needed, missing-items
+  decision, notes from site.
+- The Captain's five read-only tools and its three guards (screen, tool allow-list, answer guard).
+- The ledger (SQLite) that stops the same email being drafted twice.
+- Tests: unit, contract, security, perf, the made-up day at crew level (`tests/e2e`) and the ten live break tests
+  (`tests/live`, skipped unless asked for). Documents: architecture, security, runbook, test results, implementation log.
 - Project skeleton: container files, tooling, secrets and source checks, the Hub agent kit copy, decision records.
+
+### Security
+- Read-only by construction: a port with read methods only, and a transport that allows GET only, listed routes, required and
+  listed `columns`, listed parameter names, no method-override headers, no body, one host.
+- No sending code; `writes=[]`; no card button approves anything.
+- Email addresses and phone numbers are removed from visits, cards, tool results, the Captain's answers and logs.
+- Text from records is cleaned and marked as data before a model sees it; no drafting agent has a tool; a fixed checklist
+  overrides the model.
+- Secrets stay in git-ignored `.env` and `.gcloud/`; the service refuses to start without the Hub key or with an API key set.
+
+### Known limits
+- The ten live break tests and the live speed checks have **not been run against the model** (no Google sign-in on the build machine).
+- The service has **not been connected to or walked through in the Hub**; the made-up day was proved at crew level only.
+- An attack dressed with a work word, a number, a clock time or another language reaches the model; its instruction is the second layer.
+- A contradiction of a test result in plain prose in the report wording is not caught by code.
+- The static scan for write calls is easy to evade; scheme and port are not pinned in the transport; the answer guard works per response.
+- Redaction misses unusual phone formats.
+- A second move of the same visit is not drafted again; cancelled visits are not detected; technician threads are replaced by one
+  progress card per visit.
+- The Redadair Forms shape is provisional (it follows Simpro's asset-test shape).
+- `pip-audit` reports two known vulnerabilities in `opentelemetry-api 1.42.1`, required by `google-adk==2.11.0` (not pinned by us).
+- Phase 2 (real Simpro and Redadair Forms readers, real emailing through the Hub, Cloud SQL, deployment) is not built.

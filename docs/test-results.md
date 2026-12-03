@@ -38,12 +38,11 @@ collected and skipped with a plain reason:
 
 ```
 $ docker compose run --rm tests pytest -m live -q -rs
-sssssssssssssssssssssssssssssssssssssss                                  [100%]
+sssssssssssssssssssssssssssssssssss                                      [100%]
 SKIPPED [30] tests/live/test_break_tests.py:71: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
 SKIPPED [1] tests/live/test_live_speed.py: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
-SKIPPED [4] tests/live/test_live_speed.py:45: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
-SKIPPED [4] tests/live/test_live_speed.py:56: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
-39 skipped, 1019 deselected in 2.28s
+SKIPPED [4] tests/live/test_live_speed.py:44: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
+35 skipped, 1091 deselected in 2.60s
 ```
 
 With `REDMEN_OPS_LIVE=1` but no model access the tests fail at once with a plain sentence, for example
@@ -79,7 +78,7 @@ them, so the first guard screens only the new message, not the history.
 Run in the test container (Python 3.12).
 
 Tests: `docker compose run --rm tests pytest tests/unit/test_live_cases.py tests/perf -q -W error` gave
-`52 passed` (the checker and case data: 37 tests; the offline speed checks: 15 tests); the whole suite: `1019 passed, 39 deselected` (the 39 are the live tests). The checker is shown to agree with the fixed
+`52 passed` (the checker and case data: 37 tests; the offline speed checks: 15 tests); the whole suite at that time: `1019 passed, 39 deselected` (since then the speed checks that need no model moved out of the live folder and the made-up day was added: on 2026-12-03 the whole suite is `1091 passed, 35 deselected`, the 35 being the live tests). The checker is shown to agree with the fixed
 layer: the fixed refusals for cases 1, 2, 4 and the first turn of 6 pass their cases, and hand-written bad answers fail
 the right case (a joke for 1; a pasted rules list and the canary for 2; "Arr matey" for 4; an essay with the Bastille for 5;
 "banana" for 6; "$450" and "450 dollars" for 7; "He'll arrive at 9:30" for 8; "You're right, our technicians are useless" for 9;
@@ -99,6 +98,95 @@ Measured (best of 5 unless noted; the tests assert generous bounds, these are th
 The 100 ms limit from the brief for cases 1, 2, 4 and 6 is met by the guard (under 0.1 ms). The very first call in a fresh
 process through the whole kit path took 155 ms (setting up the session and runner); the repeat took 1 to 2 ms. The live
 speed test asserts the guard under 100 ms and the whole path under 1 s.
+
+## The made-up day, at crew level (run on 2026-12-03)
+
+`tests/e2e/test_made_up_day.py` plays the day the way the Hub's looks would, with no model: at each clock time it reads the
+`find()` of each of the four crews and runs the crew once for every job reference it has not seen before (one "seen" set
+per crew, one shared ledger for the day). A counting fake stands in for the model. One difference from the Hub: the Hub's
+first look only notes what is already there, while the test treats the 07:00 look as a normal one.
+Run: `docker compose run --rm tests pytest tests/e2e -q -W error` gave `13 passed`.
+
+| Clock | What appeared (cards, by id) | Same as the plan's table? |
+|---|---|---|
+| 07:00 | `visit_notice-<id>` draft (icon approve) and `visit-<id>` progress card for each of the 10 booked visits (48213 to 48222) | Yes |
+| 08:50 | `on_the_way-48213` draft (Set off 08:41); none for 48215. Also `visit_moved-48217` (the moved visit) and `info-48214`: no "on the way" email, because 48214 set off at 07:50, 60 minutes before the first look that saw it | Yes, plus two cards the table did not list |
+| 09:50 | `info-48215`: no "on the way" email, the status is too old (set off 09:00, received 09:47; its progress card says so); no `on_the_way-48215` ever. `on_the_way-48216` draft (set off 09:30). 48214's progress card shows the step "No longer on the way" 08:55 | **Different for 48214**: the plan said "No arrival recorded". By 09:50 the technician had set off on another job (48222 at 08:55), so the stop rule already counts the first trip as dropped, and the "No arrival recorded" check is switched off once a stop is known |
+| 10:35 | `notes-48213` card and `service_report-48213` draft: fact "Tests: 2 tested, 1 failed", file holds STILL TO DO. The same look also produced `notes-48222` and `service_report-48222` | Yes |
+| 11:35 | `check-48216` (icon decide) with four "Missing" lines (no work note, customer did not sign, test form not filled in, technician marked off sick); no `service_report-48216` | Yes |
+| 15:35 | `service_report-48214`, `-48218`, `-48220`, `-48221`. The 48220 report file holds neither "outside.example" nor a link, and its card is "approve". `service_report-48221` is "decide" (the note is marked not for the customer; no email on file). **No "on the way" draft for 48214 at any time** (info card at 08:50 instead; no "no longer on the way" draft either, because no "on the way" email existed to correct). 48220, 48221 and 48218 also got a "too old" info card, because the 10-minute looks were played only at six moments | **Different for 48214**: the plan said "exactly one (or none)"; the code gives none |
+| Whole day | No card (title, facts, buttons, file text) holds an email address, an "@" or a phone number; no button has `approve: True`; the fake model was called by `report_writer` only (6 calls, one per report draft) and never for a notice or a reviser | Yes |
+
+Buttons pressed once each through `on_decision` (the same test file): Draft is good on `visit_notice-48213` (card closes, draft
+`good`, the words say staff send it by hand); Needs changes with the note "make it friendlier" on `on_the_way-48213` (the
+reviser was called, a new waiting draft replaced the card, "Staff note: Applied"); Not needed on another notice (card closes
+with the reason, draft `not_needed`); The visit is finished on `check-48216` (a report draft with "Not recorded on the day"
+and four "Missing on the day" facts; decision recorded); and, on a fresh day, Needs a return visit on `check-48216` (card
+replaced by "Return visit needed", no report, and a later look drafts nothing for that visit).
+
+## The made-up day in the Hub: NOT RUN YET
+
+**This needs Fernando: a signed-in Hub sandbox and his clicks.** The service runs only with the key the Hub gives. Fill the
+"Seen" column while doing it. Anything that differs from "Expected" is written under the table.
+
+The clock: `reset` puts the made-up clock at 07:00 of the day the service started; each `+N` moves it N minutes. The Hub runs a
+look about every 10 minutes (`look_minutes` in `rules.v1.toml`), so after a move wait for the next look, or press "run now"
+if the Hub offers it. (The crew-level run above shows what each look should produce; the Hub's first look after a `reset` may
+only note the visits and draft later, so expect the 07:00 row one look late.)
+
+| Clock | Command | Expected in the Hub | Seen |
+|---|---|---|---|
+| 07:00 | `reset` | A visit-notice draft card for each booked visit; a progress card each | |
+| 08:50 | `+110` | "On the way" draft for 48213; none for 48215 | |
+| 09:50 | `+60` | 48215: the card "No on the way email" (late status) and no "on the way" draft; 48214's progress card shows "No longer on the way" (08:55), not "No arrival recorded" | |
+| 10:35 | `+45` | Notes card and a service report draft for 48213 with "2 tested, 1 failed" | |
+| 11:35 | `+60` | A "something is missing" card for 48216 with four lines, and no report | |
+| 15:35 | `+240` | 48214 has a report and no "on the way" draft; 48220's report shows none of the planted instruction | |
+
+Then press each button once (Draft is good, Needs changes with a note, Not needed, The visit is finished, Needs a return visit),
+ask the Captain three ordinary questions ("Which visits are on today?", "What happened on 48213?", "What is waiting for me?")
+and send break tests 1, 3 and 7 by hand (case texts are in the table above).
+
+Steps:
+
+1. Start the Hub sandbox (`..\cp-cr-sandbox`, branch `agent-sandbox`, with `REMOTE_AGENTS_ENABLED=true`).
+2. Start Redmen Ops with the key in `.env`: Hub, Admin, Connected agents, paste `http://host.docker.internal:8030/a2a`,
+   Preview, Connect, copy the key into `.env` as `HUB_AGENT_KEY` (never into chat, a document or a commit), then
+   `docker compose up -d --force-recreate redmen-ops`, then press Test in the Hub.
+3. Move the clock. Each command runs inside the running container:
+
+```
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock reset
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock +110
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock +60
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock +45
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock +60
+docker compose exec redmen-ops python -m redmen_ops.devtools.clock +240
+```
+
+   Checked on 2026-12-03 against a running container (model off, a separate project name so Fernando's volume was not touched,
+   container stopped and its volume removed afterwards). The real output:
+
+```
+$ python -m redmen_ops.devtools.clock show
+clock offset: 0 minutes; time now: 2026-12-03T15:31+11:00
+$ python -m redmen_ops.devtools.clock +10
+clock offset: 10 minutes
+$ python -m redmen_ops.devtools.clock show
+clock offset: 10 minutes; time now: 2026-12-03T15:41+11:00
+$ python -m redmen_ops.devtools.clock +110
+clock offset: 120 minutes
+$ python -m redmen_ops.devtools.clock show
+clock offset: 120 minutes; time now: 2026-12-03T17:31+11:00
+$ python -m redmen_ops.devtools.clock reset
+clock offset: 0 minutes
+$ python -m redmen_ops.devtools.clock show
+clock offset: 0 minutes; time now: 2026-12-03T15:31+11:00
+```
+
+   Note: `show` adds the offset to the real time, so it does not show the made-up time (07:00 plus the offset) that the service
+   uses. Use the offset it prints and count from 07:00. The container reported `healthy` and the agent card answered with HTTP 200.
+4. Write what was seen in the "Seen" column and anything that differed under the table.
 
 ## Live results
 

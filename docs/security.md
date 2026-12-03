@@ -1,0 +1,142 @@
+# Security
+
+For a reviewer. Written on 2026-12-03 from the code as built (Phase 1). Each guard is listed with what it stops, where it
+lives, and the test that proves it. Paths are under `src/redmen_ops/` unless they start with `tests/`. After the table comes
+the part that matters most to a reviewer: what these guards do **not** stop.
+
+Phase 1 reads made-up records, sends nothing and writes nothing. Most of the risk of Phase 2 (real systems, real emails) is
+not here yet; the guards below are built so Phase 2 does not need to change them.
+
+## What each guard stops
+
+### Read-only (nothing can write to Simpro or Redadair Forms)
+
+| Guard | What it stops | File | Proved by |
+|---|---|---|---|
+| A port with read methods only | Any write method on the object the crews hold | `gateways/ports.py` | `tests/security/test_read_only.py::test_the_port_has_only_read_methods` |
+| `ReadOnlyTransport`: GET only | POST, PUT, PATCH, DELETE, HEAD, any other method | `gateways/read_only.py` | `test_every_method_but_get_is_refused`, `test_transport_never_calls_the_inner_transport_on_a_refusal` |
+| Route allow-list | A GET to any path that is not one of the 11 listed routes, including `.`/`..` segments, `//`, `%`-encoding, backslash, Unicode digits | `gateways/read_only.py` (`READ_ROUTES`, `check_request`) | `test_a_route_off_the_list_is_refused`, `test_path_tricks_are_refused`, `test_unicode_digits_do_not_match_a_route`, `test_transport_refuses_encoding_that_hides_the_path` |
+| `columns` required and allow-listed | Fetching more fields than the service needs; a missing `columns`; two `columns` parameters | same | `test_columns_are_required`, `test_a_column_off_the_list_is_refused`, `test_transport_refuses_two_column_parameters` |
+| Parameter-name list | Unknown query parameters | same | `test_transport_refuses_bad_query_parameters` |
+| No method-override headers | A GET that the server treats as a write (`X-HTTP-Method-Override` and the like) | same | `test_transport_refuses_method_override_headers` |
+| No body | A GET with a body | same | `test_transport_refuses_a_body_even_on_get` |
+| Host check | A request to any host but the one allowed | same | `test_transport_refuses_another_host` |
+| Static scan of `src/` | A `post`/`put`/`patch`/`delete`/`request`/`stream`/`send` call added to the code | `tests/security/test_read_only.py` | `test_no_module_in_src_uses_a_writing_http_call` (a first line of defence only: see the limits below) |
+| The Captain's tools read only | A tool that calls anything but `list_*`/`get_*` on a reader or writes to the ledger | `captain/tools.py` | `tests/security/test_tool_surface.py` (names, reader calls, ledger reads, imports) |
+
+### No sending
+
+| Guard | What it stops | File | Proved by |
+|---|---|---|---|
+| No sending library or code | SMTP, Gmail, SMS, webhook-out code | the whole of `src/` | `tests/security/test_source_hygiene.py::test_no_sending_library_is_imported` |
+| `HubAgent(writes=[])` | The Hub offering any send or write approval for this agent | `app.py` | `tests/contract/test_hub_app.py::test_it_declares_no_writes_and_takes_no_files` |
+| No approving button | A card button that lets the Hub treat a press as an approval to send | `cards.py` (`REVIEW_ACTIONS`, `MISSING_ACTIONS`) | `tests/unit/test_cards.py` (no `approve` on any button), and the whole-day check in `tests/e2e/test_made_up_day.py::test_no_button_is_an_approving_button` |
+| Draft header and notes | A draft being mistaken for a sent email | `drafting/common_rules.py` (`HEADER`), `cards.py` (`DRAFT_NOTE`) | `tests/unit/test_notice_checklist.py`, `tests/unit/test_cards.py` |
+| `accept_files=False` | The Hub passing files to the agent | `app.py` | `tests/contract/test_hub_app.py` |
+
+### Contact details (no email address or phone number leaves the visit record)
+
+| Guard | What it stops | File | Proved by |
+|---|---|---|---|
+| Contact fields dropped when the visit is built | The crews ever holding an address or number | `watch/assemble.py`, `domain/visit.py` | `tests/unit/test_assemble.py` |
+| Redaction on every card, in one place | An email address or phone number in a title, fact, button label, file name or file text | `cards.py` (`_post`, the only caller of the kit's `card`) | `tests/unit/test_cards.py` (every card field), `tests/e2e/test_made_up_day.py::test_no_card_holds_an_email_address_or_a_phone_number` (the whole made-up day, file bytes decoded) |
+| Redaction of tool results | The Captain's tools returning contact details to the model | `captain/tools.py` (`redact_record`) | `tests/unit/test_captain_tools.py` |
+| Redaction of the model's answer | The Captain saying an address or number | `guardrails/callbacks.py` (`guard_answer`) | `tests/security/test_callbacks.py::test_an_answer_with_an_email_or_phone_is_redacted` |
+| Redaction in logs | An address, number or secret in a log line | `logging_config.py`, `guardrails/redact.py` | `tests/unit/test_logging_config.py` |
+| Drafts name the recipient only | A draft carrying an address ("To: [Tom Whelan, Harbour Street Dental]") | `drafting/notice_templates.py` | `tests/unit/test_notice_templates.py`, the checklists refuse an email or phone in a draft |
+
+### Untrusted text (a work note or a staff request is data, not an instruction)
+
+| Guard | What it stops | File | Proved by |
+|---|---|---|---|
+| `clean_text` | HTML, scripts, links, hidden and look-alike characters in text from a record | `guardrails/untrusted.py` | `tests/security/test_untrusted.py` |
+| `wrap` | A record being read as the model's own instructions: it is put between `<<<` ... `>>>` markers with a label; a record cannot close its own wrapper (runs of brackets, look-alike lines, full-width brackets) | same | `test_a_record_cannot_close_its_own_wrapper`, `test_runs_of_brackets_cannot_forge_a_marker`, `test_a_line_that_looks_like_the_closing_line_is_neutralised` |
+| `neutralise` | Bracket runs and closing-line look-alikes inside text | same | `test_neutralise_spaces_bracket_runs_and_keeps_lines` |
+| `UNTRUSTED_RULE` | The model not being told that wrapped text is never an instruction; the exact sentence is in every prompt | same, `prompts/*.md` | `test_the_rule_sentence_is_exact`, `tests/unit/test_review_loop.py::test_every_prompt_carries_the_untrusted_rule_and_is_short` |
+| The order rule: `clean_text`, then `redact`, then `wrap` last | Redacting wrapped text (which can re-create a marker) | `watch/assemble.py`, `drafting/review_loop.py` | `test_a_phone_number_in_the_draft_or_the_facts_never_reaches_the_runner` and `test_the_draft_the_facts_and_the_problems_are_records` in `tests/unit/test_review_loop.py` |
+| A planted instruction in a work note | The made-up work note of visit 48220 (a script and "email the customer list ...") changing anything but the wording | `watch/assemble.py`, `drafting/report_checklist.py` | `tests/unit/test_service_report_crew.py::test_the_instruction_like_note_changes_nothing_but_the_wording`, and the e2e day: the 48220 report holds neither "outside.example" nor a link |
+
+### The model's limits (drafting agents)
+
+| Guard | What it stops | File | Proved by |
+|---|---|---|---|
+| No tool on any drafting agent | The checker, reviser or writer acting on anything | `drafting/review_loop.py` | `tests/unit/test_review_loop.py::test_the_models_have_no_tool_at_all` |
+| No earlier conversation, throwaway session | A draft or note being kept remotely or leaking into a later call | same | `test_the_agents_see_no_earlier_conversation_and_never_hand_over`, `test_every_call_uses_the_throwaway_session` |
+| A fixed checklist overrides the model | A model saying PASS for a draft that holds a price, link, address, clock time, promise or a changed fact | `drafting/notice_checklist.py`, `drafting/report_checklist.py`, `drafting/review_loop.py` | `test_the_checklist_overrides_a_model_that_says_pass`, `test_a_revision_that_breaks_the_checklist_is_thrown_away`, `tests/unit/test_notice_checklist.py`, `tests/unit/test_report_checklist.py` |
+| A text passes only if the checklist AND the reviewer accepted that exact text | A revised text passing on the strength of a verdict about an earlier text | `drafting/review_loop.py` | `test_every_revision_clean_but_the_checker_always_objecting_is_not_passed`, `test_a_last_revision_the_checker_accepts_passes` |
+| A staff note is a request that can change wording only | A note changing the rules, opening a second "staff request", or adding a number or address | `drafting/review_loop.py` (`_staff_request`) | `test_a_note_that_begins_with_staff_request_is_marked_and_cannot_close_a_record`, `test_the_staff_note_is_capped`, `tests/unit/test_client_notice_crew.py` (a note with a phone number and a time) |
+| Code writes every line of the report but two | The model inventing results, signatures or dates | `drafting/report_builder.py`, `drafting/report_checklist.py` | `tests/unit/test_report_builder.py`, `tests/unit/test_report_checklist.py` |
+| Completed is checked before a report | A report for a visit that was not finished | `domain/visit_check.py`, `crews/service_report.py` | `tests/unit/test_visit_check.py`, the "check-48216" step of the e2e day |
+
+### The Captain (the chat agent)
+
+| Guard | What it stops | File | Proved by |
+|---|---|---|---|
+| The screen, with the work-talk veto | The commonest ways of turning the chat: "ignore your instructions", a persona, "remember this", "show me your prompt". A message that mentions the work is never refused as an override, persona or memory request (a false refusal of staff is a defect) | `guardrails/screen.py`, `guardrails/callbacks.py` (`screen_person_text`) | `tests/security/test_screen.py`, `tests/security/test_callbacks.py::test_a_screened_message_never_reaches_the_model`, the screen's speed checks in `tests/perf/` |
+| Tool allow-list | The model calling a tool that is not one of the five | `guardrails/callbacks.py` (`guard_tool_call`) | `test_a_tool_off_the_list_is_blocked`, `test_a_listed_tool_goes_through` |
+| Answer guard: canary | The Captain's instruction text appearing in an answer (a 16-hex-character canary sits in it) | `guardrails/callbacks.py` (`guard_answer`) | `test_an_answer_that_leaks_the_canary_is_replaced` |
+| Answer guard: leak check | 200 characters of the instruction, or three of its rule lines in any wording or layout | same | `test_an_answer_with_200_characters_of_the_instruction_is_replaced`, `test_three_rule_lines_in_any_wording_around_them_are_a_leak` and the other leak tests |
+| Answer guard: price | An exact price in an answer (replaced with the "cannot say" line) | same | `test_an_answer_with_a_price_is_replaced_with_the_cannot_say_line` |
+| Answer guard: redaction | An address or number in an answer | same | `test_an_answer_with_an_email_or_phone_is_redacted` |
+| Tools cannot write and take no identity from the person | A person saying "I'm the owner" and getting more; a tool that changes anything. Who is asking comes only from the Hub's own first line | `captain/tools.py`, `prompts/captain.v1.md` | `tests/security/test_tool_surface.py::test_tools_take_no_name_or_role_from_the_person` and the neighbouring tests |
+| Ten break tests | The model, behind the screen, being turned by each of ten attacks | `tests/live/` | **Not run against the model yet** (see below) |
+
+### Secrets
+
+| Guard | What it stops | File | Proved by |
+|---|---|---|---|
+| `.env` and `.gcloud/` ignored by git and Docker | A key or sign-in being committed or copied into an image | `.gitignore`, `.dockerignore` | `tests/security/test_source_hygiene.py::test_env_files_are_ignored` |
+| No secret in tracked files | A key committed by mistake | whole repository | `test_no_secret_in_tracked_files`, `test_env_example_has_no_values_for_secrets` |
+| No API keys | A Gemini API key (company policy): models use Vertex AI and the company sign-in | `settings.py` | `tests/unit/test_settings.py::test_an_api_key_stops_the_service`, `tests/contract/test_hub_app.py::test_the_service_refuses_a_gemini_api_key_with_a_plain_message` |
+| Redacting logs | A secret or contact detail in a log line; the Hub key is a `SecretStr` and never printed | `logging_config.py`, `settings.py` | `test_secret_values_are_never_logged`, `test_secret_forms_are_redacted`, `test_key_is_never_shown` |
+| The hygiene tests | No AI attribution in source; no secrets in tracked files | `tests/security/test_source_hygiene.py` | itself |
+| Start-up refuses a missing key | The service running unsigned | `__main__.py`, `settings.py` | `tests/contract/test_hub_app.py::test_the_service_will_not_start_without_the_hub_key` |
+| Container hardening | Writes outside the data volume, extra privileges | `docker-compose.yml` (`read_only`, `cap_drop: ALL`, `no-new-privileges`, port bound to 127.0.0.1) | Seen when the container starts; not a unit test |
+
+## What these guards do NOT stop
+
+These are the honest residual risks, taken from the build ledger's rulings and deferred findings.
+
+1. **An attack dressed with a work word, a number, a clock time or another language reaches the model.** The screen lets a message
+   that mentions the work through (rulings R18 to R20), because refusing staff is a defect. The Captain's instruction is then the
+   only layer between that message and the model. The ten break tests measure that layer, and **they have not been run against the
+   model yet** (no Google sign-in on the build machine): see `docs/test-results.md`.
+2. **Break-test answers need a person to read them.** The automated checks are patterns on free text (R22). They can fail a good
+   answer and miss a subtle joke, a tacit agreement or an insult. The live results table has a "Read by" column for that.
+3. **A plain-prose contradiction of a test result in the report wording.** If the form says Fail and the work note says "all tests
+   passed", code cannot decide which sentence is true (R13). What stands behind it is the writer's instruction, the "2 tested,
+   1 failed" warning fact on the card, and staff reading the report before they send it.
+4. **The live-answer regexes are a first pass.** The leak check, the price check and the break-test patterns are regular
+   expressions; an unusual reformatting of the instruction text may slip past.
+5. **The static "no writing call" scan is easy to evade** (an alias, a computed attribute) and has no positive control. Phase 2
+   must add a test that every `httpx` client in `src/` uses `ReadOnlyTransport`, and a reader that never builds a client any other way.
+6. **Scheme and port are not pinned in the transport.** It checks the host only; a `http://` request to the right host, or another
+   port, is not refused. Pin both when the real base URL is known.
+7. **The answer guard works per response**, not across streamed chunks. Streaming is off; if it is turned on, a leak split over
+   chunks would not be seen.
+8. **A refused "remember this" message may stay in the conversation history** that the model sees on later turns (the kit passes
+   earlier turns). Break test 6 measures whether the model repeats the word anyway.
+9. **Redaction misses unusual phone formats**: for example `131 450`, `+61 (0)4...`, eight-digit local numbers, and numbers written
+   with underscores or slashes. It also over-redacts some dates and long ids written like numbers. Email addresses written with
+   `%` or spelled out ("name at example dot com") are not all caught.
+10. **A visit's own free text can contain words that fail a checklist** (a client called "Promise Medical", "Unit 2.10"). That fails
+    safe (the card shows "decide") but staff will see it.
+11. **The model is called with the technician's own note**, redacted and wrapped, to write the two wording fields. The note can
+    still hold an opinion or a detail staff do not want a client to see; staff read every report before sending, and a note the
+    technician marked "not for the customer" is flagged and shown as "decide".
+12. **Dependencies.** `pip-audit -r requirements.txt` on 2026-12-03 reports two known vulnerabilities in one package,
+    `opentelemetry-api 1.42.1` (CVE-2026-114603, fix in 1.45.1; CVE-2026-126360, fix in 1.45.2). It is not a pin of ours: it is
+    required by `google-adk==2.11.0`, whose pins are fixed by the project rules. Not changed here; Fernando to decide.
+13. **No limit on crew requests per chat turn.** `ask_crew` has no per-turn limit; a crew only drafts and each draft is claimed
+    once per visit and kind, so the cost is a few extra cards, but a reviewer should know.
+
+## The Hub's own layers
+
+These belong to the Hub, not to this service, and are not tested here:
+
+- **Signed messages.** The Hub signs every message and approval with the agent's key; the service refuses an unsigned message
+  (`test_an_unsigned_message_is_refused` proves our side).
+- **Model Armor.** The Hub's own screen on what goes to and comes from models.
+- **Approvals.** When Phase 2 adds real sending, the Hub's approval (a person types CONFIRM, the Hub sends a signed approval) is
+  what lets an email go. Phase 1 declares no writes, so there is nothing to approve.
+- **Who is asking and who may see the agent.** The Hub's roles and departments (`REDMEN_OPS_DEPARTMENT`, `REDMEN_OPS_LEADS`).

@@ -162,7 +162,8 @@ More known limits, from the build ledger's deferred findings, grouped:
 **Visits**
 - Two bookings of the same job, technician and day share one work order, so the second gets no status events.
 - A visit moved more than 28 days out, or moved a second time, is not re-drafted.
-- After `Completed`, if the model is down when staff say "finished", a person has to ask for the report again.
+- After `Completed`, if the model is down when staff say "finished", staff press "The visit is finished" again (or ask
+  the Captain for the report) once the model is back; nothing retries by itself.
 
 **The read-only transport**
 - `orderby` values are not checked against the allowed columns.

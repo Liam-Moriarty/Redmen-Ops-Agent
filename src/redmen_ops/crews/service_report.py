@@ -176,12 +176,11 @@ async def run(job: CrewJob) -> CrewResult:
 
 
 def _is_waiting_missing_card(deps: Deps, visit: Visit) -> bool:
-    """A "something is missing" card is only real while the visit is completed, still has something
-    missing, holds the report claim that card keeps, and has no report draft."""
+    """A "something is missing" card is only real while the visit is completed, holds the report claim that
+    card keeps, and has no report draft. What was missing may have arrived since the card was posted."""
     sid = visit.schedule.id
     return (
         any(s.status_name == "Completed" for s in visit.statuses)
-        and bool(check_completed_visit(visit, deps.rules))
         and deps.ledger.is_claimed(sid, KIND)
         and deps.ledger.latest_draft(sid, KIND) is None
     )
@@ -193,10 +192,14 @@ async def _answer_check(d: Decision, sid: int) -> CrewResult:
         if d.decision not in ("finished", "return_visit"):
             return CrewResult("done", "Noted.")
         deps = get_deps()
-        if deps.ledger.get_visit_decision(sid) is not None:
-            return CrewResult("done", "This visit was already decided.")
+        decided = deps.ledger.get_visit_decision(sid)
         visit = await assemble_visit(sid, deps)
-        if visit is None or not _is_waiting_missing_card(deps, visit):
+        waiting = visit is not None and _is_waiting_missing_card(deps, visit)
+        # "finished" pressed again while no report exists yet (the model was down): try the draft again
+        retry = decided == "finished" and d.decision == "finished" and waiting
+        if decided is not None and not retry:
+            return CrewResult("done", "This visit was already decided.")
+        if visit is None or not waiting:
             return CrewResult("failed", _REFUSED)  # a forged or old card: change nothing
         who = who_name(d)
         if d.decision == "return_visit":

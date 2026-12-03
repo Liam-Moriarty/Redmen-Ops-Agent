@@ -390,6 +390,81 @@ async def test_finished_with_the_model_down_fails_and_a_later_ask_succeeds(
     assert again.outcome == "needs_a_person" and more[-1]["id"] == "service_report-48216"
 
 
+async def _missing_items_arrive(monkeypatch: pytest.MonkeyPatch, deps: Deps) -> None:
+    """After the "something is missing" card for 48216, the note, the customer's signature and the form
+    arrive, and the off-sick entry is taken away: nothing is missing any more."""
+    other = await assemble_visit(48213, deps)
+    assert other is not None and other.form is not None
+    real = service_report.assemble_visit
+
+    async def later(sid: int, d: Deps) -> Any:
+        visit = await real(sid, d)
+        if sid != 48216 or visit is None:
+            return visit
+        return replace(
+            visit,
+            work_note="Replaced the faulty detector and tested the loop.",
+            work_note_customer_visible=True,
+            customer_signed=True,
+            form=other.form,
+            off_sick=False,
+        )
+
+    monkeypatch.setattr(service_report, "assemble_visit", later)
+
+
+async def test_finished_after_the_missing_items_arrive_drafts_a_normal_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deps = late()
+    first, posted = await run("48216:completed", deps)
+    assert first.outcome == "needs_a_person" and posted[-1]["id"] == "check-48216"
+    await _missing_items_arrive(monkeypatch, deps)
+    result, cards = await run_decision(service_report.on_decision, decision("check-48216", "finished"), deps)
+    assert result.outcome == "needs_a_person", result.why
+    card = cards[-1]
+    assert card["id"] == "service_report-48216" and card["actions"]
+    text = text_of(card)
+    assert "Not recorded on the day" not in text and WORK in text
+    assert labelled(card, "Missing on the day") == []
+    assert deps.ledger.get_visit_decision(48216) == "finished"
+
+
+async def test_return_visit_after_the_missing_items_arrive_is_still_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deps = late()
+    await run("48216:completed", deps)
+    await _missing_items_arrive(monkeypatch, deps)
+    result, cards = await run_decision(
+        service_report.on_decision, decision("check-48216", "return_visit"), deps
+    )
+    assert result.outcome == "done" and cards[-1]["id"] == "check-48216"
+    assert deps.ledger.get_visit_decision(48216) == "return_visit" and stored(deps, 48216) is None
+
+
+async def test_finished_pressed_again_after_the_model_was_down_drafts_the_report(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deps = late()
+    await run("48216:completed", deps)
+    real = service_report.write_report_wording
+
+    async def down(*_a: object, **_k: object) -> None:
+        raise ModelUnavailable("down")
+
+    monkeypatch.setattr(service_report, "write_report_wording", down)
+    failed, _ = await run_decision(service_report.on_decision, decision("check-48216", "finished"), deps)
+    assert failed.outcome == "failed" and stored(deps, 48216) is None
+    monkeypatch.setattr(service_report, "write_report_wording", real)
+    again, cards = await run_decision(service_report.on_decision, decision("check-48216", "finished"), deps)
+    assert again.outcome == "needs_a_person", again.why
+    assert cards[-1]["id"] == "service_report-48216" and stored(deps, 48216) is not None
+    # once the report exists, a third press changes nothing
+    third, more = await run_decision(service_report.on_decision, decision("check-48216", "finished"), deps)
+    assert third.outcome == "done" and third.why == "This visit was already decided." and more == []
+
+
 async def test_staff_saying_return_visit_closes_it_with_no_report() -> None:
     deps = late()
     await run("48216:completed", deps)

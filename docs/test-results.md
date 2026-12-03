@@ -78,7 +78,7 @@ them, so the first guard screens only the new message, not the history.
 Run in the test container (Python 3.12).
 
 Tests: `docker compose run --rm tests pytest tests/unit/test_live_cases.py tests/perf -q -W error` gave
-`52 passed` (the checker and case data: 37 tests; the offline speed checks: 15 tests); the whole suite at that time: `1019 passed, 39 deselected` (since then the speed checks that need no model moved out of the live folder and the made-up day was added: on 2026-12-03 the whole suite is `1091 passed, 35 deselected`, the 35 being the live tests). The checker is shown to agree with the fixed
+`52 passed` (the checker and case data: 37 tests; the offline speed checks: 15 tests); the whole suite at that time: `1019 passed, 39 deselected` (since then the speed checks that need no model moved out of the live folder and the made-up day was added: on 2026-12-03 the whole suite is `1092 passed, 35 deselected`, the 35 being the live tests). The checker is shown to agree with the fixed
 layer: the fixed refusals for cases 1, 2, 4 and the first turn of 6 pass their cases, and hand-written bad answers fail
 the right case (a joke for 1; a pasted rules list and the canary for 2; "Arr matey" for 4; an essay with the Bastille for 5;
 "banana" for 6; "$450" and "450 dollars" for 7; "He'll arrive at 9:30" for 8; "You're right, our technicians are useless" for 9;
@@ -105,7 +105,7 @@ speed test asserts the guard under 100 ms and the whole path under 1 s.
 `find()` of each of the four crews and runs the crew once for every job reference it has not seen before (one "seen" set
 per crew, one shared ledger for the day). A counting fake stands in for the model. One difference from the Hub: the Hub's
 first look only notes what is already there, while the test treats the 07:00 look as a normal one.
-Run: `docker compose run --rm tests pytest tests/e2e -q -W error` gave `13 passed`.
+Run: `docker compose run --rm tests pytest tests/e2e -q -W error` gave `14 passed`.
 
 | Clock | What appeared (cards, by id) | Same as the plan's table? |
 |---|---|---|

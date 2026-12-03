@@ -1,7 +1,7 @@
 # Runbook
 
 For whoever operates Redmen Ops. Everything runs in Docker; never run Python on the PC itself. Commands are for PowerShell or
-Git Bash, from the project folder (`C:\Users\Fernando\Documents\sitevisits`). Secrets live in `.env` and `.gcloud\` only.
+Git Bash, from the project folder. Secrets live in `.env` and `.gcloud\` only.
 
 ## Start, stop, logs
 
@@ -52,6 +52,8 @@ The login is saved in `.gcloud\`, which git and Docker ignore.
 
 ## Set or change HUB_AGENT_KEY
 
+The service has never been connected to the Hub. The first connection needs Fernando and the Hub sandbox.
+
 1. In the Hub: Admin, Connected agents, paste `http://host.docker.internal:8030/a2a`, Preview, Connect. The Hub shows the key.
    (To rotate it, ask the Hub to issue a new key for the connected agent.)
 2. Put the key in `.env` as `HUB_AGENT_KEY=...`. It goes there and nowhere else: not in chat, a document, a commit or a ticket.
@@ -95,7 +97,7 @@ The Hub kit's own check (expect `READY TO DEPLOY`):
 docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders
 ```
 
-The live break tests (these call the real model: you must be signed in to Google first, and a person must read the answers
+The live break tests. These have never been run. The first run needs a Google sign-in. (They call the real model: you must be signed in to Google first, and a person must read the answers
 afterwards; see `docs/test-results.md` for how):
 
 ```

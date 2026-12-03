@@ -42,7 +42,7 @@ not here yet; the guards below are built so Phase 2 does not need to change them
 | Redaction on every card, in one place | An email address or phone number in a title, fact, button label, file name or file text | `cards.py` (`_post`, the only caller of the kit's `card`) | `tests/unit/test_cards.py` (every card field), `tests/e2e/test_made_up_day.py::test_no_card_holds_an_email_address_or_a_phone_number` (the whole made-up day, file bytes decoded) |
 | Redaction of tool results | The Captain's tools returning contact details to the model | `captain/tools.py` (`redact_record`) | `tests/unit/test_captain_tools.py` |
 | Redaction of the model's answer | The Captain saying an address or number | `guardrails/callbacks.py` (`guard_answer`) | `tests/security/test_callbacks.py::test_an_answer_with_an_email_or_phone_is_redacted` |
-| Redaction in logs | An address, number or secret in a log line | `logging_config.py`, `guardrails/redact.py` | `tests/unit/test_logging_config.py` |
+| Redaction in our JSON logs | An address, number or secret in the message of a log line written by the JSON formatter. Exception details are reduced to the exception type there; another log handler would render them unredacted | `logging_config.py`, `guardrails/redact.py` | `tests/unit/test_logging_config.py` |
 | Drafts name the recipient only | A draft carrying an address ("To: [Tom Whelan, Harbour Street Dental]") | `drafting/notice_templates.py` | `tests/unit/test_notice_templates.py`, the checklists refuse an email or phone in a draft |
 
 ### Untrusted text (a work note or a staff request is data, not an instruction)
@@ -89,7 +89,7 @@ not here yet; the guards below are built so Phase 2 does not need to change them
 | No secret in tracked files | A key committed by mistake | whole repository | `test_no_secret_in_tracked_files`, `test_env_example_has_no_values_for_secrets` |
 | No API keys | A Gemini API key (company policy): models use Vertex AI and the company sign-in | `settings.py` | `tests/unit/test_settings.py::test_an_api_key_stops_the_service`, `tests/contract/test_hub_app.py::test_the_service_refuses_a_gemini_api_key_with_a_plain_message` |
 | Redacting logs | A secret or contact detail in a log line; the Hub key is a `SecretStr` and never printed | `logging_config.py`, `settings.py` | `test_secret_values_are_never_logged`, `test_secret_forms_are_redacted`, `test_key_is_never_shown` |
-| The hygiene tests | No AI attribution in source; no secrets in tracked files | `tests/security/test_source_hygiene.py` | itself |
+| The hygiene tests | No tool-attribution lines in source or commits; no secrets in tracked files | `tests/security/test_source_hygiene.py` | itself |
 | Start-up refuses a missing key | The service running unsigned | `__main__.py`, `settings.py` | `tests/contract/test_hub_app.py::test_the_service_will_not_start_without_the_hub_key` |
 | Container hardening | Writes outside the data volume, extra privileges | `docker-compose.yml` (`read_only`, `cap_drop: ALL`, `no-new-privileges`, port bound to 127.0.0.1) | Seen when the container starts; not a unit test |
 
@@ -129,6 +129,44 @@ These are the honest residual risks, taken from the build ledger's rulings and d
     required by `google-adk==2.11.0`, whose pins are fixed by the project rules. Not changed here; Fernando to decide.
 13. **No limit on crew requests per chat turn.** `ask_crew` has no per-turn limit; a crew only drafts and each draft is claimed
     once per visit and kind, so the cost is a few extra cards, but a reviewer should know.
+
+More known limits, from the build ledger's deferred findings, grouped:
+
+**Links**
+- Bare domains (`example.com/pay`) pass the link rule.
+- URL removal misses links glued to a word and the ftp, javascript, mailto and data schemes.
+
+**Prices and secrets**
+- Number-words ("four hundred") and other currencies are not caught as prices.
+- A Basic-auth credential is not redacted in logs.
+- A multi-word quoted secret is redacted only up to its first word.
+
+**Record markers and decoded text**
+- Near-copies of a record's closing line ("WORK NOTE ends>", "Work Note ends") are not neutralised; the real `>>>` marker cannot be forged.
+- Escaped HTML is decoded to plain characters; cards are plain text, so it is not rendered.
+
+**Job kinds**
+- A job kind missing from the rules is treated as needing no test form (it fails open instead of loudly).
+
+**Captain tools**
+- Only the work note is wrapped as a record in tool results; job and site names rely on the instruction's rule.
+- `technician_day` with a very short name matches several technicians.
+- `ask_crew` has no per-turn limit (duplicates are stopped by the crews' claims).
+
+**Logs**
+- Exception details passed as `exc_info` are reduced to the exception type by our JSON formatter; any other log handler would show them unredacted.
+
+**Redaction formats**
+- Phone and email limits as listed above, and in addition `0400_555_027` and `0400/555/027` are not redacted, and a date written `13 12 26` is over-redacted.
+
+**Visits**
+- Two bookings of the same job, technician and day share one work order, so the second gets no status events.
+- A visit moved more than 28 days out, or moved a second time, is not re-drafted.
+- After `Completed`, if the model is down when staff say "finished", a person has to ask for the report again.
+
+**The read-only transport**
+- `orderby` values are not checked against the allowed columns.
+- A single attachment-file route is allowed.
 
 ## The Hub's own layers
 

@@ -240,6 +240,44 @@ async def test_1535_48214_never_gets_an_on_the_way_draft_but_a_report_and_48220_
     assert not contains_email(text) and not contains_phone(text)
 
 
+async def test_every_other_row_of_the_test_results_table_is_pinned() -> None:
+    """The cards docs/test-results.md lists beyond the plan's table, each with its time, icon and key fact."""
+    day = await the_day()
+    # 08:50: the moved visit gets its draft; 48214's on-the-way email is refused as too old
+    moved = day.at("08:50", "visit_moved-48217")
+    assert len(moved) == 1 and moved[0]["icon"] == "approve" and moved[0]["actions"]
+    old = day.at("08:50", "info-48214")
+    assert len(old) == 1 and old[0]["icon"] == "info" and "07:50" in " ".join(labelled(old[0], "Why"))
+    # 09:50: 48216 set off 09:30 and gets a draft; 48215's progress card says the status was received late
+    way = day.at("09:50", "on_the_way-48216")
+    assert len(way) == 1 and way[0]["icon"] == "approve" and labelled(way[0], "Set off") == ["09:30"]
+    late = [c for c in day.at("09:50", "visit-48215") if labelled(c, "Check")]
+    assert late and labelled(late[-1], "Check") == ["Set off at 09:00, received at 09:47"]
+    assert "09:00" in " ".join(labelled(day.at("09:50", "info-48215")[0], "Why"))
+    stale_1 = day.at("09:50", "info-48222")
+    assert len(stale_1) == 1 and "08:55" in " ".join(labelled(stale_1[0], "Why"))
+    # 10:35: the second visit that completed
+    assert len(day.at("10:35", "notes-48222")) == 1
+    r22 = day.at("10:35", "service_report-48222")
+    assert len(r22) == 1 and r22[0]["icon"] == "approve" and r22[0]["actions"]
+    # 11:35: notes for 48216 come with the missing card
+    assert len(day.at("11:35", "notes-48216")) == 1
+    # 15:35: the four reports and the three "too old" info cards
+    for sid in (48214, 48218, 48220, 48221):
+        assert len(day.at("15:35", f"service_report-{sid}")) == 1, sid
+    assert day.at("15:35", "service_report-48220")[0]["icon"] == "approve"
+    r21 = day.at("15:35", "service_report-48221")[0]
+    assert r21["icon"] == "decide"
+    checks = " ".join(labelled(r21, "Check"))
+    assert "not for the customer" in checks and "No email address on file" in checks
+    for sid, set_off in ((48220, "12:00"), (48221, "13:00"), (48218, "13:38")):
+        info = day.at("15:35", f"info-{sid}")
+        assert len(info) == 1 and info[0]["icon"] == "info", sid
+        why = " ".join(labelled(info[0], "Why"))
+        assert set_off in why and "no longer be true" in why
+        assert not [c for c in day.all_cards() if c["id"] == f"on_the_way-{sid}"]
+
+
 # ---- the whole day ----
 
 
@@ -269,10 +307,10 @@ async def test_the_model_was_called_only_by_the_report_writer_and_never_for_a_no
     )
 
 
-async def test_every_card_id_shows_once_per_look_and_the_notices_are_drafted_once() -> None:
+async def test_each_visit_notice_is_drafted_once_in_the_whole_day() -> None:
     day = await the_day()
     notice_cards = [c["id"] for c in day.all_cards() if c["id"].startswith("visit_notice-")]
-    assert len(notice_cards) == len(set(notice_cards))
+    assert len(notice_cards) == len(set(notice_cards)) == 10
 
 
 # ---- pressing each button once ----

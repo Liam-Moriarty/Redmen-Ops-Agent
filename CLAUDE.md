@@ -18,7 +18,7 @@ Phase 1 is built on the branch `feat/redmen-ops-phase-1` from `docs/superpowers/
 (18 tasks). What exists: the Captain "Redmen Ops", four crews and four looks, made-up Simpro and Redadair Forms
 records read through two read-only ports, the guards, the ledger, and the documents (`README.md`,
 `docs/architecture.md`, `docs/security.md`, `docs/runbook.md`, `docs/test-results.md`, `docs/implementation-log.md`,
-`docs/pull-request.md`). It drafts only: it sends nothing and writes nothing. The suite passes (1091 tests, ruff and
+`docs/pull-request.md`). It drafts only: it sends nothing and writes nothing. The suite passes (1092 tests, ruff and
 mypy clean), the Hub kit's own check says READY TO DEPLOY, and the made-up day was proved at crew level
 (`tests/e2e/test_made_up_day.py`). The design below still stands.
 **Not done yet, each needs Fernando:**
@@ -152,7 +152,8 @@ three points. Each trigger starts its step by itself.
 - Email 1 gives no exact time: the scheduled time is not fixed and can change (Fernando, 2 Dec).
 - **Approval, our proposal, to confirm with Fernando:** emails 1 and 2 use wording staff approved beforehand and
   go out straight away; email 3 carries a report the agent wrote, so staff approve it with one click first.
-- The Phase 1 email rule still holds: every email goes to the one test mailbox.
+- The Phase 1 email rule still holds: every email goes to the one test mailbox. (Replaced on 3 Dec: Phase 1 sends no
+  email at all; see "Phase 1 email rule".)
 - The earlier notice rules (2-4 weeks ahead, reply to confirm, reminders, moving a visit) are **not part of this
   process**.
 
@@ -474,5 +475,5 @@ Approval
 | 3 Dec | Fernando confirmed the four crew names and set the Simpro read-only rule (no write, update or delete; only what is needed; enforced by guardrails). The Service report crew's own connection to Simpro waits for more information. Chart updated to say both. |
 | 3 Dec | The simple chart (`redmen-ops-process-and-agents.pdf`) got the call before the visit: a people-only step between the client's approval and the technician setting off, with no agent involved (asked for by Fernando). The repair quote was not added. |
 | 3 Dec | **Two phases set by Fernando.** Phase 1: the Captain, the four crews, guardrails and tests built in full on made-up records in the real shapes; emails are only drafted as cards and nothing is sent; Simpro and Redadair Forms are not connected. Phase 2: connect Simpro, Redadair Forms and the Hub's real emailing. The Phase 1 implementation plan is written: `docs/superpowers/plans/2026-12-03-redmen-ops-phase-1.md` (18 tasks). It waits for Fernando's review; no code yet. |
-| 3 Dec | **Phase 1 built** (tasks 1 to 18 on `feat/redmen-ops-phase-1`). Added the made-up day played at crew level (`tests/e2e`), `docs/architecture.md`, `docs/security.md`, `docs/runbook.md`, the test results, the changelog (0.1.0) and the pull request text. The day showed two differences from the plan's table (48214 gets no "on the way" draft and shows "No longer on the way", not "No arrival recorded"). Not done, each needs Fernando: the live break tests, the Hub connection and walk-through, the pull request. |
 | 2 Dec | Next: confirm the four crew names; then pick a way to build the prototype and write the design document. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 3 Dec | **Phase 1 built** (tasks 1 to 18 on `feat/redmen-ops-phase-1`). Added the made-up day played at crew level (`tests/e2e`), `docs/architecture.md`, `docs/security.md`, `docs/runbook.md`, the test results, the changelog (0.1.0) and the pull request text. The day showed two differences from the plan's table (48214 gets no "on the way" draft and shows "No longer on the way", not "No arrival recorded"). Not done, each needs Fernando: the live break tests, the Hub connection and walk-through, the pull request. |

@@ -37,7 +37,7 @@ screen that refused ordinary work questions); each is recorded in `docs/implemen
 
 ## How to test
 
-1. Run all the checks: `docker compose run --rm tests` (1091 tests), then `ruff check .`, `ruff format --check .` and
+1. Run all the checks: `docker compose run --rm tests` (1092 tests), then `ruff check .`, `ruff format --check .` and
    `mypy src` the same way.
 2. Replay the made-up day without a model: `docker compose run --rm tests pytest tests/e2e -q`.
 3. Start it: copy `.env.example` to `.env`, set `HUB_AGENT_KEY` (or use `REDMEN_OPS_GEMINI=off` to run without a model), then

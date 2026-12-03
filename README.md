@@ -5,6 +5,9 @@ service report and prepares drafts for office staff in the company Hub. **It onl
 to Simpro or Redadair Forms; staff send everything by hand.** Phase 1 (this version, 0.1.0) reads made-up records that have
 the same shapes as Simpro's; the real systems come in Phase 2.
 
+Not done yet: the ten break tests have not been run against the real model, and the service has not been connected to the
+Hub; both need Fernando (see docs/test-results.md).
+
 Python runs in containers only (Python 3.12). Docker Desktop is needed; nothing is installed on the PC.
 
 ## Quick start

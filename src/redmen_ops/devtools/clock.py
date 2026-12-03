@@ -6,16 +6,19 @@ import os
 import re
 import sys
 from collections.abc import Sequence
-from pathlib import Path
 
 from redmen_ops.clock import OffsetClock
+from redmen_ops.gateways.factory import clock_file, made_up_start, read_anchor, today_in_sydney
+from redmen_ops.settings import load_settings
 
-DEFAULT_STATE_FILE = "/data/clock-offset.txt"
 USAGE = "usage: python -m redmen_ops.devtools.clock +MINUTES | reset | show"
 
 
-def _state_file() -> Path:
-    return Path(os.environ.get("REDMEN_OPS_CLOCK_FILE", DEFAULT_STATE_FILE))
+def _made_up_clock() -> OffsetClock:
+    """The clock the service uses: 07:00 on the kept made-up day (today before the first start) plus the
+    offset. Reads only: it never writes the made-up day."""
+    anchor = read_anchor(load_settings(os.environ).ledger_path.parent) or today_in_sydney()
+    return OffsetClock(clock_file(), start=made_up_start(anchor))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -23,14 +26,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     if len(args) != 1:
         print(USAGE, file=sys.stderr)
         return 2
-    command, path = args[0], _state_file()
+    command, path = args[0], clock_file()
     clock = OffsetClock(path)
     if command == "reset":
         path.write_text("0\n", encoding="utf-8")
         print("clock offset: 0 minutes")
     elif command == "show":
-        now = clock.now().isoformat(timespec="minutes")
-        print(f"clock offset: {clock.offset_minutes()} minutes; time now: {now}")
+        made_up = _made_up_clock()
+        now = made_up.now().isoformat(timespec="minutes")
+        print(f"clock offset: {made_up.offset_minutes()} minutes; made-up time now: {now}")
     elif re.fullmatch(r"[+-]?\d+", command):
         total = clock.offset_minutes() + int(command)
         path.write_text(f"{total}\n", encoding="utf-8")

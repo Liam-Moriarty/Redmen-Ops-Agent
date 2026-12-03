@@ -143,7 +143,8 @@ What the Hub's looks do (from the Hub's own code, `take_found` in `..\cp-cr-sand
 - To get a visit notice for a visit that was already booked when the agent was connected, ask the Captain, for example
   "Draft a visit notice for visit 48213". It asks the Client notice crew, which drafts it (once per visit).
 
-The clock: `reset` puts the made-up clock at 07:00 of the made-up day; each `+N` moves it N minutes. The Hub runs a look about
+The clock: `reset` puts the made-up clock at 07:00 of the made-up day (the day the service first started, kept in the data
+volume); each `+N` moves it N minutes. The Hub runs a look about
 every 10 minutes (`look_minutes` in `rules.v1.toml`), so after a move wait for the next look, or press "run now" if the Hub
 offers it. **Connect first and wait for one look of each crew (10 minutes) at 07:00, then move the clock.** Because of the
 first-look rule, the 07:00 row of the crew-level table does not appear in the Hub: no visit-notice drafts and no progress cards
@@ -183,28 +184,11 @@ docker compose exec redmen-ops python -m redmen_ops.devtools.clock +60
 docker compose exec redmen-ops python -m redmen_ops.devtools.clock +240
 ```
 
-   Checked on 2026-12-03 against a running container (model off, a separate project name so Fernando's volume was not touched,
-   container stopped and its volume removed afterwards). The real output:
-
-```
-$ python -m redmen_ops.devtools.clock show
-clock offset: 0 minutes; time now: 2026-12-03T15:31+11:00
-$ python -m redmen_ops.devtools.clock +10
-clock offset: 10 minutes
-$ python -m redmen_ops.devtools.clock show
-clock offset: 10 minutes; time now: 2026-12-03T15:41+11:00
-$ python -m redmen_ops.devtools.clock +110
-clock offset: 120 minutes
-$ python -m redmen_ops.devtools.clock show
-clock offset: 120 minutes; time now: 2026-12-03T17:31+11:00
-$ python -m redmen_ops.devtools.clock reset
-clock offset: 0 minutes
-$ python -m redmen_ops.devtools.clock show
-clock offset: 0 minutes; time now: 2026-12-03T15:31+11:00
-```
-
-   Note: `show` adds the offset to the real time, so it does not show the made-up time (07:00 plus the offset) that the service
-   uses. Use the offset it prints and count from 07:00. The container reported `healthy` and the agent card answered with HTTP 200.
+   `show` prints the made-up time the service uses: 07:00 on the made-up day plus the offset, for example
+   `clock offset: 110 minutes; made-up time now: 2026-12-03T08:50+11:00` (pinned by
+   `tests/unit/test_clock.py::test_show_prints_the_made_up_time_from_the_kept_day`). Before the final fix wave `show` added the
+   offset to the real time instead; that quirk is gone. The made-up day is kept in the data volume, so a restart on a later
+   calendar day does not move it; `docker compose down -v` starts a fresh one (see `docs/runbook.md`).
 5. Write what was seen in the "Seen" column and anything that differed under the table.
 
 ## Live results

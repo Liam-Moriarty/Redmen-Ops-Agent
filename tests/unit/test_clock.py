@@ -60,6 +60,35 @@ def test_the_cli_adds_resets_and_shows(
     assert state.read_text(encoding="utf-8").strip() == "0"
 
 
+def test_show_prints_the_made_up_time_from_the_kept_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("REDMEN_OPS_CLOCK_FILE", str(tmp_path / "clock-offset.txt"))
+    monkeypatch.setenv("REDMEN_OPS_LEDGER_PATH", str(tmp_path / "ledger.sqlite3"))
+    (tmp_path / "fixture-anchor.txt").write_text("2026-12-28\n", encoding="utf-8")
+    assert clock_cli.main(["+110"]) == 0
+    capsys.readouterr()
+    assert clock_cli.main(["show"]) == 0
+    assert capsys.readouterr().out.strip() == (
+        "clock offset: 110 minutes; made-up time now: 2026-12-28T08:50+11:00"
+    )
+    assert clock_cli.main(["reset"]) == 0
+    capsys.readouterr()
+    clock_cli.main(["show"])
+    assert capsys.readouterr().out.strip().endswith("made-up time now: 2026-12-28T07:00+11:00")
+
+
+def test_show_before_the_first_start_uses_today_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("REDMEN_OPS_CLOCK_FILE", str(tmp_path / "clock-offset.txt"))
+    monkeypatch.setenv("REDMEN_OPS_LEDGER_PATH", str(tmp_path / "ledger.sqlite3"))
+    assert clock_cli.main(["show"]) == 0
+    today = datetime.now(SYDNEY).date().isoformat()
+    assert f"made-up time now: {today}T07:00" in capsys.readouterr().out
+    assert not (tmp_path / "fixture-anchor.txt").exists()
+
+
 def test_the_cli_refuses_nonsense(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("REDMEN_OPS_CLOCK_FILE", str(tmp_path / "c.txt"))
     assert clock_cli.main(["soon"]) == 2

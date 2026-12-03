@@ -7,10 +7,16 @@ import pytest
 
 import redmen_ops
 from redmen_ops.clock import SYDNEY, OffsetClock
+from redmen_ops.deps import Deps
+from redmen_ops.domain.job_ref import EventKind
 from redmen_ops.gateways import factory
 from redmen_ops.gateways.fixture_forms import FixtureForms
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
 from redmen_ops.gateways.ports import SimproReader
+from redmen_ops.rules import load_rules
+from redmen_ops.settings import reset_settings
+from redmen_ops.store.ledger import Ledger
+from redmen_ops.watch.events import clear_event_cache, detect_events
 
 FIXTURES = Path(redmen_ops.__file__).parent / "fixtures"
 DAY = date(2026, 12, 28)
@@ -167,17 +173,60 @@ async def test_forms_move_with_the_anchor() -> None:
 
 
 @pytest.fixture
-def clean_factory() -> Iterator[None]:
+def clean_factory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("REDMEN_OPS_CLOCK_FILE", str(tmp_path / "offset.txt"))
+    monkeypatch.setenv("REDMEN_OPS_LEDGER_PATH", str(tmp_path / "data" / "ledger.sqlite3"))
+    reset_settings()
     factory.reset_gateways()
     yield
     factory.reset_gateways()
+    reset_settings()
 
 
 @pytest.mark.usefixtures("clean_factory")
-def test_factory_gives_the_fixture_readers_in_phase_1(
+def test_the_made_up_day_is_kept_across_restarts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(factory, "today_in_sydney", lambda: date(2026, 12, 28))
+    first = factory.get_clock().now()
+    assert first == datetime(2026, 12, 28, 7, 0, tzinfo=SYDNEY)
+    anchor_file = tmp_path / "data" / "fixture-anchor.txt"
+    assert anchor_file.read_text(encoding="utf-8").strip() == "2026-12-28"
+    factory.reset_gateways()  # the service restarts the next day
+    monkeypatch.setattr(factory, "today_in_sydney", lambda: date(2026, 12, 29))
+    assert factory.get_clock().now() == first
+    assert anchor_file.read_text(encoding="utf-8").strip() == "2026-12-28"
+
+
+@pytest.mark.usefixtures("clean_factory")
+async def test_a_restart_on_a_later_day_moves_no_visit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("REDMEN_OPS_CLOCK_FILE", str(tmp_path / "offset.txt"))
+    ledger = Ledger(tmp_path / "data" / "ledger.sqlite3")
+
+    def deps() -> Deps:
+        return Deps(factory.get_simpro(), factory.get_forms(), ledger, factory.get_clock(), load_rules())
+
+    monkeypatch.setattr(factory, "today_in_sydney", lambda: date(2026, 12, 28))
+    first = await detect_events(deps())
+    assert not [e for e in first if e.kind is EventKind.MOVED]
+    factory.reset_gateways()
+    clear_event_cache()
+    monkeypatch.setattr(factory, "today_in_sydney", lambda: date(2026, 12, 29))
+    later = await detect_events(deps())
+    assert not [e for e in later if e.kind is EventKind.MOVED]
+    assert {e.schedule_id for e in later if e.kind is EventKind.ASSIGNED} == {
+        e.schedule_id for e in first if e.kind is EventKind.ASSIGNED
+    }
+
+
+def test_the_anchor_is_written_once_and_read_after(tmp_path: Path) -> None:
+    assert factory.read_anchor(tmp_path) is None
+    assert factory.fixture_anchor(tmp_path, date(2027, 2, 1)) == date(2027, 2, 1)
+    assert factory.fixture_anchor(tmp_path, date(2027, 2, 5)) == date(2027, 2, 1)
+    assert factory.read_anchor(tmp_path) == date(2027, 2, 1)
+
+
+@pytest.mark.usefixtures("clean_factory")
+def test_factory_gives_the_fixture_readers_in_phase_1() -> None:
     simpro = factory.get_simpro()
     assert isinstance(simpro, FixtureSimpro) and factory.get_simpro() is simpro
     assert isinstance(factory.get_forms(), FixtureForms)

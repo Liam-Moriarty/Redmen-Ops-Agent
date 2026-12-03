@@ -62,8 +62,8 @@ The service has never been connected to the Hub. The first connection needs Fern
 
 ## Move the made-up clock
 
-The made-up day starts at 07:00 on the day the service started and stays there until you move it. Each command runs inside the
-running container:
+The made-up day starts at 07:00 on the day the service first started and stays there until you move it. Each command runs inside
+the running container:
 
 ```
 docker compose exec redmen-ops python -m redmen_ops.devtools.clock show
@@ -71,9 +71,9 @@ docker compose exec redmen-ops python -m redmen_ops.devtools.clock +110
 docker compose exec redmen-ops python -m redmen_ops.devtools.clock reset
 ```
 
-`+N` adds N minutes (a negative number goes back), `reset` returns to 07:00, `show` prints the offset. Note that `show` adds the
-offset to the real time, so its "time now" is not the made-up time: take the offset and count from 07:00. The walk-through
-commands and what to expect after each are in `docs/test-results.md`. The Hub runs a look about every 10 minutes, so wait for the
+`+N` adds N minutes (a negative number goes back), `reset` returns to 07:00, `show` prints the offset and the made-up time the
+service uses (07:00 on the made-up day plus the offset). The walk-through commands and what to expect after each are in
+`docs/test-results.md`. The Hub runs a look about every 10 minutes, so wait for the
 next look after a move.
 
 ## What the Hub's looks do
@@ -89,7 +89,19 @@ The Hub calls each crew's look about every 10 minutes and starts the crew once f
   draft it again, for example "Draft a visit notice for visit 48213", "Draft the service report for visit 48216" or "Draft the
   on the way email for visit 48213".
 
-If the service is restarted on a later calendar day, the made-up day moves to that day (the records are shifted to "today").
+The made-up day is chosen on the first start and kept in the data volume (`/data/fixture-anchor.txt`, next to the ledger and
+the clock offset). A restart on a later calendar day keeps the same made-up day, so the visits do not suddenly look moved.
+
+To play a fresh day (a new made-up day, an empty ledger, the clock back at 07:00):
+
+```
+docker compose down -v
+docker compose up -d redmen-ops
+```
+
+`down -v` removes the volume, which holds the ledger, the clock offset and the made-up day (only made-up data in Phase 1). The
+Hub still remembers the items it has already seen for this agent, so reconnect the agent in the Hub (Admin, Connected agents)
+or reset its seen items there, then wait one look before moving the clock.
 
 ## Run the checks
 
@@ -133,8 +145,8 @@ new Hub kit".
 **The container is unhealthy or keeps restarting.** `docker compose ps`, then `docker compose logs redmen-ops`. The usual causes:
 `HUB_AGENT_KEY` missing in `.env`; `GOOGLE_API_KEY` or `GEMINI_API_KEY` set (not allowed: remove it); port 8030 already in use
 (stop the other program or set `REDMEN_OPS_PORT`); no `.gcloud\` sign-in while `REDMEN_OPS_GEMINI=vertex` (sign in, or set
-`REDMEN_OPS_GEMINI=off` to run without a model); a stale volume (`docker compose down -v` removes the ledger and the clock, which
-only holds made-up data in Phase 1).
+`REDMEN_OPS_GEMINI=off` to run without a model); a stale volume (`docker compose down -v` removes the ledger, the clock and the
+made-up day, which only hold made-up data in Phase 1).
 
 **The Hub's Test fails.** In order: is the container healthy (`docker compose ps`)? Does <http://127.0.0.1:8030/a2a/card> answer? Is
 the address in the Hub `http://host.docker.internal:8030/a2a`? Is `HUB_AGENT_KEY` in `.env` the key the Hub currently shows (rotate

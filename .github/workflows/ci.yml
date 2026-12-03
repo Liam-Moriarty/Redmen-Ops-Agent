@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: ["feat/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the tests image
+        run: docker compose --profile test build tests
+      - name: Lint
+        run: docker compose run --rm tests ruff check .
+      - name: Format check
+        run: docker compose run --rm tests ruff format --check .
+      - name: Types
+        run: docker compose run --rm tests mypy src
+      - name: Tests
+        run: docker compose run --rm tests pytest -q
+      - name: Dependency audit
+        run: docker compose run --rm tests pip-audit -r requirements.txt
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

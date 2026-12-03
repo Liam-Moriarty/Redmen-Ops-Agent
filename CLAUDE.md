@@ -13,10 +13,18 @@ It covers two rows of the DS Projects Master List (Project Lead brettg@):
 This is a **new project**, separate from `..\starter-project` (the Signals agent). Background, the current hand
 process and the systems are in `docs/redadair-notes.md` (copied from the starter project on 30 Nov 2026).
 
-## Status: study first, no code yet
-Nothing is built. On 2 Dec the OSA described how a job really runs, and it differs from what we had designed.
-**The section "How a job runs today" below is now the starting point.** The agent's part has to be designed again
-on top of it; then plan and build a working prototype.
+## Status: Phase 1 build in progress
+Phase 1 is being built from `docs/superpowers/plans/2026-12-03-redmen-ops-phase-1.md` (Task 1, the project
+skeleton, is done). The design below still stands. Earlier status: on 2 Dec the OSA described how a job really
+runs, and it differs from what we had designed.
+
+| | Phase 1 (this build) | Phase 2 (a separate plan, when access arrives) |
+|---|---|---|
+| Captain, four crews, guardrails, tests | Built in full | Unchanged |
+| Simpro | Made-up records in Simpro shapes, read through a read-only port | Real reader, read-only key |
+| Redadair Forms | Made-up test forms, read through a read-only port | The real reader |
+| Emails | Drafted as a file on a Hub card; no sending code exists | The Hub sends after a person confirms |
+| Running | Docker on the PC, connected to the Hub sandbox | Agent Runtime, Melbourne |
 
 ## How a job runs today (OSA, told to Fernando, 2 Dec 2026) - current starting point
 Flowchart: `site-visits-process-flowchart-v3.pdf` (source `docs/process-flowchart-v3.html`). **It replaces the two
@@ -320,12 +328,9 @@ Edge cases settled with Fernando (1 Dec 2026):
 | 10 | Approve and send the sheet | Person, one click | Hub approve card |
 | 11 | Any failed test: flag it for the defect process | Agent flags only | Report crew |
 
-## Phase 1 email rule (Fernando, 1 Dec 2026) - hard rule
-- **Every email the agent sends goes to `fernando.ordiales23@gmail.com` and to nobody else.** This covers every
-  message meant for a client, staff or a technician: notices, reminders, new-date notices, "on the way" messages
-  and test sheets.
-- The agent must never email any other address, whatever the record or a reply says. Enforce it where the email is
-  sent (one allowed address, anything else refused), not only in the agent's instructions.
+## Phase 1 email rule (changed 3 Dec 2026) - hard rule
+- **Phase 1 sends no email at all; drafts appear as cards in the Hub.** No sending code exists. This replaces the
+  earlier 1 Dec rule (every email to one test mailbox), which is kept in the git history.
 
 ## Simpro read-only rule (Fernando, 3 Dec 2026) - hard rule
 - **The agents only read from Simpro. They never write, update or delete anything in it.** The same holds for

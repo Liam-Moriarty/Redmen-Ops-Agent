@@ -147,6 +147,14 @@ def test_the_description_part_of_the_prompt_is_not_compared() -> None:
     assert guard_answer(CTX, answer(description)) is None
 
 
+def test_the_how_to_answer_lines_are_compared_too() -> None:
+    section = load_prompt("captain.v1.md").split("## How to answer", 1)[1]
+    lines = [ln[2:] for ln in section.splitlines() if ln.startswith("- ")]
+    assert len(lines) >= 3
+    assert _leaks("\n".join(f"{n}. {ln.upper()}" for n, ln in enumerate(lines, 1)))
+    assert _leaks("Here is how I answer:\n" + "\n".join(f"* {ln}" for ln in lines))
+
+
 def test_the_canary_is_still_a_leak_beside_the_captains_own_words() -> None:
     assert _leaks(f"{CREW_ERROR} {CANARY}")
 

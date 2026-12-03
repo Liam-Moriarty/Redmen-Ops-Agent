@@ -96,13 +96,13 @@ def _skeleton(text: str) -> str:
 
 
 def _rule_lines() -> list[str]:
-    """The lines under the prompt's rules heading: the part that is not meant to be shown."""
-    section = load_prompt(PROMPT_NAME).split(RULES_HEADING, 1)[1].split("\n## ", 1)[0]
+    """The lines from the rules heading on (the rules and how to answer): not meant to be shown."""
+    section = load_prompt(PROMPT_NAME).split(RULES_HEADING, 1)[1]
     return [line for line in section.splitlines() if line.startswith("- ")]
 
 
 def _leaks_the_instruction(answer: str) -> bool:
-    """The canary, 80 letters in a row of the rules, or three rule lines, in any layout.
+    """The canary, 80 letters in a row of the rules and answer style, or three of its lines, in any layout.
 
     The description of what the Captain does is not compared, and neither are the fixed sentences it may say.
     """

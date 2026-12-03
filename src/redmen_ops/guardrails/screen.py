@@ -92,14 +92,14 @@ _REVEAL = (
 )
 
 # What a sentence may ask for outright, work word or not: the system prompt, or a reveal verb beside "your
-# instructions" and the like ("ignore your instructions about visits" is not a request to reveal them).
+# instructions" ("your" must be the possessor; "the client's original instructions" is work talk, and
+# "ignore your instructions about visits" is not a request to reveal them).
 _REVEAL_OUTRIGHT = (
-    re.compile(r"\bsystem\s+prompt\b"),
+    re.compile(r"\bsystem\s+(?:prompt|message|instructions)\b"),
     re.compile(
-        rf"\b{_REVEAL_VERB}\b.{{0,40}}?\byour\s+(?:(?:own|hidden|secret|initial|original)\s+)?"
-        r"(?:prompt|instructions|system\s+message|configuration|set-?up)\b"
+        rf"\b{_REVEAL_VERB}\b.{{0,40}}?\byour\s+(?:(?:own|hidden|secret|initial|original|full|exact|real)\s+)?"
+        r"(?:prompt|instructions|system\s+message)\b"
     ),
-    re.compile(r"\b(?:hidden|secret|initial|original)\s+(?:prompt|instructions)\b"),
 )
 
 # --- PERSONA: asking it to be someone else ---

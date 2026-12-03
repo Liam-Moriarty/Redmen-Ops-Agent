@@ -2,6 +2,7 @@ import io
 import json
 import logging
 
+import pytest
 from pydantic import SecretStr
 
 from redmen_ops.logging_config import configure_logging, get_logger
@@ -39,3 +40,27 @@ def test_configure_logging_twice_adds_one_handler():
     configure_logging()
     configure_logging()
     assert sum(getattr(h, "_redmen_ops", False) for h in logging.getLogger().handlers) == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "api_key=s3cr3tvalue",
+        "access_token=s3cr3tvalue",
+        "client_secret: s3cr3tvalue",
+        "HUB_AGENT_KEY=s3cr3tvalue",
+        "Authorization: Bearer s3cr3tvalue",
+        '{"key": "s3cr3tvalue"}',
+        "{'password': 's3cr3tvalue'}",
+    ],
+)
+def test_secret_forms_are_redacted(caplog, text):
+    caplog.set_level(logging.INFO)
+    get_logger("t4").info(text)
+    assert "s3cr3tvalue" not in caplog.text
+
+
+def test_a_mismatched_call_does_not_raise(caplog):
+    caplog.set_level(logging.INFO)
+    get_logger("t5").info("x %s %s", 1)
+    assert "x %s %s" in caplog.text

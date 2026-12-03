@@ -13,7 +13,10 @@ from pydantic import SecretStr
 # TODO(task-5): use guardrails.redact.redact
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PHONE = re.compile(r"(?<![\w])\+?\d[\d ()-]{7,}\d")
-_SECRET = re.compile(r"(?i)\b(key|token|secret|password|authorization)\b(\s*[=:]\s*)\S+")
+_SECRET = re.compile(
+    r"(?i)(\w*(?:key|token|secret|password|authorization)\w*)"
+    r"([\"']?\s*[=:]\s*[\"']?)(?:bearer\s+)?[^\s\"',;}]+"
+)
 
 
 def _redact(text: str) -> str:
@@ -32,7 +35,11 @@ class RedactingFilter(logging.Filter):
             record.args = tuple(_plain(a) for a in record.args)
         elif isinstance(record.args, dict):
             record.args = {k: _plain(v) for k, v in record.args.items()}
-        record.msg = _redact(record.getMessage())
+        try:
+            message = record.getMessage()
+        except Exception:
+            message = str(record.msg)
+        record.msg = _redact(message)
         record.args = None
         return True
 

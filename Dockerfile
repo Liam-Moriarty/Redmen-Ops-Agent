@@ -24,7 +24,9 @@ RUN pip install -r ${REQUIREMENTS}
 COPY src ./src
 COPY vendor ./vendor
 
-RUN useradd --uid 1000 --create-home app
+RUN useradd --uid 1000 --create-home app \
+    && mkdir -p /data \
+    && chown app:app /data
 USER app
 
 CMD ["python", "-m", "redmen_ops"]

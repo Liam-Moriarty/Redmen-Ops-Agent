@@ -20,11 +20,22 @@ Models use Vertex AI with your company sign-in, never an API key. Once, from the
 ```
 powershell -ExecutionPolicy Bypass -File scripts\gcloud-login.ps1
 ```
-The login is saved in `.gcloud\`, which git and Docker ignore. Copy `.env.example` to `.env` and fill in
-`HUB_AGENT_KEY`.
+The login is saved in `.gcloud\`, which git and Docker ignore.
 
 ## Start the service
+1. Sign in to Google (above).
+2. Copy `.env.example` to `.env` and set `HUB_AGENT_KEY` to the key the Hub shows when the agent is connected.
+   Without it the service refuses to start. Use `REDMEN_OPS_GEMINI=off` to start without a model (no Google sign-in).
+3. Start it:
 ```
-docker compose up --build redmen-ops
+docker compose up -d redmen-ops
 ```
-It listens on `127.0.0.1:8030`. Secrets stay in `.env` and `.gcloud\`; never commit them.
+4. Check it: the agent card is at <http://127.0.0.1:8030/a2a/card> and names Redmen Ops and its four crews.
+5. In the Hub, connect the agent with this address: `http://host.docker.internal:8030/a2a`
+
+Stop it with `docker compose down` (the ledger volume stays). Secrets stay in `.env` and `.gcloud\`; never commit them.
+
+The Hub kit's own check, run inside the tests container:
+```
+docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders
+```

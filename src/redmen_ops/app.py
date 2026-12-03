@@ -1,0 +1,90 @@
+"""The Hub agent: the Captain, the four crews and the four regular looks, declared in the Hub kit's words.
+
+Nothing here writes anywhere or takes files. The kit's own check (`python -m redadair_hub_agent.check
+redmen_ops.app:build --finders`) proves it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from redadair_hub_agent import HubAgent, captain, crew, look
+
+from redmen_ops.captain.agent import build_captain
+from redmen_ops.crews import client_notice, field_notes, service_report, visit_watch
+from redmen_ops.rules import load_rules
+from redmen_ops.settings import get_settings
+
+LOOKS: list[tuple[str, str, Callable[..., Any]]] = [
+    ("visit-watch", "changes to booked visits", visit_watch.find),
+    ("client-notice", "visits that need an email to the client", client_notice.find),
+    ("field-notes", "new notes from site", field_notes.find),
+    ("service-report", "visits marked completed", service_report.find),
+]
+
+
+def build(captain_agent: Any = None) -> HubAgent:
+    """Assemble the Hub agent. Pass a stand-in chat agent in tests; by default the real Captain is built."""
+    settings = get_settings()
+    rules = load_rules()
+    agent = captain_agent if captain_agent is not None else build_captain()
+    return HubAgent(
+        captain=captain(
+            agent,
+            key="redmen-ops",
+            name="Redmen Ops",
+            department=settings.department,
+            leads=list(settings.leads),
+            description=(
+                "Watches technician visits and drafts the client emails "
+                "and service reports for staff to send."
+            ),
+        ),
+        crews=[
+            crew(
+                visit_watch.run,
+                key="visit-watch",
+                name="Visit watch crew",
+                job="Shows each change to a visit",
+                input={"job": "the visit and what changed"},
+            ),
+            crew(
+                client_notice.run,
+                key="client-notice",
+                name="Client notice crew",
+                job="Drafts an email to the client for staff to send",
+                input={"job": "the visit and which email"},
+                on_decision=client_notice.on_decision,
+            ),
+            crew(
+                field_notes.run,
+                key="field-notes",
+                name="Field notes crew",
+                job="Collects the technician's note, photos, signatures and test form",
+                input={"job": "the visit"},
+            ),
+            crew(
+                service_report.run,
+                key="service-report",
+                name="Service report crew",
+                job="Checks a completed visit, then drafts the service report",
+                input={"job": "the visit"},
+                on_decision=service_report.on_decision,
+            ),
+        ],
+        looks=[look(k, every_minutes=rules.look_minutes, what=w, find=f) for k, w, f in LOOKS],
+        data=[
+            (
+                "Simpro",
+                "jobs, schedules, technician statuses, work notes, photos, signatures",
+                "read",
+                "to follow each visit",
+            ),
+            ("Redadair Forms", "the technician's test form", "read", "for the service report"),
+        ],
+        writes=[],
+        accept_files=False,
+        compaction=True,
+        version=settings.version,
+    )

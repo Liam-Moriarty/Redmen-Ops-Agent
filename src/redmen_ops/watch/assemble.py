@@ -12,7 +12,7 @@ from datetime import datetime, time
 from redmen_ops.clock import SYDNEY
 from redmen_ops.deps import Deps
 from redmen_ops.domain.forms_models import TestForm
-from redmen_ops.domain.simpro_models import Contact, Job, MobileStatusLog, Schedule
+from redmen_ops.domain.simpro_models import Contact, Job, status_belongs_to
 from redmen_ops.domain.visit import Visit
 from redmen_ops.guardrails.redact import redact
 from redmen_ops.guardrails.untrusted import clean_text
@@ -34,16 +34,6 @@ def _without_details(contact: Contact | None) -> Contact | None:
             "given_name": safe_text(contact.given_name),
             "family_name": safe_text(contact.family_name),
         }
-    )
-
-
-def _same_visit(status: MobileStatusLog, schedule: Schedule) -> bool:
-    ref = status.work_order
-    return (
-        ref.project_id == schedule.job_id
-        and ref.cost_center_id == schedule.cost_center_id
-        and status.staff.id == schedule.staff.id
-        and status.date_logged.astimezone(SYDNEY).date() == schedule.date
     )
 
 
@@ -92,7 +82,7 @@ async def assemble_visit(schedule_id: int, deps: Deps) -> Visit | None:
     day_start = datetime.combine(schedule.date, time.min, tzinfo=SYDNEY)
     statuses = tuple(
         sorted(
-            (s for s in await deps.simpro.list_mobile_status(day_start) if _same_visit(s, schedule)),
+            (s for s in await deps.simpro.list_mobile_status(day_start) if status_belongs_to(s, schedule)),
             key=lambda s: (s.date_logged, s.id),
         )
     )
@@ -125,7 +115,7 @@ async def assemble_visit(schedule_id: int, deps: Deps) -> Visit | None:
         contact_name=contact_name,
         contact_given_name=given,
         has_contact_email=bool(contact is not None and contact.email.strip()),
-        technician_name=schedule.staff.name,
+        technician_name=safe_text(schedule.staff.name),
         is_contractor=schedule.staff.type == "contractor",
         job_kind=deps.rules.job_kind_of(job),
         statuses=statuses,

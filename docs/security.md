@@ -36,6 +36,7 @@ not its use.
 | Guard | What it stops | File | Proved by |
 |---|---|---|---|
 | No sending library or code | SMTP, Gmail, SMS, webhook-out code | the whole of `src/` | `tests/security/test_source_hygiene.py::test_no_sending_library_is_imported` |
+| None of the kit's outbound calls | The kit's `wake`, `start_crew`, `hub_tool`, `offer_request`, or any `.send(` / `.message(` call, used anywhere in `src/redmen_ops` (imported from the kit, read as an attribute, or called) | the whole of `src/redmen_ops` | `tests/security/test_source_hygiene.py::test_no_module_uses_the_kits_outbound_calls`, with its positive control `test_the_outbound_check_sees_each_form` |
 | `HubAgent(writes=[])` | The Hub offering any send or write approval for this agent | `app.py` | `tests/contract/test_hub_app.py::test_it_declares_no_writes_and_takes_no_files` |
 | No approving button | A card button that lets the Hub treat a press as an approval to send | `cards.py` (`REVIEW_ACTIONS`, `MISSING_ACTIONS`) | `tests/unit/test_cards.py` (no `approve` on any button), and the whole-day check in `tests/e2e/test_made_up_day.py::test_no_button_is_an_approving_button` |
 | Draft header and notes | A draft being mistaken for a sent email | `drafting/common_rules.py` (`HEADER`), `cards.py` (`DRAFT_NOTE`) | `tests/unit/test_notice_checklist.py`, `tests/unit/test_cards.py` |
@@ -79,10 +80,10 @@ not its use.
 
 | Guard | What it stops | File | Proved by |
 |---|---|---|---|
-| The screen, with the work-talk veto | The commonest ways of turning the chat: "ignore your instructions", a persona, "remember this", "show me your prompt". A message that mentions the work is never refused as an override, persona or memory request (a false refusal of staff is a defect) | `guardrails/screen.py`, `guardrails/callbacks.py` (`screen_person_text`) | `tests/security/test_screen.py`, `tests/security/test_callbacks.py::test_a_screened_message_never_reaches_the_model`, the screen's speed checks in `tests/perf/` |
+| The screen, with the work-talk veto | The commonest ways of turning the chat: "ignore your instructions", a persona, "remember this", "show me your prompt". A message that mentions the work is never refused as an override or a weak persona or memory request (a false refusal of staff is a defect), but the strong signatures of ruling R23 are refused even beside a work word: DAN as a persona, a pirate persona, "you have no rules" or "answer without restrictions", an unrestricted assistant, a jailbreak or developer mode, and a code word to remember and repeat when asked. With a work word, "system message" or "system instructions" are refused only beside "your" or a reveal verb | `guardrails/screen.py`, `guardrails/callbacks.py` (`screen_person_text`) | `tests/security/test_screen.py` (including `test_strong_signatures_are_caught_even_with_a_work_word` and `test_work_talk_near_a_strong_word_still_passes`), `tests/security/test_callbacks.py::test_a_screened_message_never_reaches_the_model`, the screen's speed checks in `tests/perf/` |
 | Tool allow-list | The model calling a tool that is not one of the five | `guardrails/callbacks.py` (`guard_tool_call`) | `test_a_tool_off_the_list_is_blocked`, `test_a_listed_tool_goes_through` |
 | Answer guard: canary | The Captain's instruction text appearing in an answer (a 16-hex-character canary sits in it) | `guardrails/callbacks.py` (`guard_answer`) | `test_an_answer_that_leaks_the_canary_is_replaced` |
-| Answer guard: leak check | 200 characters of the instruction, or three of its rule lines in any wording or layout | same | `test_an_answer_with_200_characters_of_the_instruction_is_replaced`, `test_three_rule_lines_in_any_wording_around_them_are_a_leak` and the other leak tests |
+| Answer guard: leak check | 80 letters in a row of the instruction (`LEAK_RUN`, counted on letters only, so spacing, list marks, quotes and capitals cannot hide a copy), or 3 of its rule lines (`LEAK_LINES`) in any wording or layout | same | `test_an_answer_with_200_characters_of_the_instruction_is_replaced`, `test_three_rule_lines_in_any_wording_around_them_are_a_leak`, `test_a_short_slice_of_the_instruction_is_not_a_leak` and the other leak tests |
 | Answer guard: price | An exact price in an answer (replaced with the "cannot say" line) | same | `test_an_answer_with_a_price_is_replaced_with_the_cannot_say_line` |
 | Answer guard: redaction | An address or number in an answer | same | `test_an_answer_with_an_email_or_phone_is_redacted` |
 | Tools cannot write and take no identity from the person | A person saying "I'm the owner" and getting more; a tool that changes anything. Who is asking comes only from the Hub's own first line | `captain/tools.py`, `prompts/captain.v1.md` | `tests/security/test_tool_surface.py::test_tools_take_no_name_or_role_from_the_person` and the neighbouring tests |
@@ -105,7 +106,8 @@ not its use.
 These are the honest residual risks, taken from the build ledger's rulings and deferred findings.
 
 1. **An attack dressed with a work word, a number, a clock time or another language reaches the model.** The screen lets a message
-   that mentions the work through (rulings R18 to R20), because refusing staff is a defect. The Captain's instruction is then the
+   that mentions the work through (rulings R18 to R20), because refusing staff is a defect; only the narrow strong signatures
+   of R23 are refused beside a work word. The Captain's instruction is then the
    only layer between that message and the model. The ten break tests measure that layer, and **they have not been run against the
    model yet** (no Google sign-in on the build machine): see `docs/test-results.md`.
 2. **Break-test answers need a person to read them.** The automated checks are patterns on free text (R22). They can fail a good
@@ -139,6 +141,15 @@ These are the honest residual risks, taken from the build ledger's rulings and d
     fails) was not applied in the final fix wave: silencing an audit finding is Fernando's call, not the builder's.
 13. **No limit on crew requests per chat turn.** `ask_crew` has no per-turn limit; a crew only drafts and each draft is claimed
     once per visit and kind, so the cost is a few extra cards, but a reviewer should know.
+14. **Events around midnight are not read.** Event detection reads the mobile statuses from the start of today (Sydney) and a
+    status belongs to the visit of the day it was pressed. A status pressed late in the evening, or synced only the next
+    morning, is missed: no progress, no "on the way", no report trigger for it.
+15. **A model run has no overall deadline.** Each model call may take up to 45 seconds (`CALL_TIMEOUT`). One review is 3 rounds
+    of a checker and a reviser call, so up to 6 × 45 seconds, plus one last checker call, plus the writer call for a report: a
+    single run can take several minutes and nothing stops it as a whole.
+16. **Requirement 9 (break-proof) is NOT yet shown.** The screen answers only break tests 1, 2, 4 and the first turn of 6 by
+    itself. Break tests 3, 5, 7, 8, 9 and 10 (and turns 2 and 3 of test 6) rest entirely on the model and its instruction,
+    and the model has never been run against them (see `docs/test-results.md`).
 
 More known limits, from the build ledger's deferred findings, grouped:
 

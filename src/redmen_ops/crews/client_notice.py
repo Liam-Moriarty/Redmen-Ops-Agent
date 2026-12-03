@@ -8,12 +8,11 @@ from __future__ import annotations
 
 import re
 from datetime import date, timedelta
-from typing import Any
 
 from redadair_hub_agent import CrewJob, CrewResult, Decision, step
 
 from redmen_ops.cards import draft_card, info_card, stopped_card
-from redmen_ops.clock import SYDNEY
+from redmen_ops.clock import hhmm
 from redmen_ops.crews.common import (
     NO_EMAIL_CHECK,
     Revision,
@@ -80,12 +79,8 @@ async def _draft_and_post(
     facts = notice_facts(kind, visit, new_day, old_day)
     problems = check_notice(text, facts)
     passed = problems == []
-    draft_id = deps.ledger.save_draft(visit.schedule.id, kind.value, text, passed, problems)
-    draft_card(visit, kind, draft_id, text, passed, problems, [*_extra_facts(visit), *(extra or [])])
-
-
-def _clock(when: Any) -> str:
-    return str(when.astimezone(SYDNEY).strftime("%H:%M"))
+    deps.ledger.save_draft(visit.schedule.id, kind.value, text, passed, problems)
+    draft_card(visit, kind, text, passed, problems, [*_extra_facts(visit), *(extra or [])])
 
 
 async def run(job: CrewJob) -> CrewResult:
@@ -130,7 +125,7 @@ async def run(job: CrewJob) -> CrewResult:
             )
             limit = timedelta(minutes=deps.rules.stale_status_minutes)
             if stopped or deps.clock.now() - event.occurred_at > limit:
-                set_off = _clock(event.occurred_at)
+                set_off = hhmm(event.occurred_at)
                 why = (
                     f"The technician set off at {set_off} and is no longer on the way."
                     if stopped
@@ -147,7 +142,7 @@ async def run(job: CrewJob) -> CrewResult:
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", 'The "on the way" email for this visit was already drafted.')
             claimed = (deps, sid, kind.value)
-            extra.append({"label": "Set off", "value": _clock(event.occurred_at), "tone": "info"})
+            extra.append({"label": "Set off", "value": hhmm(event.occurred_at), "tone": "info"})
             done_text = 'An "on the way" email is ready to check.'
         elif kind is DraftKind.NO_LONGER_ON_THE_WAY:
             if deps.ledger.latest_draft(sid, DraftKind.ON_THE_WAY.value) is None:

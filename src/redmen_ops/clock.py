@@ -10,6 +10,11 @@ from zoneinfo import ZoneInfo
 SYDNEY = ZoneInfo("Australia/Sydney")
 
 
+def hhmm(when: datetime) -> str:
+    """A time as staff read it: hours and minutes in Sydney, for example "08:41"."""
+    return when.astimezone(SYDNEY).strftime("%H:%M")
+
+
 class Clock(Protocol):
     def now(self) -> datetime: ...
 

@@ -38,6 +38,24 @@ async def test_a_visit_has_no_contact_details() -> None:
     assert visit.visit_day.isoformat() == "2026-12-28"
 
 
+async def test_the_technician_name_is_cleaned_like_every_other_name() -> None:
+    deps = deps_at("10:30")
+    real = deps.simpro.get_schedule
+
+    async def dirty(schedule_id: int) -> Any:
+        schedule = await real(schedule_id)
+        assert schedule is not None
+        name = "Daniel <b>Reyes</b> daniel@redmen.example 0400 555 027"
+        return schedule.model_copy(update={"staff": schedule.staff.model_copy(update={"name": name})})
+
+    deps.simpro.get_schedule = dirty  # type: ignore[method-assign]
+    visit = await assemble_visit(48213, deps)
+    assert visit is not None
+    assert visit.technician_name.startswith("Daniel Reyes")
+    assert "<b>" not in visit.technician_name and "@" not in visit.technician_name
+    assert "0400" not in visit.technician_name
+
+
 async def test_a_visit_knows_a_missing_email() -> None:
     visit = await assemble_visit(48221, deps_at("10:30"))
     assert visit is not None

@@ -40,8 +40,8 @@ async def build_all(schedule_id: int) -> list[dict[str, Any]]:
     try:
         cards.progress_card(visit, events, ["Check this"])
         for kind in DraftKind:
-            cards.draft_card(visit, kind, 7, "Hello,\n\nThe draft text.", False, ["A problem"])
-        cards.draft_card(visit, DraftKind.VISIT_NOTICE, 8, "Hello", True, [])
+            cards.draft_card(visit, kind, "Hello,\n\nThe draft text.", False, ["A problem"])
+        cards.draft_card(visit, DraftKind.VISIT_NOTICE, "Hello", True, [])
         cards.missing_card(visit, ["There is no work note."])
         field_notes_card(visit, notes)
         cards.stopped_card("Gone", "It may have been cancelled.", f"{schedule_id}:completed")
@@ -79,8 +79,8 @@ async def test_a_draft_card_carries_the_draft_as_a_text_file_and_three_buttons()
     visit = await visit_at(48213)
     out, token = collect()
     try:
-        cards.draft_card(visit, DraftKind.ON_THE_WAY, 3, "Hello there", True, [])
-        cards.draft_card(visit, DraftKind.VISIT_NOTICE, 4, "Hello", False, ["Too long"])
+        cards.draft_card(visit, DraftKind.ON_THE_WAY, "Hello there", True, [])
+        cards.draft_card(visit, DraftKind.VISIT_NOTICE, "Hello", False, ["Too long"])
     finally:
         _OUT.reset(token)
     good, bad = out.cards
@@ -99,7 +99,7 @@ async def test_the_file_names_and_titles_of_every_kind() -> None:
     out, token = collect()
     try:
         for kind in DraftKind:
-            cards.draft_card(visit, kind, 1, "x", True, [])
+            cards.draft_card(visit, kind, "x", True, [])
     finally:
         _OUT.reset(token)
     names = [c["files"][0]["name"] for c in out.cards]
@@ -221,7 +221,7 @@ async def test_a_draft_text_with_contact_details_loses_them_but_keeps_the_rest()
     visit = await visit_at(48213)
     out, token = collect()
     try:
-        cards.draft_card(visit, DraftKind.VISIT_NOTICE, 1, f"Hello,\nCall {DIRTY} soon.\nThanks", True, [])
+        cards.draft_card(visit, DraftKind.VISIT_NOTICE, f"Hello,\nCall {DIRTY} soon.\nThanks", True, [])
     finally:
         _OUT.reset(token)
     text = assert_clean(out.cards)
@@ -235,7 +235,6 @@ async def test_a_problem_an_extra_fact_and_missing_sentences_are_redacted() -> N
         cards.draft_card(
             visit,
             DraftKind.SERVICE_REPORT,
-            1,
             "x",
             False,
             [f"Problem {DIRTY}"],
@@ -256,7 +255,7 @@ async def test_visit_data_with_contact_details_never_reaches_a_card() -> None:
     try:
         cards.progress_card(visit, [], [])
         field_notes_card(visit, notes)
-        cards.draft_card(visit, DraftKind.ON_THE_WAY, 1, "x", True, [])
+        cards.draft_card(visit, DraftKind.ON_THE_WAY, "x", True, [])
         cards.missing_card(visit, ["Nothing"])
     finally:
         _OUT.reset(token)

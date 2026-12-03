@@ -15,18 +15,14 @@ load = load_settings
 
 def test_defaults():
     s = load({"HUB_AGENT_KEY": "k"})
-    assert (s.port, s.model, s.data_source, s.timezone) == (
-        8030,
-        "gemini-3.5-flash",
-        "fixture",
-        "Australia/Sydney",
-    )
+    assert (s.port, s.model, s.data_source) == (8030, "gemini-3.5-flash", "fixture")
+    assert not hasattr(s, "timezone") and not hasattr(s, "company_id")  # nothing read them
     assert s.public_url == "http://localhost:8030/a2a"
     assert s.leads == ("admin", "test_users")
     assert s.department == "IT Systems"
     assert s.ledger_path == Path("/data/ledger.sqlite3")
     assert s.fixture_dir.name == "fixtures"
-    assert (s.gemini, s.company_id, s.version, s.host) == ("vertex", 1, "0.1.0", "localhost")
+    assert (s.gemini, s.version, s.host) == ("vertex", "0.1.0", "localhost")
 
 
 def test_empty_environment_does_not_raise():

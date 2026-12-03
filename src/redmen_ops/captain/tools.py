@@ -14,7 +14,7 @@ from typing import Any
 
 from redadair_hub_agent import request_crew
 
-from redmen_ops.clock import SYDNEY
+from redmen_ops.clock import SYDNEY, hhmm
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import DraftKind, JobRef
 from redmen_ops.domain.simpro_models import Schedule
@@ -23,6 +23,7 @@ from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.guardrails.redact import redact, redact_record
 from redmen_ops.guardrails.untrusted import wrap
 from redmen_ops.watch.assemble import assemble_visit
+from redmen_ops.watch.events import is_real_technician
 
 MAX_ROWS = 20
 NOTE_MAX_CHARS = 600
@@ -35,6 +36,7 @@ CREW_ERROR = (
     "a service report or the notes from site, for a visit I can see."
 )
 CREW_BUSY = "I can't ask a crew just now."
+NO_REAL_TECHNICIAN = "That visit has no technician booked yet, so there is no visit notice to draft."
 CREW_ASKED = "The crew will prepare it and the draft will appear for staff to check. Nothing is sent."
 
 _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -76,8 +78,7 @@ def _day_of(text: str, deps: Deps) -> date | None:
 def _steps(visit: Visit) -> list[str]:
     steps = ["Booked"]
     for status in visit.statuses:
-        clock = status.date_logged.astimezone(SYDNEY).strftime("%H:%M")
-        steps.append(f"{_STEP_WORDS.get(status.status_name, status.status_name)} {clock}")
+        steps.append(f"{_STEP_WORDS.get(status.status_name, status.status_name)} {hhmm(status.date_logged)}")
     return steps
 
 
@@ -226,7 +227,7 @@ async def list_waiting_drafts() -> dict[str, Any]:
                 "visit": draft.schedule_id,
                 "site": visit.site_name if visit is not None else "a site I can't see",
                 "kind": _DRAFT_WORDS.get(draft.kind, draft.kind.replace("_", " ").capitalize()),
-                "drafted_at": draft.created_at.astimezone(SYDNEY).strftime("%H:%M"),
+                "drafted_at": hhmm(draft.created_at),
                 "to_check": list(draft.problems),
             }
         )
@@ -251,8 +252,11 @@ async def ask_crew(crew: str, visit_number: int, what: str) -> dict[str, Any]:
         or not isinstance(visit_number, int)
     ):
         return {"error": CREW_ERROR}
-    if await assemble_visit(visit_number, get_deps()) is None:
+    visit = await assemble_visit(visit_number, get_deps())
+    if visit is None:
         return {"error": CREW_ERROR}
+    if what == DraftKind.VISIT_NOTICE.value and not is_real_technician(visit.schedule.staff):
+        return {"error": NO_REAL_TECHNICIAN}  # the same test the look uses before a notice
     try:
         request_crew(crew, str(JobRef(visit_number, what)), why=asks[what])
     except RuntimeError:

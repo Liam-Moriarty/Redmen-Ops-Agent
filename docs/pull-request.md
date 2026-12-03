@@ -1,5 +1,20 @@
 # Redmen Ops, Phase 1: follow each technician visit and draft the client emails and service reports
 
+## Before anything is pushed
+
+The two screenshots `image.png` and `image (1).png` are in commit 927e0a1 on `main`, and they hold a real client's name and
+phone number. Deleting them now is not enough: they must be removed from the git **history** before any remote is added, or
+the first push publishes them. That rewrites `main` (every commit hash from 927e0a1 on changes), so it is Fernando's decision
+and has not been done. The command to consider, on a fresh clone or after a backup:
+
+```
+git filter-repo --invert-paths --path image.png --path "image (1).png"
+```
+
+then rebase this branch onto the new `main` (`git rebase --onto <new main> 927e0a1~1 feat/redmen-ops-phase-1`, or simply run
+the same filter-repo command on the branch, which rewrites both together) and check with
+`git log --all -- image.png "image (1).png"` that nothing is left. Keep the two files outside the repository afterwards.
+
 There is no remote on this repository yet, so the pull request could not be opened. This is its text. When the remote exists:
 push the branch `feat/redmen-ops-phase-1` (only that branch) and open the pull request with this title and body.
 
@@ -37,7 +52,7 @@ screen that refused ordinary work questions); each is recorded in `docs/implemen
 
 ## How to test
 
-1. Run all the checks: `docker compose run --rm tests` (1092 tests), then `ruff check .`, `ruff format --check .` and
+1. Run all the checks: `docker compose run --rm tests` (1159 tests), then `ruff check .`, `ruff format --check .` and
    `mypy src` the same way.
 2. Replay the made-up day without a model: `docker compose run --rm tests pytest tests/e2e -q`.
 3. Start it: copy `.env.example` to `.env`, set `HUB_AGENT_KEY` (or use `REDMEN_OPS_GEMINI=off` to run without a model), then

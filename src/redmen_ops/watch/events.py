@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING
 
-from redmen_ops.clock import SYDNEY
+from redmen_ops.clock import SYDNEY, hhmm
 from redmen_ops.domain.job_ref import EventKind
-from redmen_ops.domain.simpro_models import MobileStatusLog, Schedule
+from redmen_ops.domain.simpro_models import MobileStatusLog, Schedule, StaffRef, status_belongs_to
 
 if TYPE_CHECKING:
     from redmen_ops.deps import Deps
@@ -48,23 +48,14 @@ def clear_event_cache() -> None:
     _cache = None
 
 
-def _is_real_technician(schedule: Schedule) -> bool:
-    staff = schedule.staff
+def is_real_technician(staff: StaffRef) -> bool:
+    """A person (employee or contractor), not one of Redmen's stand-ins. The one test for "a technician is
+    booked": the look uses it before a visit notice, and so does the Captain's `ask_crew`."""
     return staff.type in ("employee", "contractor") and not _PLACEHOLDER.match(staff.name)
 
 
 def _schedule_of(status: MobileStatusLog, schedules: list[Schedule]) -> Schedule | None:
-    ref = status.work_order
-    logged_day = status.date_logged.astimezone(SYDNEY).date()
-    for schedule in schedules:
-        if (
-            schedule.job_id == ref.project_id
-            and schedule.cost_center_id == ref.cost_center_id
-            and schedule.staff.id == status.staff.id
-            and schedule.date == logged_day
-        ):
-            return schedule
-    return None
+    return next((schedule for schedule in schedules if status_belongs_to(status, schedule)), None)
 
 
 def _stopped(
@@ -116,7 +107,7 @@ async def _detect(deps: Deps) -> list[VisitEvent]:
     events: list[VisitEvent] = []
 
     for schedule in schedules:
-        if _is_real_technician(schedule):
+        if is_real_technician(schedule.staff):
             events.append(
                 VisitEvent(EventKind.ASSIGNED, schedule.id, schedule.date_modified, schedule.date_modified)
             )
@@ -189,21 +180,27 @@ STEP_NAMES = {
 NOT_STEPS = frozenset({EventKind.NO_ARRIVAL})
 
 
+# The Hub starts at most 10 new items per look, so these go first: they lose their worth within the hour.
+TIME_CRITICAL = frozenset({EventKind.TRAVELLING, EventKind.STOPPED, EventKind.NO_ARRIVAL, EventKind.MOVED})
+
+
 async def find_for(kinds: set[EventKind], to_what: Callable[[VisitEvent], str]) -> list[dict[str, str]]:
-    """The items a look hands to a crew: one per detected event of those kinds, in event order, no repeats."""
+    """The items a look hands to a crew: one per detected event of those kinds, no repeats. The time-critical
+    kinds come first, then the rest; each part in the order the events happened."""
     from redmen_ops.deps import get_deps
 
+    events = await detect_events(get_deps())
+    ordered = sorted(events, key=lambda e: (e.kind not in TIME_CRITICAL, e.occurred_at, e.schedule_id))
     items: list[dict[str, str]] = []
     seen: set[str] = set()
-    for event in await detect_events(get_deps()):
+    for event in ordered:
         if event.kind not in kinds:
             continue
         job = to_what(event)
         if job in seen:
             continue
         seen.add(job)
-        clock = event.occurred_at.astimezone(SYDNEY).strftime("%H:%M")
-        items.append({"job": job, "why": f"{STEP_NAMES[event.kind]} at {clock}"})
+        items.append({"job": job, "why": f"{STEP_NAMES[event.kind]} at {hhmm(event.occurred_at)}"})
     return items
 
 

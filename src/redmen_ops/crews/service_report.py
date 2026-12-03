@@ -118,10 +118,8 @@ async def _draft_report(deps: Deps, visit: Visit, missing: list[str], fingerprin
         )
         text, passed, problems = outcome.text, outcome.passed, outcome.problems
     passed = passed and not _note_hidden(visit)
-    draft_id = deps.ledger.save_draft(visit.schedule.id, KIND, text, passed, problems)
-    draft_card(
-        visit, DraftKind.SERVICE_REPORT, draft_id, text, passed, problems, _extra_facts(visit, missing)
-    )
+    deps.ledger.save_draft(visit.schedule.id, KIND, text, passed, problems)
+    draft_card(visit, DraftKind.SERVICE_REPORT, text, passed, problems, _extra_facts(visit, missing))
     return CrewResult("needs_a_person", "A service report is ready to check.", fingerprint=fingerprint)
 
 

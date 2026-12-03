@@ -197,6 +197,26 @@ async def test_ask_crew_refuses_bad_input_and_does_not_ask_the_hub(crew: str, vi
     assert out.crew_requests == []
 
 
+async def test_ask_crew_refuses_a_visit_notice_for_a_stand_in_technician(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = tools.assemble_visit
+
+    async def stand_in(sid: int, deps: Deps) -> Visit | None:
+        visit = await real(sid, deps)
+        assert visit is not None
+        staff = visit.schedule.staff.model_copy(update={"name": "A TESTING JOB"})
+        return dataclasses.replace(visit, schedule=visit.schedule.model_copy(update={"staff": staff}))
+
+    monkeypatch.setattr(tools, "assemble_visit", stand_in)
+    with hub_collection() as out:
+        result = await ask_crew("client-notice", 48213, "visit_notice")
+    assert result == {"error": tools.NO_REAL_TECHNICIAN} and out.crew_requests == []
+    with hub_collection() as out:  # the other kinds do not depend on who is booked
+        assert (await ask_crew("client-notice", 48213, "on_the_way"))["asked"] is True
+    assert len(out.crew_requests) == 1
+
+
 async def test_ask_crew_outside_the_hub_gives_a_plain_error() -> None:
     result = await ask_crew("client-notice", 48213, "visit_notice")
     assert "error" in result and "asked" not in result

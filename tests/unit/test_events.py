@@ -5,8 +5,15 @@ from helpers import FIXTURES, FixedClock, deps_at
 
 from redmen_ops.deps import Deps, get_deps, set_deps
 from redmen_ops.domain.job_ref import EventKind
+from redmen_ops.domain.simpro_models import StaffRef
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
-from redmen_ops.watch.events import VisitEvent, clear_event_cache, detect_events
+from redmen_ops.watch.events import (
+    VisitEvent,
+    clear_event_cache,
+    detect_events,
+    find_for,
+    is_real_technician,
+)
 
 BASE = date(2026, 12, 28)
 
@@ -122,6 +129,29 @@ async def test_a_placeholder_technician_is_not_assigned() -> None:
     deps.simpro.list_schedules = with_placeholder  # type: ignore[method-assign]
     first_id = (await real(BASE, BASE))[0].id
     assert EventKind.ASSIGNED not in [e.kind for e in of(await detect_events(deps), first_id)]
+
+
+async def test_a_look_hands_over_the_time_critical_items_first() -> None:
+    # the Hub starts at most 10 new items per look: setting off, a stop, no arrival and a move go first
+    first = deps_at("07:00")
+    await detect_events(first)
+    set_deps(deps_at("10:35", ledger=first.ledger))
+    try:
+        items = await find_for(set(EventKind), lambda e: f"{e.schedule_id}:{e.kind}")
+    finally:
+        set_deps(None)
+    critical = {"travelling", "stopped", "no_arrival", "moved"}
+    kinds = [i["job"].split(":")[1] for i in items]
+    assert {"travelling", "stopped", "no_arrival", "moved", "assigned", "field_notes"} <= set(kinds)
+    last_critical = max(n for n, k in enumerate(kinds) if k in critical)
+    first_other = min(n for n, k in enumerate(kinds) if k not in critical)
+    assert last_critical < first_other
+
+
+def test_the_placeholder_test_is_shared() -> None:
+    assert is_real_technician(StaffRef(ID=1, Name="Daniel Reyes", Type="employee"))
+    assert not is_real_technician(StaffRef(ID=1, Name="A TESTING JOB", Type="employee"))
+    assert not is_real_technician(StaffRef(ID=1, Name="Crane 2", Type="plant"))
 
 
 async def test_events_are_sorted_by_when_they_happened_then_schedule() -> None:

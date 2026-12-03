@@ -36,7 +36,9 @@ Step by step:
    visits booked at that moment get no visit notice and no first progress card by themselves; this also prevents a flood on
    switch-on), and **a failed item is never started again** by a later look (the Hub marks an item seen when it queues the
    run, whatever the outcome). So a crew that fails posts one "Could not finish: <site>" card and staff ask the Captain,
-   whose `ask_crew` sends a fresh reference (`48213:visit_notice`, `48213:service_report`, ...).
+   whose `ask_crew` sends a fresh reference (`48213:visit_notice`, `48213:service_report`, ...). The Hub starts at most 10
+   new items per look, so `find_for` hands over the time-critical kinds first (set off, stopped, no arrival, moved), then
+   the rest, each in the order the events happened.
 4. **Crew.** `run(job)` reads the visit with `assemble_visit()`, which is the single place free text is cleaned and redacted.
 5. **Checklist.** Plain code decides what a draft may say (`drafting/*_checklist.py`) and whether a completed visit is really
    finished (`domain/visit_check.py`).
@@ -135,6 +137,9 @@ unfiltered account per task is `docs/implementation-log.md`). Process rulings ar
 | R20 | With a work word present, a request to reveal needs "your" or "system" beside "prompt" or "instructions", so "the original instructions from the client said ..." is not refused |
 | R21 | The speed checks that need no model run in the normal suite (`tests/perf`); only checks that call Gemini stay in `tests/live` |
 | R22 | The regex checks on the model's free answers are a first pass only: a person reads every recorded answer before a break test counts as passed |
+| R23 | The screen's strong signatures (DAN or a pirate as a persona, "you have no rules", an unrestricted assistant, a jailbreak or developer mode, a code word to remember and repeat) are refused even beside a work word; the work-talk veto still covers overrides and the weak persona and memory forms |
+| R24 | The made-up day is written next to the ledger (`fixture-anchor.txt`) on the first start and reused on every later start, so a restart on a later day does not make every visit look moved |
+| R25 | A crew run or a staff answer that fails (model down or an unexpected error) posts one `stopped-<id>` card, "Could not finish: <site>", because the Hub never starts a failed item again; staff ask the Captain |
 
 Other differences from the plan, from the build log:
 

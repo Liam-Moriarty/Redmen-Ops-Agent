@@ -38,12 +38,6 @@ class ReportWording(BaseModel):
         return clean_text(cleaned, max_chars=WORDING_MAX_CHARS)
 
 
-def raw_wording(visit: Visit) -> ReportWording:
-    """The technician's cleaned note as it stands, for when no model is available."""
-    note = visit.work_note.strip()
-    return ReportWording(work_completed=note or NO_NOTE, still_to_do=NOTHING_FURTHER)
-
-
 def to_line(visit: Visit) -> str:
     return f"To: [{visit.contact_name}, {visit.site_name}]"
 

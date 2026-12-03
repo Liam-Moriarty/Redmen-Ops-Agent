@@ -13,6 +13,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from redmen_ops.clock import SYDNEY
+
 
 def _name_of(value: Any) -> Any:
     """Simpro nests a name in a small record ({"ID": 2, "Name": "Travelling"}); keep the name."""
@@ -132,6 +134,18 @@ class MobileStatusLog(_Record):
     status_name: NameOf = Field(alias="Status")
     date_logged: dt.datetime = Field(alias="DateLogged")
     date_synced: dt.datetime = Field(alias="DateSynced")
+
+
+def status_belongs_to(status: MobileStatusLog, schedule: Schedule) -> bool:
+    """Whether a status press belongs to this booked visit: same job and cost center, same technician, and
+    pressed on the visit's day (Sydney time). The one rule for it, used by event detection and the visit."""
+    ref = status.work_order
+    return (
+        ref.project_id == schedule.job_id
+        and ref.cost_center_id == schedule.cost_center_id
+        and status.staff.id == schedule.staff.id
+        and status.date_logged.astimezone(SYDNEY).date() == schedule.date
+    )
 
 
 class WorkOrder(_Record):

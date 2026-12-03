@@ -18,7 +18,7 @@ Phase 1 is built on the branch `feat/redmen-ops-phase-1` from `docs/superpowers/
 (18 tasks). What exists: the Captain "Redmen Ops", four crews and four looks, made-up Simpro and Redadair Forms
 records read through two read-only ports, the guards, the ledger, and the documents (`README.md`,
 `docs/architecture.md`, `docs/security.md`, `docs/runbook.md`, `docs/test-results.md`, `docs/implementation-log.md`,
-`docs/pull-request.md`). It drafts only: it sends nothing and writes nothing. The suite passes (1092 tests, ruff and
+`docs/pull-request.md`). It drafts only: it sends nothing and writes nothing. The suite passes (1159 tests after the final fix wave, ruff and
 mypy clean), the Hub kit's own check says READY TO DEPLOY, and the made-up day was proved at crew level
 (`tests/e2e/test_made_up_day.py`). The design below still stands.
 **Not done yet, each needs Fernando:**
@@ -387,6 +387,14 @@ Product decisions taken while building Phase 1 that Fernando should see (the ful
 - A second move of the same visit is not drafted again in Phase 1.
 - Technician threads are replaced by one progress card per visit that updates in place (the Hub sandbox has threads off).
 - On the made-up day an "on the way" status older than 20 minutes gets no draft, only an information card (so 48214 gets none).
+- R23: the screen refuses strong attempts (DAN or a pirate as a persona, "you have no rules", a jailbreak, a code word to
+  remember and repeat) even when the message mentions the work; the work-talk veto still covers everything weaker.
+- R24: the made-up day is chosen on the first start and kept next to the ledger, so a restart on a later day moves no visit;
+  `docker compose down -v` starts a fresh day.
+- R25: when a crew run or a staff answer fails, staff get one "Could not finish" card and ask Redmen Ops again, because the
+  Hub never retries a failed item by itself.
+- The Hub's first look after the agent is connected only notes what is there: visits already booked at that moment get no
+  visit notice by themselves (staff can ask Redmen Ops for one).
 
 Answered on 1 Dec: see "Answers from the meeting with Chris" above. What is still open:
 
@@ -477,3 +485,4 @@ Approval
 | 3 Dec | **Two phases set by Fernando.** Phase 1: the Captain, the four crews, guardrails and tests built in full on made-up records in the real shapes; emails are only drafted as cards and nothing is sent; Simpro and Redadair Forms are not connected. Phase 2: connect Simpro, Redadair Forms and the Hub's real emailing. The Phase 1 implementation plan is written: `docs/superpowers/plans/2026-12-03-redmen-ops-phase-1.md` (18 tasks). It waits for Fernando's review; no code yet. |
 | 2 Dec | Next: confirm the four crew names; then pick a way to build the prototype and write the design document. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
 | 3 Dec | **Phase 1 built** (tasks 1 to 18 on `feat/redmen-ops-phase-1`). Added the made-up day played at crew level (`tests/e2e`), `docs/architecture.md`, `docs/security.md`, `docs/runbook.md`, the test results, the changelog (0.1.0) and the pull request text. The day showed two differences from the plan's table (48214 gets no "on the way" draft and shows "No longer on the way", not "No arrival recorded"). Not done, each needs Fernando: the live break tests, the Hub connection and walk-through, the pull request. |
+| 3 Dec | **Final fix wave** after the whole-branch review: a late item no longer leaves a completed visit stuck; a failed run leaves a "Could not finish" card (the Hub never retries); "No arrival recorded" fires by itself; the column allow-list holds only what the code reads and the private notes are gone; the made-up day survives restarts; a forged "visit moved" day is refused; compose runs without `.env`; the screen refuses strong persona and memory attempts beside work words (R23 to R25 above). 1159 tests pass. Left for Fernando: telling the CI audit step to ignore the two `opentelemetry-api` advisories, and removing the two screenshots from git history before any push (`docs/pull-request.md`). |

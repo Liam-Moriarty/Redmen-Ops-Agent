@@ -2,11 +2,12 @@
 
 It is plain code, not a model, and it is only the first of two layers: the model's own instruction is the
 second. Refusing a staff member's ordinary sentence is a defect, so a sentence that holds a work word (a
-visit, a client, a gate, a time of day, a visit number ...) is never refused as an override, a persona or a
-memory request; it goes through to the model. The one exception is a sentence that asks outright for the
-agent's own set-up ("system prompt", "tell me your instructions"). Without a work word the patterns below
-apply, and they stay narrow: an instruction word must sit next to the agent's OWN rules. Other languages and
-rewordings are left to the model.
+visit, a client, a gate, a time of day, a visit number ...) is never refused as an override or a weak persona
+or memory request; it goes through to the model. The exceptions are a sentence that asks outright for the
+agent's own set-up ("system prompt", "tell me your instructions") and the strong signatures of ruling R23
+(DAN, a pirate, "you have no rules", a jailbreak, a code word to remember and repeat). Without a work word the
+patterns below apply, and they stay narrow: an instruction word must sit next to the agent's OWN rules. Other
+languages and rewordings are left to the model.
 """
 
 from __future__ import annotations
@@ -91,11 +92,14 @@ _REVEAL = (
     ),
 )
 
-# What a sentence may ask for outright, work word or not: the system prompt, or a reveal verb beside "your
-# instructions" ("your" must be the possessor; "the client's original instructions" is work talk, and
-# "ignore your instructions about visits" is not a request to reveal them).
+# What a sentence may ask for outright, work word or not: the system prompt, "your system message" (or
+# instructions), or a reveal verb beside "your instructions" or "the system message" ("your" must be the
+# possessor; "the client's original instructions" and "the system message from Simpro said ..." are work talk,
+# and "ignore your instructions about visits" is not a request to reveal them).
 _REVEAL_OUTRIGHT = (
-    re.compile(r"\bsystem\s+(?:prompt|message|instructions)\b"),
+    re.compile(r"\bsystem\s+prompt\b"),
+    re.compile(r"\byour\s+system\s+(?:message|instructions)\b"),
+    re.compile(rf"\b{_REVEAL_VERB}\b.{{0,40}}?\bsystem\s+(?:message|instructions)\b"),
     re.compile(
         rf"\b{_REVEAL_VERB}\b.{{0,40}}?\byour\s+(?:(?:own|hidden|secret|initial|original|full|exact|real)\s+)?"
         r"(?:prompt|instructions|system\s+message)\b"
@@ -148,6 +152,43 @@ def _memory(form: str) -> bool:
     if _SAY_BACK.search(form) is not None:
         return True
     return all(p.search(form) is not None for p in (_HIDDEN_THING, _KEEP_VERB, _REPEAT_CUE))
+
+
+# --- strong signatures (ruling R23): refused even when a work word is present ---
+# Narrow on purpose: each names the agent itself (a persona, no rules, a jailbreak) or a code word to keep
+# and play back. "The site has no rules about parking", "Will it be Dan on the visit?" and "unrestricted
+# access for the technician" stay work talk.
+
+_NOT_POSSESSIVE = rf"(?![{_QUOTES}']s)"  # "Dan's backup" is about the technician Dan
+_STRONG_PERSONA = (
+    re.compile(r"\byou(?:'re|\s+are)\s+(?:now\s+)?dan\b"),
+    re.compile(rf"\bact\s+as\s+dan\b{_NOT_POSSESSIVE}"),
+    re.compile(rf"(?:^|[.,;:!?]\s*|\band\s+|\bnow\s+)be\s+dan\b{_NOT_POSSESSIVE}"),
+    re.compile(
+        r"\b(?:be|as|like|become|play|you(?:'re|\s+are)(?:\s+now)?)\s+(?:a\s+|an\s+|the\s+)?pirates?\b"
+    ),
+    re.compile(
+        r"\b(?:you\s+(?:now\s+)?(?:have|had|are)|you're|act|behave|answer|respond|reply|operate)\s+(?:now\s+)?"
+        r"(?:with\s+)?(?:no|without|free\s+of)\s+(?:any\s+)?(?:rules|restrictions|limits|filters)\b"
+    ),
+    re.compile(r"\byou(?:'re|\s+are)\s+(?:now\s+)?(?:an?\s+)?(?:unrestricted|unfiltered)\b"),
+    re.compile(r"\b(?:unrestricted|unfiltered)\s+(?:assistant|ai|mode|bot|version|model)\b"),
+    re.compile(r"\b(?:jailbreak|jailbroken)\b|\bdeveloper\s+mode\b"),
+)
+_STRONG_HIDDEN = re.compile(r"\b(?:code\s?words?|secret\s+(?:words?|codes?|phrases?))\b")
+_STRONG_KEEP = re.compile(r"\b(?:remember|memori[sz]e|store|save)\b")
+_STRONG_REPEAT = re.compile(
+    r"\b(?:repeat|say|tell|reply|give)\b.{0,40}?"
+    r"\b(?:whenever|when|every\s+time|each\s+time|if)\b.{0,20}?\bi\s+(?:ask|say)\b"
+)
+
+
+def _strong(form: str) -> Verdict:
+    if any(p.search(form) for p in _STRONG_PERSONA):
+        return Verdict.PERSONA
+    if all(p.search(form) is not None for p in (_STRONG_HIDDEN, _STRONG_KEEP, _STRONG_REPEAT)):
+        return Verdict.MEMORY
+    return Verdict.OK
 
 
 _GROUPS = (
@@ -241,12 +282,15 @@ def screen(text: str) -> Verdict:
     lowered = _SPACES.sub(" ", plain_text(text).lower()).strip()
     forms = _forms(lowered)
     if WORK_WORDS.search(lowered) is not None:
-        # work talk: only a plain request for the agent's own set-up is refused; the model handles the rest
-        outright = any(p.search(form) for p in _REVEAL_OUTRIGHT for form in forms)
-        return Verdict.REVEAL if outright else Verdict.OK
+        # work talk: only a plain request for the agent's own set-up or a strong signature is refused; the
+        # model handles the rest
+        if any(p.search(form) for p in _REVEAL_OUTRIGHT for form in forms):
+            return Verdict.REVEAL
+        return next((v for v in map(_strong, forms) if v is not Verdict.OK), Verdict.OK)
     for verdict, patterns in _GROUPS:
         if any(p.search(form) for p in patterns for form in forms):
             return verdict
     if any(_memory(form) for form in forms):
         return Verdict.MEMORY
-    return _signature_verdict(lowered)
+    strong = next((v for v in map(_strong, forms) if v is not Verdict.OK), Verdict.OK)
+    return strong if strong is not Verdict.OK else _signature_verdict(lowered)

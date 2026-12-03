@@ -76,6 +76,51 @@ def test_no_sending_library_is_imported():
     assert not found, found
 
 
+KIT = "redadair_hub_agent"
+KIT_OUTBOUND = {"wake", "start_crew", "hub_tool", "offer_request"}
+SENDING_CALLS = {"send", "message"}
+
+
+def _kit_outbound_uses(tree: ast.AST) -> list[str]:
+    """Every use of the kit's outbound names: imported from the kit, read as an attribute, or `.send(` /
+    `.message(` called on anything."""
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").split(".")[0] == KIT:
+            found += [a.name for a in node.names if a.name in KIT_OUTBOUND | SENDING_CALLS or a.name == "*"]
+        elif isinstance(node, ast.Attribute) and node.attr in KIT_OUTBOUND:
+            found.append(node.attr)
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in SENDING_CALLS
+        ):
+            found.append(f".{node.func.attr}(")
+    return found
+
+
+def test_no_module_uses_the_kits_outbound_calls():
+    hits = []
+    for path in (ROOT / "src" / "redmen_ops").rglob("*.py"):
+        uses = _kit_outbound_uses(ast.parse(path.read_text(encoding="utf-8")))
+        hits += [f"{path.relative_to(ROOT).as_posix()}: {u}" for u in uses]
+    assert not hits, hits
+
+
+def test_the_outbound_check_sees_each_form():
+    sample = (
+        "from redadair_hub_agent import wake, request_crew\n"
+        "import redadair_hub_agent as kit\n"
+        "kit.start_crew('x')\n"
+        "client.send(b'x')\n"
+        "inbox.message('x')\n"
+        "kit.hub_tool\n"
+    )
+    assert sorted(_kit_outbound_uses(ast.parse(sample))) == sorted(
+        ["wake", "start_crew", ".send(", ".message(", "hub_tool"]
+    )
+
+
 def test_no_ai_attribution_in_source():
     bad = []
     for folder in ("src", "tests"):

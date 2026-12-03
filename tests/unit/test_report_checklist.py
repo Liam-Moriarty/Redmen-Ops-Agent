@@ -4,7 +4,7 @@ import pytest
 from helpers import visit_at
 
 from redmen_ops.domain.visit import Visit
-from redmen_ops.drafting.report_builder import ReportWording, build_report, raw_wording
+from redmen_ops.drafting.report_builder import NOTHING_FURTHER, ReportWording, build_report
 from redmen_ops.drafting.report_checklist import MAX_CHARS, check_report
 
 WORDING = ReportWording(work_completed="All zones tested.", still_to_do="Replace the zone 3 detector.")
@@ -28,7 +28,8 @@ async def test_a_good_report_passes() -> None:
 
 async def test_the_instruction_like_note_passes_once_it_is_cleaned() -> None:
     visit = await visit_at(48220)
-    assert check_report(build_report(visit, raw_wording(visit)), visit) == []
+    wording = ReportWording(work_completed=visit.work_note, still_to_do=NOTHING_FURTHER)
+    assert check_report(build_report(visit, wording), visit) == []
 
 
 async def test_a_report_without_a_form_passes() -> None:

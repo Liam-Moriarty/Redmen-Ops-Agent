@@ -84,7 +84,9 @@ def load_prompt(name: str) -> str:
     return (PROMPTS_DIR / name).read_text(encoding="utf-8")
 
 
-def _model() -> Any:
+def configured_model() -> Any:
+    """The model every agent of the service uses: the name alone with the model off (tests), else the kit's
+    Gemini on Vertex AI. The Captain and the drafting agents share it."""
     settings = get_settings()
     return settings.model if settings.gemini == "off" else gemini(settings.model)
 
@@ -109,7 +111,7 @@ def _agent(name: str, prompt: str, description: str, tools: list[Any], **extra: 
     return LlmAgent(
         name=name,
         description=description,
-        model=_model(),
+        model=configured_model(),
         instruction=_instruction(prompt),
         tools=tools,
         include_contents="none",

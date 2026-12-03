@@ -7,7 +7,7 @@ from datetime import timedelta
 from redadair_hub_agent import CrewJob, CrewResult, step
 
 from redmen_ops.cards import progress_card, stopped_card
-from redmen_ops.clock import SYDNEY
+from redmen_ops.clock import hhmm
 from redmen_ops.crews.common import log_failure, tell_staff_it_failed
 from redmen_ops.deps import get_deps
 from redmen_ops.domain.job_ref import BadJobRef, EventKind, JobRef
@@ -39,10 +39,6 @@ async def find() -> list[dict[str, str]]:
     return await find_for(WATCHED, _to_what)
 
 
-def _hhmm(when: object) -> str:
-    return str(when.astimezone(SYDNEY).strftime("%H:%M"))  # type: ignore[attr-defined]
-
-
 def _flags(visit: Visit, events: list[VisitEvent]) -> list[str]:
     rules = get_deps().rules
     flags: list[str] = []
@@ -51,7 +47,7 @@ def _flags(visit: Visit, events: list[VisitEvent]) -> list[str]:
     set_off = next((e for e in events if e.kind == EventKind.TRAVELLING), None)
     late = timedelta(minutes=rules.stale_status_minutes)
     if set_off is not None and set_off.seen_at - set_off.occurred_at >= late:
-        flags.append(f"Set off at {_hhmm(set_off.occurred_at)}, received at {_hhmm(set_off.seen_at)}")
+        flags.append(f"Set off at {hhmm(set_off.occurred_at)}, received at {hhmm(set_off.seen_at)}")
     if visit.off_sick and any(e.kind == EventKind.COMPLETED for e in events):
         flags.append("Marked completed, but the technician was marked off sick that day")
     return flags

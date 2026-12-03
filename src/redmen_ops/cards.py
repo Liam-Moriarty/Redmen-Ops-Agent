@@ -11,7 +11,7 @@ from typing import Any
 
 from redadair_hub_agent import card
 
-from redmen_ops.clock import SYDNEY
+from redmen_ops.clock import hhmm
 from redmen_ops.domain.job_ref import DraftKind
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_templates import format_day
@@ -96,10 +96,6 @@ def _post(
     )
 
 
-def _clock(when: Any) -> str:
-    return str(when.astimezone(SYDNEY).strftime("%H:%M"))
-
-
 def visit_facts(visit: Visit, rules: Rules) -> list[dict[str, str]]:
     technician = visit.technician_name + (" (contractor)" if visit.is_contractor else "")
     return [
@@ -114,7 +110,7 @@ def visit_facts(visit: Visit, rules: Rules) -> list[dict[str, str]]:
 def progress_card(visit: Visit, events: list[VisitEvent], flags: list[str]) -> None:
     facts = visit_facts(visit, _rules())
     for event in sorted((e for e in events if e.kind not in NOT_STEPS), key=lambda e: e.occurred_at):
-        value = format_day(event.day) if event.day is not None else _clock(event.occurred_at)
+        value = format_day(event.day) if event.day is not None else hhmm(event.occurred_at)
         facts.append(_fact(STEP_NAMES[event.kind], value))
     facts.extend(_fact("Check", flag, "warn") for flag in flags)
     sid = visit.schedule.id
@@ -130,7 +126,6 @@ def progress_card(visit: Visit, events: list[VisitEvent], flags: list[str]) -> N
 def draft_card(
     visit: Visit,
     kind: DraftKind,
-    draft_id: int,
     text: str,
     passed: bool,
     problems: list[str],

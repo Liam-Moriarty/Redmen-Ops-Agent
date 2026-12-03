@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from redmen_ops.clock import Clock, OffsetClock, SystemClock
+from redmen_ops.clock import Clock, OffsetClock, SystemClock, hhmm
 from redmen_ops.devtools import clock as clock_cli
 
 SYDNEY = ZoneInfo("Australia/Sydney")
@@ -87,6 +87,13 @@ def test_show_before_the_first_start_uses_today_and_writes_nothing(
     today = datetime.now(SYDNEY).date().isoformat()
     assert f"made-up time now: {today}T07:00" in capsys.readouterr().out
     assert not (tmp_path / "fixture-anchor.txt").exists()
+
+
+def test_one_hhmm_formatter_gives_sydney_time() -> None:
+    from datetime import UTC
+
+    assert hhmm(datetime(2026, 12, 27, 21, 41, tzinfo=UTC)) == "08:41"  # 08:41 next day in Sydney (UTC+11)
+    assert hhmm(datetime(2026, 12, 28, 9, 4, tzinfo=SYDNEY)) == "09:04"
 
 
 def test_the_cli_refuses_nonsense(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

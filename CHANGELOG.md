@@ -26,6 +26,24 @@ First version: Phase 1, on made-up records. Nothing is sent and nothing is writt
   (`tests/live`, skipped unless asked for). Documents: architecture, security, runbook, test results, implementation log.
 - Project skeleton: container files, tooling, secrets and source checks, the Hub agent kit copy, decision records.
 
+### Fixed (final fix wave, 2026-12-03)
+- A "something is missing" card can still be answered after the missing note, signature or form arrives, and pressing
+  "The visit is finished" again after the model was down drafts the report.
+- A crew run or a staff answer that fails now leaves one "Could not finish" card, because the Hub never retries a failed item;
+  staff ask Redmen Ops again. The documents now say what the Hub's looks really do (the first look only notes what is there).
+- "No arrival recorded" is raised by itself once 90 minutes pass after setting off (a new `no_arrival` event), not only when
+  another event happens.
+- The column allow-list is written by hand and holds only the fields the code reads; a site's private notes, the customer
+  record and its route, and the unused model fields are gone.
+- The made-up day is kept across restarts (no more "visit moved" for every visit on day two); `clock show` prints the
+  made-up time.
+- A "visit moved" reference whose day is not the visit's day drafts nothing; the result for a stopped technician no longer
+  says "the status is too old".
+- `docker compose` runs without a `.env` file (CI and a fresh clone).
+- The screen refuses strong persona and memory attempts even beside a work word (R23); the technician's name is cleaned like
+  every other name; `ask_crew` refuses a visit notice for a stand-in technician; looks hand over time-critical items first;
+  dead code and duplicate helpers removed; `REDMEN_OPS_COMPANY_ID` and `TZ` dropped from the settings (nothing read them).
+
 ### Security
 - Read-only by construction: a port with read methods only, and a transport that allows GET only, listed routes, required and
   listed `columns`, listed parameter names, no method-override headers, no body, one host.
@@ -46,4 +64,5 @@ First version: Phase 1, on made-up records. Nothing is sent and nothing is writt
   progress card per visit.
 - The Redadair Forms shape is provisional (it follows Simpro's asset-test shape).
 - `pip-audit` reports two known vulnerabilities in `opentelemetry-api 1.42.1`, required by `google-adk==2.11.0` (not pinned by us).
+  The CI audit step therefore still fails; ignoring the two ids there is left to Fernando.
 - Phase 2 (real Simpro and Redadair Forms readers, real emailing through the Hub, Cloud SQL, deployment) is not built.

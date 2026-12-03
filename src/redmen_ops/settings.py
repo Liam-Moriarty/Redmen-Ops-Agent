@@ -29,10 +29,8 @@ class Settings(BaseModel):
     department: str
     leads: tuple[str, ...]
     data_source: Literal["fixture"]
-    company_id: int
     ledger_path: Path
     fixture_dir: Path
-    timezone: str
     version: str
 
 
@@ -58,10 +56,8 @@ def load_settings(env: Mapping[str, str]) -> Settings:
             department=get("REDMEN_OPS_DEPARTMENT", "IT Systems"),
             leads=tuple(x.strip() for x in leads.split(",") if x.strip()),
             data_source="fixture",
-            company_id=int(get("REDMEN_OPS_COMPANY_ID", "1")),
             ledger_path=Path(get("REDMEN_OPS_LEDGER_PATH", "/data/ledger.sqlite3")),
             fixture_dir=Path(get("REDMEN_OPS_FIXTURE_DIR", str(Path(__file__).parent / "fixtures"))),
-            timezone=get("TZ", "Australia/Sydney"),
             version=get("REDMEN_OPS_VERSION", "0.1.0"),
         )
     except (ValidationError, ValueError) as exc:

@@ -95,18 +95,14 @@ def post_revision(
     extra_facts: Sequence[dict[str, Any]],
 ) -> CrewResult:
     """Save the reviewed text as a new waiting draft and post it under the same card id."""
-    draft_id = deps.ledger.save_draft(
-        visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems
-    )
+    deps.ledger.save_draft(visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems)
     applied = outcome.staff_note_applied is True
     note_fact = (
         {"label": "Staff note", "value": "Applied", "tone": "info"}
         if applied
         else {"label": "Staff note", "value": "Could not be applied within the rules", "tone": "warn"}
     )
-    draft_card(
-        visit, kind, draft_id, outcome.text, outcome.passed, outcome.problems, [*extra_facts, note_fact]
-    )
+    draft_card(visit, kind, outcome.text, outcome.passed, outcome.problems, [*extra_facts, note_fact])
     if applied:
         return CrewResult("needs_a_person", "The draft was changed. Please check it again.")
     return CrewResult(

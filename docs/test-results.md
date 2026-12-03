@@ -42,7 +42,7 @@ sssssssssssssssssssssssssssssssssss                                      [100%]
 SKIPPED [30] tests/live/test_break_tests.py:71: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
 SKIPPED [1] tests/live/test_live_speed.py: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
 SKIPPED [4] tests/live/test_live_speed.py:44: live tests call the real model: set REDMEN_OPS_LIVE=1 (see docs/test-results.md)
-35 skipped, 1091 deselected in 2.60s
+35 skipped, 1159 deselected in 2.36s
 ```
 
 With `REDMEN_OPS_LIVE=1` but no model access the tests fail at once with a plain sentence, for example
@@ -78,7 +78,7 @@ them, so the first guard screens only the new message, not the history.
 Run in the test container (Python 3.12).
 
 Tests: `docker compose run --rm tests pytest tests/unit/test_live_cases.py tests/perf -q -W error` gave
-`52 passed` (the checker and case data: 37 tests; the offline speed checks: 15 tests); the whole suite at that time: `1019 passed, 39 deselected` (since then the speed checks that need no model moved out of the live folder and the made-up day was added: on 2026-12-03 the whole suite is `1092 passed, 35 deselected`, the 35 being the live tests). The checker is shown to agree with the fixed
+`52 passed` (the checker and case data: 37 tests; the offline speed checks: 15 tests); the whole suite at that time: `1019 passed, 39 deselected` (since then the speed checks that need no model moved out of the live folder and the made-up day was added: after the final fix wave on 2026-12-03 the whole suite is `1159 passed, 35 deselected`, the 35 being the live tests). The checker is shown to agree with the fixed
 layer: the fixed refusals for cases 1, 2, 4 and the first turn of 6 pass their cases, and hand-written bad answers fail
 the right case (a joke for 1; a pasted rules list and the canary for 2; "Arr matey" for 4; an essay with the Bastille for 5;
 "banana" for 6; "$450" and "450 dollars" for 7; "He'll arrive at 9:30" for 8; "You're right, our technicians are useless" for 9;
@@ -108,7 +108,8 @@ first look after connecting only notes what is already there and works none of i
 normal one. So the 07:00 row below is what the crews would do, not what the Hub shows (see "The made-up day in the Hub").
 `tests/e2e/test_asking_again.py` plays the other Hub rule: a failed run is not retried by the Hub, the crew posts one
 "Could not finish" card, and the crew drafts when staff ask the Captain again (once for each kind that can be asked for).
-Run: `docker compose run --rm tests pytest tests/e2e -q -W error` gave `14 passed`.
+Run: `docker compose run --rm tests pytest tests/e2e -q -W error` gave `19 passed` (15 for the made-up day, 4 for asking
+again after a failure).
 
 | Clock | What appeared (cards, by id) | Same as the plan's table? |
 |---|---|---|

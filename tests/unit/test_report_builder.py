@@ -3,8 +3,10 @@ from dataclasses import replace
 import pytest
 from helpers import visit_at
 
+from redmen_ops.domain.visit import Visit
+from redmen_ops.drafting import report_builder
 from redmen_ops.drafting.notice_checklist import HEADER, SIGN_OFF
-from redmen_ops.drafting.report_builder import ReportWording, build_report, raw_wording
+from redmen_ops.drafting.report_builder import NO_NOTE, NOTHING_FURTHER, ReportWording, build_report
 
 WORDING = ReportWording(work_completed="All zones tested.", still_to_do="Replace the zone 3 detector.")
 
@@ -137,22 +139,18 @@ def test_the_wording_is_frozen() -> None:
         WORDING.work_completed = "changed"  # type: ignore[misc]
 
 
-async def test_raw_wording_uses_the_cleaned_note() -> None:
-    visit = replace(await visit_at(48213), work_note="Tested every zone.")
-    assert raw_wording(visit) == ReportWording(
-        work_completed="Tested every zone.", still_to_do="Nothing further."
-    )
+def note_as_wording(visit: Visit) -> ReportWording:
+    """The technician's cleaned note as it stands, the way a test needs a report with no model."""
+    return ReportWording(work_completed=visit.work_note.strip() or NO_NOTE, still_to_do=NOTHING_FURTHER)
 
 
-async def test_raw_wording_with_no_note() -> None:
-    visit = replace(await visit_at(48213), work_note="  ")
-    assert raw_wording(visit).work_completed == "No work note was written."
-    assert raw_wording(visit).still_to_do == "Nothing further."
-
-
-async def test_a_raw_report_passes_the_checklist_for_every_made_up_visit() -> None:
+async def test_a_report_of_the_plain_note_passes_the_checklist_for_every_made_up_visit() -> None:
     from redmen_ops.drafting.report_checklist import check_report
 
     for schedule_id in (48213, 48214, 48219):
         visit = await visit_at(schedule_id)
-        assert check_report(build_report(visit, raw_wording(visit)), visit) == []
+        assert check_report(build_report(visit, note_as_wording(visit)), visit) == []
+
+
+def test_the_unused_raw_wording_helper_is_gone() -> None:
+    assert not hasattr(report_builder, "raw_wording")

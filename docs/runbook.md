@@ -116,7 +116,8 @@ docker compose run --rm tests mypy src
 docker compose run --rm tests pip-audit -r requirements.txt
 ```
 
-The Hub kit's own check (expect `READY TO DEPLOY`):
+The Hub kit's own check (expect `READY TO DEPLOY`). In Git Bash put `MSYS_NO_PATHCONV=1 ` in front, or Git Bash turns
+`/tmp/...` into a Windows path and the check writes its scratch ledger into the project folder:
 
 ```
 docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders

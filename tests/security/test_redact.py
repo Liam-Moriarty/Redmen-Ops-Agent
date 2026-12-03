@@ -3,6 +3,7 @@ import copy
 import pytest
 
 from redmen_ops.guardrails.redact import redact, redact_record
+from redmen_ops.guardrails.untrusted import clean_text
 
 
 @pytest.mark.parametrize(
@@ -97,3 +98,47 @@ def test_redact_record_leaves_other_types_alone():
     assert redact_record(5) == 5
     assert redact_record(None) is None
     assert redact_record(2.5) == 2.5
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mobile 0400 555 027: after hours",
+        "ph 02 5550 0142: office",
+        "Ph0400555027",
+        "call0400 555 027now",
+        "0400\N{NO-BREAK SPACE}555\N{NO-BREAK SPACE}027",
+        "0400&nbsp;555&nbsp;027",
+        "0400&#32;555&#32;027",
+        "0400  555 027",
+        "0400 - 555 - 027",
+        "tom\N{ZERO WIDTH SPACE}@x.example",
+        "tom@x\N{ZERO WIDTH SPACE}.example",
+        "04\N{ZERO WIDTH SPACE}00 555 027",
+        "\N{FULLWIDTH DIGIT ZERO}400 555 027",
+    ],
+)
+def test_forms_that_clean_text_would_normalise_are_still_removed(text):
+    out = redact(text)
+    assert "555" not in out and "x.example" not in out and "5550" not in out
+
+
+def test_clean_text_then_redact_removes_an_entity_separated_phone():
+    note = "<p>Ring Tom on 0400&nbsp;555&nbsp;027 or tom&#64;x.example</p>"
+    out = redact(clean_text(note))
+    assert out == "Ring Tom on [phone removed] or [email removed]"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2026-04-15 915204",
+        "on 2026-04-15 job 915204 done",
+        "13.12.26",
+        "13-12-26",
+        "due 13.12.26 and 13-12-26",
+        "2026.04.15 915204",
+    ],
+)
+def test_dates_are_not_mistaken_for_phone_numbers(text):
+    assert redact(text) == text

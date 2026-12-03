@@ -193,6 +193,7 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 - `FIELD_NOTES` counts a signature only when a signature image is present. The brief said "`get_signatures` is not None", but the made-up record for work order 66122 exists with both signatures blank, so the literal rule fired for a visit nobody had written up.
 - The event cache is also tied to the `Deps` object it was built from (a different `Deps` is a miss), so two test setups at the same clock time cannot read each other's events.
 - `Visit.job` is a copy of the job with the contact emails and phones blanked and its free text cleaned, so the visit holds no contact details.
+- Job kinds are checked repair first (then fire detection test, sprinkler test, general), by ruling of the controller: a call-out or repair must never be classed as a test (job 20422 "Call-out - alarm panel fault" was). A repair's notice carries only the repair line. Fix commit: `fix: check the repair job kind before the test kinds`.
 
 **Did not work:**
 - I wrote the code before running the tests (no recorded RED run). First run: 2 failures, both `FIELD_NOTES` for 48215 (the signature rule above). mypy then found a stale loop variable in `detect_events` (a `schedule` reused after its loop; tests had passed by luck); fixed with the schedule id.

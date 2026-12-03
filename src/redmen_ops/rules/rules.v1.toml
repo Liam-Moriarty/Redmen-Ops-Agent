@@ -6,7 +6,13 @@ watch_days_ahead = 28
 sick_activity_names = ["Sick Leave", "Off Sick"]
 
 # Kinds are checked in this order; the first whose keywords match the job name or a tag wins.
+# A repair or call-out is checked first so it is never taken for a test.
 # "general" has no keywords and is the fallback.
+
+[job_kinds.repair]
+keywords = ["repair", "call-out", "call out", "fault"]
+needs_test_form = false
+notice_line = "The technician will attend to carry out the repair work."
 
 [job_kinds.fire_detection_test]
 keywords = ["fire detection", "alarm"]
@@ -17,11 +23,6 @@ notice_line = "The fire alarm may sound briefly during testing."
 keywords = ["sprinkler"]
 needs_test_form = true
 notice_line = "Water to the sprinkler system may be isolated for a short time during testing."
-
-[job_kinds.repair]
-keywords = ["repair", "call-out", "call out", "fault"]
-needs_test_form = false
-notice_line = "The technician will attend to carry out the repair work."
 
 [job_kinds.general]
 keywords = []

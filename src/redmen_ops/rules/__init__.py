@@ -45,10 +45,12 @@ class Rules:
     def notice_lines_for(self, job: Job) -> tuple[str, ...]:
         """The line of every test kind that matches (file order), or the one line of the matched kind."""
         found = self._matching_kinds(job)
-        tests = [name for name in found if self.job_kinds[name].needs_test_form]
-        if tests:
-            return tuple(self.job_kinds[name].notice_line for name in tests)
-        return (self.job_kinds[found[0] if found else _FALLBACK].notice_line,)
+        first = found[0] if found else _FALLBACK
+        if not self.job_kinds[first].needs_test_form:
+            return (self.job_kinds[first].notice_line,)  # a repair never carries a test line
+        return tuple(
+            self.job_kinds[name].notice_line for name in found if self.job_kinds[name].needs_test_form
+        )
 
 
 def load_rules() -> Rules:

@@ -11,7 +11,7 @@ def test_rules_load_and_carry_a_version() -> None:
     assert (rules.stale_status_minutes, rules.no_arrival_minutes, rules.look_minutes) == (20, 90, 10)
     assert rules.watch_days_ahead == 28
     assert rules.sick_activity_names == ("Sick Leave", "Off Sick")
-    assert list(rules.job_kinds) == ["fire_detection_test", "sprinkler_test", "repair", "general"]
+    assert list(rules.job_kinds) == ["repair", "fire_detection_test", "sprinkler_test", "general"]
     assert rules.job_kinds["sprinkler_test"].needs_test_form is True
     assert rules.job_kinds["general"].keywords == ()
 
@@ -60,3 +60,33 @@ async def test_a_repair_gets_its_own_line() -> None:
     job = await deps.simpro.get_job(20418)
     assert job is not None
     assert deps.rules.notice_lines_for(job) == ("The technician will attend to carry out the repair work.",)
+
+
+REPAIR_LINE = "The technician will attend to carry out the repair work."
+
+
+async def test_a_call_out_with_alarm_in_the_name_is_a_repair_not_a_test() -> None:
+    deps = deps_at("10:30")
+    job = await deps.simpro.get_job(20422)  # "Call-out - alarm panel fault"
+    assert job is not None
+    assert deps.rules.job_kind_of(job) == "repair"
+    assert deps.rules.job_kinds["repair"].needs_test_form is False
+    assert deps.rules.notice_lines_for(job) == (REPAIR_LINE,)
+
+
+async def test_a_sprinkler_repair_is_a_repair_with_only_the_repair_line() -> None:
+    deps = deps_at("10:30")
+    job = await deps.simpro.get_job(20418)
+    assert job is not None
+    named = job.model_copy(update={"name": "Sprinkler repair", "tags": []})
+    assert deps.rules.job_kind_of(named) == "repair"
+    assert deps.rules.notice_lines_for(named) == (REPAIR_LINE,)
+
+
+async def test_the_kinds_are_checked_repair_first() -> None:
+    assert list(deps_at("10:30").rules.job_kinds) == [
+        "repair",
+        "fire_detection_test",
+        "sprinkler_test",
+        "general",
+    ]

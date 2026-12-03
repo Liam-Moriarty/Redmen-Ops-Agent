@@ -135,3 +135,25 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Test output:** `123 passed`; ruff check, ruff format --check and mypy src clean.
 
 **Still open:** the real (non-fixture) readers for Simpro and Redadair Forms are not built (Phase 1 uses fixtures only); the route list is from `docs/simpro-structures.md`, not from a real build.
+
+## Task 5: Untrusted text and redaction (2026-12-03)
+
+**Built:**
+- `guardrails/redact.py` (`redact`, `redact_record`, `DROPPED_KEYS`), `guardrails/untrusted.py` (`clean_text`, `wrap`, `UNTRUSTED_RULE`), empty `guardrails/__init__.py`.
+- `logging_config.py` now calls `redact` for emails and phones (temporary regexes and the task-5 marker removed); its secret redaction is unchanged.
+- Tests: `tests/security/test_redact.py`, `tests/security/test_untrusted.py` (the instruction-like work note of schedule 48220 is read through `FixtureSimpro` with a clock late on the base day).
+
+**Changed from the plan:**
+- Phone patterns are explicit Australian forms (mobile, landline, +61, 13/1300/1800), not a general digit run. This fixes the Task 2 review finding: ISO dates, RFC 3339 date-times, clock times and job numbers (up to 8 digits, also `20417-31562`) are left alone; tests added for each.
+- `clean_text` also turns block tags into spaces, applies NFKC, drops all control/format/unassigned characters (bidi and zero-width included) and turns all whitespace into single spaces.
+- `wrap` refuses a label that is not upper-case words (`^[A-Z][A-Z ]{1,30}$`).
+
+**Did not work:** I wrote the implementation before the tests, so there is no recorded failing run (TDD order not followed). My first scripted edit of `logging_config.py` did not match and changed only the import and removed the regexes; the `_redact` body was then fixed with sed. That scripted edit ran a small text-replace with host Python (no project code, no pytest); all project code ran in containers.
+
+**Decisions taken while building:**
+- A single word longer than `max_chars` is cut hard (the only case where a word is split), so the result is never empty for non-empty input.
+- Phone numbers must not be followed by a word character or `:` so `13 12 34` inside `2026-12-13 12:34`-like text is safe; `+` before digits blocks a match inside a longer international number.
+
+**Test output:** `192 passed`; ruff check, ruff format --check and mypy src clean.
+
+**Still open:** callers (Tasks that show or send notes to a model) must call `redact` themselves after `clean_text`.

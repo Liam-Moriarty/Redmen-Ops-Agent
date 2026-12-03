@@ -10,9 +10,8 @@ from datetime import UTC, datetime
 
 from pydantic import SecretStr
 
-# TODO(task-5): use guardrails.redact.redact
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_PHONE = re.compile(r"(?<![\w])\+?\d[\d ()-]{7,}\d")
+from redmen_ops.guardrails.redact import redact
+
 _SECRET = re.compile(
     r"(?i)(\w*(?:key|token|secret|password|authorization)\w*)"
     r"([\"']?\s*[=:]\s*[\"']?)(?:bearer\s+)?[^\s\"',;}]+"
@@ -20,8 +19,7 @@ _SECRET = re.compile(
 
 
 def _redact(text: str) -> str:
-    text = _EMAIL.sub("[email removed]", text)
-    text = _PHONE.sub("[phone removed]", text)
+    text = redact(text)
     return _SECRET.sub(r"\1\2[removed]", text)
 
 

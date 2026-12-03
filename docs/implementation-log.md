@@ -78,3 +78,34 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Test output:** `23 passed`; ruff check and format clean; mypy: no issues in 3 source files.
 
 **Still open:** Task 5 replaces the local regex with `guardrails.redact.redact`.
+
+## Task 3: Simpro and Redadair Forms records, made-up data and the clock (2026-12-03)
+
+**Built:**
+- `src/redmen_ops/domain/simpro_models.py`: frozen pydantic models of the records (Schedule, Job, Site, Customer, StaffMember, MobileStatusLog, WorkOrder, Attachment, MobileSignatures, ActivitySchedule, TimelineEntry and the small ones they nest), Simpro names as aliases.
+- `src/redmen_ops/domain/forms_models.py`: `TestForm`, `TestItem` (provisional shape, said in the module docstring).
+- `src/redmen_ops/clock.py`: `Clock`, `SystemClock`, `OffsetClock(state_file, start=None)`. `src/redmen_ops/devtools/clock.py`: `+N | reset | show`.
+- `src/redmen_ops/fixtures/__init__.py`: `load_fixture_set(directory, anchor)`; `fixtures/simpro/*.json` (12 files) and `fixtures/forms/test_forms.json`.
+- Tests: `tests/unit/test_simpro_models.py`, `test_fixtures.py`, `test_clock.py`; `tests/spec_examples.py` reads the JSON blocks of `docs/simpro-structures.md` verbatim.
+
+**Changed from the plan:**
+- Ten visits, not eight: a ninth schedule 48222 (job 20425, same technician as 48214) carries the "status on another work order at 09:10".
+- `StaffMember` and `Customer` models were not listed in the brief but are needed for employees, contractors and customers.
+- The loader lives in `redmen_ops/fixtures/__init__.py` (the brief names no file for it).
+- Records that Simpro returns per work order or per job (attachments, signatures, work orders, timeline entries) carry a `_href` path, the same way Simpro's lists carry `_href`, so a reader can tell which work order or job they belong to.
+
+**Did not work:**
+- A first attempt to write all source files in one shell command failed with "unexpected EOF while looking for matching `'`" and wrote nothing; the files were then written one by one.
+- `date: date = Field(...)` in the models: `PydanticUserError ... field name clashing with a type annotation`. Fixed with `import datetime as dt`.
+- My own test expected 2027-01-30 for a shifted DateModified; the correct value is 2027-01-29 (test corrected).
+
+**Decisions taken while building:**
+- Status, Activity and Banking nest a small record in Simpro; the models keep just the name / flag through a before-validator, and accept the plain value too.
+- `WorkOrderAsset` flattens Simpro's nested Asset into `asset_id` and `asset_type_name`.
+- Work note and signatures have no time of their own in Simpro: they count as existing from the work order's `DateModified`, which is set between the technician's last signature and Completed.
+- Work order 66120 shows Fail for the fire detection asset (the spec example shows Pass), so it agrees with the test form.
+- `OffsetClock` with `start` is frozen and moved only by the stored minutes; without it, real time plus minutes. `show` has no knowledge of `start`.
+
+**Test output:** `54 passed`; ruff check and format clean; mypy: no issues in 10 source files.
+
+**Still open:** the factory that passes `start` (anchor day 07:00 Sydney) to `OffsetClock` belongs to a later task. The generator used to write the JSON is not in the repo.

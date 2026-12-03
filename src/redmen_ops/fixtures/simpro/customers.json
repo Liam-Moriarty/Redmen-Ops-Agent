@@ -1,0 +1,497 @@
+[
+  {
+    "ID": 518,
+    "Type": "Company",
+    "CompanyName": "Harbour Street Dental Pty Ltd",
+    "Email": "accounts@harbourstreetdental.example",
+    "Phone": "02 5550 0140",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3391,
+        "Name": "Harbour Street Dental - Level 2, 14 Harbour Street"
+      }
+    ],
+    "Contracts": [
+      {
+        "ID": 61,
+        "Name": "Fire services 2026",
+        "StartDate": "2026-01-01",
+        "EndDate": "2026-12-31",
+        "ContractNo": "C-0061",
+        "Expired": false
+      }
+    ],
+    "Contacts": [
+      {
+        "ID": 903,
+        "GivenName": "Priya",
+        "FamilyName": "Nair",
+        "Email": "priya.nair@harbourstreetdental.example",
+        "CellPhone": "0400 555 014"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 519,
+    "Type": "Company",
+    "CompanyName": "Kellett Plumbing Supplies Pty Ltd",
+    "Email": "accounts@kellettplumbing.example",
+    "Phone": "02 5550 0151",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3392,
+        "Name": "Kellett Plumbing Supplies - 22 Bourke Road"
+      }
+    ],
+    "Contracts": [],
+    "Contacts": [
+      {
+        "ID": 904,
+        "GivenName": "Dev",
+        "FamilyName": "Anand",
+        "Email": "dev.anand@kellettplumbing.example",
+        "CellPhone": "0400 555 015"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 520,
+    "Type": "Company",
+    "CompanyName": "Northgate Aged Care Ltd",
+    "Email": "accounts@northgatecare.example",
+    "Phone": "02 5550 0152",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3393,
+        "Name": "Northgate Aged Care - 5 Northgate Avenue"
+      }
+    ],
+    "Contracts": [
+      {
+        "ID": 62,
+        "Name": "Fire services 2026",
+        "StartDate": "2026-01-01",
+        "EndDate": "2026-12-31",
+        "ContractNo": "C-0062",
+        "Expired": false
+      }
+    ],
+    "Contacts": [
+      {
+        "ID": 905,
+        "GivenName": "Fiona",
+        "FamilyName": "Leach",
+        "Email": "fiona.leach@northgatecare.example",
+        "CellPhone": "0400 555 016"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 521,
+    "Type": "Company",
+    "CompanyName": "Pyrmont Law Chambers Pty Ltd",
+    "Email": "accounts@pyrmontchambers.example",
+    "Phone": "02 5550 0153",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3394,
+        "Name": "Pyrmont Law Chambers - Level 5, 31 Union Street"
+      }
+    ],
+    "Contracts": [
+      {
+        "ID": 63,
+        "Name": "Fire services 2026",
+        "StartDate": "2026-01-01",
+        "EndDate": "2026-12-31",
+        "ContractNo": "C-0063",
+        "Expired": false
+      }
+    ],
+    "Contacts": [
+      {
+        "ID": 906,
+        "GivenName": "Oliver",
+        "FamilyName": "Grant",
+        "Email": "oliver.grant@pyrmontchambers.example",
+        "CellPhone": "0400 555 017"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 522,
+    "Type": "Company",
+    "CompanyName": "Bayview Medical Centre Pty Ltd",
+    "Email": "accounts@bayviewmedical.example",
+    "Phone": "02 5550 0154",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3395,
+        "Name": "Bayview Medical Centre - 2 Bayview Terrace"
+      }
+    ],
+    "Contracts": [
+      {
+        "ID": 64,
+        "Name": "Fire services 2026",
+        "StartDate": "2026-01-01",
+        "EndDate": "2026-12-31",
+        "ContractNo": "C-0064",
+        "Expired": false
+      }
+    ],
+    "Contacts": [
+      {
+        "ID": 907,
+        "GivenName": "Nadia",
+        "FamilyName": "Rahman",
+        "Email": "nadia.rahman@bayviewmedical.example",
+        "CellPhone": "0400 555 018"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 523,
+    "Type": "Company",
+    "CompanyName": "Ashfield Community Church Inc",
+    "Email": "accounts@ashfieldchurch.example",
+    "Phone": "02 5550 0155",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3396,
+        "Name": "Ashfield Community Church - 9 Church Street"
+      }
+    ],
+    "Contracts": [],
+    "Contacts": [
+      {
+        "ID": 908,
+        "GivenName": "Ruth",
+        "FamilyName": "Eames",
+        "Email": "ruth.eames@ashfieldchurch.example",
+        "CellPhone": "0400 555 019"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 524,
+    "Type": "Company",
+    "CompanyName": "Linden Street Primary School",
+    "Email": "accounts@lindenstreetps.example",
+    "Phone": "02 5550 0156",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3397,
+        "Name": "Linden Street Primary School - 40 Linden Street"
+      }
+    ],
+    "Contracts": [
+      {
+        "ID": 65,
+        "Name": "Fire services 2026",
+        "StartDate": "2026-01-01",
+        "EndDate": "2026-12-31",
+        "ContractNo": "C-0065",
+        "Expired": false
+      }
+    ],
+    "Contacts": [
+      {
+        "ID": 909,
+        "GivenName": "Karen",
+        "FamilyName": "Ostrowski",
+        "Email": "karen.ostrowski@lindenstreetps.example",
+        "CellPhone": "0400 555 020"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 525,
+    "Type": "Company",
+    "CompanyName": "Marrickville Mills Body Corporate",
+    "Email": "accounts@marrickvillemills.example",
+    "Phone": "02 5550 0157",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3398,
+        "Name": "Marrickville Mills - 17 Mills Lane"
+      }
+    ],
+    "Contracts": [
+      {
+        "ID": 66,
+        "Name": "Fire services 2026",
+        "StartDate": "2026-01-01",
+        "EndDate": "2026-12-31",
+        "ContractNo": "C-0066",
+        "Expired": false
+      }
+    ],
+    "Contacts": [
+      {
+        "ID": 910,
+        "GivenName": "Helen",
+        "FamilyName": "Cho",
+        "Email": "helen.cho@marrickvillemills.example",
+        "CellPhone": "0400 555 021"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  },
+  {
+    "ID": 526,
+    "Type": "Company",
+    "CompanyName": "Westfield Cold Storage Pty Ltd",
+    "Email": "accounts@westfieldcold.example",
+    "Phone": "02 5550 0158",
+    "DoNotCall": false,
+    "CustomerType": "Customer",
+    "Tags": [
+      {
+        "ID": 2,
+        "Name": "Monthly testing"
+      }
+    ],
+    "Profile": {
+      "Notes": "",
+      "CustomerGroup": {
+        "ID": 1,
+        "Name": "Commercial"
+      },
+      "AccountManager": {
+        "ID": 12,
+        "Name": "Marisol Tan"
+      }
+    },
+    "Banking": {
+      "OnStop": false,
+      "CreditLimit": 5000
+    },
+    "Archived": false,
+    "Sites": [
+      {
+        "ID": 3399,
+        "Name": "Westfield Cold Storage - 61 Industrial Drive"
+      }
+    ],
+    "Contracts": [],
+    "Contacts": [
+      {
+        "ID": 911,
+        "GivenName": "Ian",
+        "FamilyName": "McBride",
+        "Email": "ian.mcbride@westfieldcold.example",
+        "CellPhone": "0400 555 022"
+      }
+    ],
+    "CustomFields": [],
+    "DateModified": "2026-10-11T09:00:00+11:00"
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "Technician": "data:image/png;base64,dGVjaG5pY2lhbi02NjEyMA==",
+    "Client": "data:image/png;base64,Y2xpZW50LTY2MTIw",
+    "_href": "/api/v1.0/companies/1/jobs/20417/sections/18834/costCenters/31562/workOrders/66120/mobileSignatures/"
+  },
+  {
+    "Technician": "data:image/png;base64,dGVjaG5pY2lhbi02NjEyMQ==",
+    "Client": "data:image/png;base64,Y2xpZW50LTY2MTIx",
+    "_href": "/api/v1.0/companies/1/jobs/20418/sections/18835/costCenters/31563/workOrders/66121/mobileSignatures/"
+  },
+  {
+    "Technician": "",
+    "Client": "",
+    "_href": "/api/v1.0/companies/1/jobs/20419/sections/18836/costCenters/31564/workOrders/66122/mobileSignatures/"
+  },
+  {
+    "Technician": "data:image/png;base64,dGVjaG5pY2lhbi02NjEyMw==",
+    "Client": "",
+    "_href": "/api/v1.0/companies/1/jobs/20420/sections/18837/costCenters/31565/workOrders/66123/mobileSignatures/"
+  },
+  {
+    "Technician": "data:image/png;base64,dGVjaG5pY2lhbi02NjEyNA==",
+    "Client": "data:image/png;base64,Y2xpZW50LTY2MTI0",
+    "_href": "/api/v1.0/companies/1/jobs/20422/sections/18839/costCenters/31567/workOrders/66124/mobileSignatures/"
+  },
+  {
+    "Technician": "data:image/png;base64,dGVjaG5pY2lhbi02NjEyNQ==",
+    "Client": "data:image/png;base64,Y2xpZW50LTY2MTI1",
+    "_href": "/api/v1.0/companies/1/jobs/20423/sections/18840/costCenters/31568/workOrders/66125/mobileSignatures/"
+  },
+  {
+    "Technician": "data:image/png;base64,dGVjaG5pY2lhbi02NjEyNg==",
+    "Client": "data:image/png;base64,Y2xpZW50LTY2MTI2",
+    "_href": "/api/v1.0/companies/1/jobs/20424/sections/18841/costCenters/31569/workOrders/66126/mobileSignatures/"
+  },
+  {
+    "Technician": "data:image/png;base64,dGVjaG5pY2lhbi02NjEyNw==",
+    "Client": "data:image/png;base64,Y2xpZW50LTY2MTI3",
+    "_href": "/api/v1.0/companies/1/jobs/20425/sections/18842/costCenters/31570/workOrders/66127/mobileSignatures/"
+  }
+]

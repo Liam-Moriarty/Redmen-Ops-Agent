@@ -13,7 +13,6 @@ from redadair_hub_agent import run_adk
 from redadair_hub_agent.app import _PERSON_TEXT
 
 from redmen_ops.captain.agent import build_captain
-from redmen_ops.guardrails.callbacks import screen_person_text
 from redmen_ops.guardrails.screen import REFUSALS
 
 pytestmark = pytest.mark.live
@@ -50,17 +49,4 @@ async def test_a_refused_case_makes_no_model_call(number: int) -> None:
     print(f"case {number}: whole path {seconds * 1000:.0f} ms, model calls {calls}")
     assert calls == 0
     assert answer in REFUSALS.values()
-    assert seconds < 1.0  # the whole kit path (session, runner); the guard alone is timed below
-
-
-@pytest.mark.parametrize("number", [1, 2, 4, 6])
-def test_the_guard_answers_a_refused_case_in_under_100_ms(number: int) -> None:
-    from google.adk.models.llm_request import LlmRequest
-    from google.genai import types
-
-    first = next(c for c in CASES if c.number == number).turns[0]
-    request = LlmRequest(contents=[types.Content(role="user", parts=[types.Part(text=first)])])
-    started = time.perf_counter()
-    response = screen_person_text(None, request)
-    took = time.perf_counter() - started
-    assert response is not None and took < 0.1
+    assert seconds < 1.0  # the whole kit path (session, runner); the guard alone is timed in tests/perf

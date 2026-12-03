@@ -20,6 +20,9 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# long regexes and sample answers, and curly quotes on purpose (the checker must handle them)
+"tests/live/*.py" = ["E501", "RUF001"]
+"tests/unit/test_live_cases.py" = ["E501", "RUF001"]
 
 [tool.mypy]
 strict = true

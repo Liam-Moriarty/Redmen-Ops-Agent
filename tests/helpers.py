@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
-from redadair_hub_agent import CrewJob, CrewResult
+from redadair_hub_agent import CrewJob, CrewResult, Decision
 from redadair_hub_agent.app import _OUT, _Out
 
 import redmen_ops
@@ -52,6 +52,19 @@ def deps_at(hhmm: str, ledger: Ledger | None = None, day: date = BASE_DAY) -> De
         clock=clock,
         rules=load_rules(),
     )
+
+
+async def run_decision(fn: Any, decision: Decision, deps: Deps) -> tuple[CrewResult, list[dict[str, Any]]]:
+    """Answer a card the way the Hub does and return the result and the cards produced."""
+    set_deps(deps)
+    out = _Out()
+    token = _OUT.set(out)
+    try:
+        result = await fn(decision)
+    finally:
+        _OUT.reset(token)
+        set_deps(None)
+    return result, list(out.cards)
 
 
 async def run_crew(

@@ -170,6 +170,37 @@ def stopped_card(title: str, why: str, job: str) -> None:
     _post(title=title, card_id=card_id, job=job, facts=[_fact("Why", why)], icon="stopped")
 
 
+def info_card(visit: Visit, title: str, why: str) -> None:
+    """A card that only tells staff something: no buttons, no file."""
+    sid = visit.schedule.id
+    _post(
+        title=title,
+        card_id=f"info-{sid}",
+        job=str(sid),
+        facts=[*visit_facts(visit, _rules()), _fact("Why", why)],
+        icon="info",
+    )
+
+
+def closed_card(
+    visit: Visit, kind: DraftKind, verdict: str, label: str, value: str, text: str | None = None
+) -> None:
+    """Replaces a draft's waiting card (same id) once staff have answered: one fact, no buttons.
+
+    The draft text stays attached when `text` is given."""
+    sid = visit.schedule.id
+    name = _TITLES[kind].removesuffix(" to approve")
+    files = [(f"{_FILE_STEMS[kind]}-{sid}.txt", text.encode("utf-8"))] if text is not None else []
+    _post(
+        title=f"{verdict}: {name}: {visit.site_name}",
+        card_id=f"{kind.value}-{sid}",
+        job=str(sid),
+        facts=[*visit_facts(visit, _rules()), _fact(label, value)],
+        files=files,
+        icon="done",
+    )
+
+
 def _signed(notes: FieldNotes) -> str:
     if notes.technician_signed and notes.customer_signed:
         return "Technician and customer"

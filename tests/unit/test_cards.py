@@ -45,6 +45,9 @@ async def build_all(schedule_id: int) -> list[dict[str, Any]]:
         cards.missing_card(visit, ["There is no work note."])
         field_notes_card(visit, notes)
         cards.stopped_card("Gone", "It may have been cancelled.", f"{schedule_id}:completed")
+        cards.info_card(visit, "Nothing drafted", "Call 0400 555 027 or write to tom@example.com")
+        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Approved", "Next", "Send it by hand", "Hello")
+        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Not needed", "Why", "tom@example.com 0400 555 027")
     finally:
         _OUT.reset(token)
     return out.cards
@@ -281,3 +284,31 @@ async def test_a_phone_number_straddling_the_cut_is_removed_not_halved() -> None
     value = next(f["value"] for f in out.cards[0]["facts"] if f["label"] == "Work note")
     assert len(value) <= 600
     assert "0400" not in value and "555" not in value and "027" not in value
+
+
+async def test_the_info_card_has_a_why_and_no_buttons_or_file() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.info_card(visit, "No email", "Because 0400 555 027 said so")
+    finally:
+        _OUT.reset(token)
+    c = out.cards[0]
+    assert c["id"] == "info-48213" and c["icon"] == "info" and c["actions"] == [] and c["files"] == []
+    why = next(f["value"] for f in c["facts"] if f["label"] == "Why")
+    assert why.startswith("Because") and "0400" not in why
+
+
+async def test_the_closed_card_reuses_the_draft_card_id_and_has_no_buttons() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Approved", "Next", "By hand", "Hello")
+        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Not needed", "Why", "No reason given")
+    finally:
+        _OUT.reset(token)
+    with_file, without = out.cards
+    assert with_file["id"] == "on_the_way-48213" and with_file["icon"] == "done"
+    assert with_file["title"].startswith('Approved: "On the way" email: ')
+    assert with_file["actions"] == [] and with_file["files"][0]["name"] == "on-the-way-48213.txt"
+    assert without["files"] == [] and without["actions"] == []

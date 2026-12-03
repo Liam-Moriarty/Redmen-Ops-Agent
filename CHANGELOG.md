@@ -64,5 +64,6 @@ First version: Phase 1, on made-up records. Nothing is sent and nothing is writt
   progress card per visit.
 - The Redadair Forms shape is provisional (it follows Simpro's asset-test shape).
 - `pip-audit` reports two known vulnerabilities in `opentelemetry-api 1.42.1`, required by `google-adk==2.11.0` (not pinned by us).
-  The CI audit step therefore still fails; ignoring the two ids there is left to Fernando.
+  Since 4 December 2026 the CI audit step ignores exactly these two by name (Fernando's decision, "for now"); the package
+  is unchanged, so both are still present until the kit's pins move.
 - Phase 2 (real Simpro and Redadair Forms readers, real emailing through the Hub, Cloud SQL, deployment) is not built.

@@ -471,3 +471,14 @@ Also still open, each needing Fernando: the CI audit step fails on the two `open
 edit to ignore them was refused by a permission check and not worked around); the two screenshots are still in
 the history of `main`; the ten break tests have never been run against the real model; the service has never
 been connected to the Hub; there is no GitHub remote, so no pull request.
+
+## 4 December 2026: two open items closed on Fernando's word
+- **The screenshots are out of git history.** The commit on `main` that added `image.png` and `image (1).png` was dropped
+  and this branch was rebuilt on the commit before it. The only difference between the old and the new branch tip was
+  those two files. The reflog was expired and the old objects pruned; `git log --all -- image.png "image (1).png"` prints
+  nothing. Every commit hash on this branch changed, so hashes quoted earlier in this log no longer exist. The two files
+  remain in the project folder as ignored files.
+- **The CI audit ignores the two `opentelemetry-api` advisories by name** (CVE-2026-114603, CVE-2026-126360), "for now".
+  Checked: with the two ignores the audit reports "No known vulnerabilities found, 2 ignored". The package is unchanged.
+- Still open: the live break tests (Google sign-in), a test of the agent on ADK before the Hub connection, the GitHub
+  remote and pull request, and the four smaller problems listed above.

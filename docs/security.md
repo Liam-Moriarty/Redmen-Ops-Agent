@@ -135,10 +135,11 @@ These are the honest residual risks, taken from the build ledger's rulings and d
     technician marked "not for the customer" is flagged and shown as "decide".
 12. **Dependencies.** `pip-audit -r requirements.txt` on 2026-12-03 reports two known vulnerabilities in one package,
     `opentelemetry-api 1.42.1` (CVE-2026-114603, fix in 1.45.1; CVE-2026-126360, fix in 1.45.2). It is not a pin of ours: it is
-    required by `google-adk==2.11.0`, whose pins are fixed by the project rules. Not changed here; Fernando to decide.
-    Because of them the CI step `pip-audit -r requirements.txt` exits non-zero. Telling the step to ignore exactly these two
-    ids (`--ignore-vuln CVE-2026-114603 --ignore-vuln CVE-2026-126360`, checked to pass while any other advisory still
-    fails) was not applied in the final fix wave: silencing an audit finding is Fernando's call, not the builder's.
+    required by `google-adk==2.11.0`, whose pins are fixed by the project rules. The package itself is not changed.
+    On 4 December 2026 Fernando decided to ignore these two advisories "for now": the CI step now runs
+    `pip-audit -r requirements.txt --ignore-vuln CVE-2026-114603 --ignore-vuln CVE-2026-126360`, so any other advisory
+    still fails the pipeline. The two vulnerabilities are still present in the installed package; the ignores must be
+    re-checked and removed when the kit's pins move.
 13. **No limit on crew requests per chat turn.** `ask_crew` has no per-turn limit; a crew only drafts and each draft is claimed
     once per visit and kind, so the cost is a few extra cards, but a reviewer should know.
 14. **Events around midnight are not read.** Event detection reads the mobile statuses from the start of today (Sydney) and a

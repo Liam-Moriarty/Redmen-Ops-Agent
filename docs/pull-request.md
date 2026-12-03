@@ -2,18 +2,16 @@
 
 ## Before anything is pushed
 
-The two screenshots `image.png` and `image (1).png` are in commit 927e0a1 on `main`, and they hold a real client's name and
-phone number. Deleting them now is not enough: they must be removed from the git **history** before any remote is added, or
-the first push publishes them. That rewrites `main` (every commit hash from 927e0a1 on changes), so it is Fernando's decision
-and has not been done. The command to consider, on a fresh clone or after a backup:
+Done on 4 December 2026, on Fernando's word: the two screenshots `image.png` and `image (1).png`, which hold a real
+client's name and phone number, were removed from the git **history**. The one commit on `main` that added them was dropped,
+this branch was rebuilt on the commit before it (every commit hash on the branch changed; the files' contents did not), and
+the old objects were purged. Check before the first push that nothing is left:
 
 ```
-git filter-repo --invert-paths --path image.png --path "image (1).png"
+git log --all --oneline -- image.png "image (1).png"
 ```
 
-then rebase this branch onto the new `main` (`git rebase --onto <new main> 927e0a1~1 feat/redmen-ops-phase-1`, or simply run
-the same filter-repo command on the branch, which rewrites both together) and check with
-`git log --all -- image.png "image (1).png"` that nothing is left. Keep the two files outside the repository afterwards.
+It must print nothing. The two files still sit in the project folder as ignored files; they must never be added.
 
 There is no remote on this repository yet, so the pull request could not be opened. This is its text. When the remote exists:
 push the branch `feat/redmen-ops-phase-1` (only that branch) and open the pull request with this title and body.

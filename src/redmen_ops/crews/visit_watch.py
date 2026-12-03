@@ -26,6 +26,7 @@ WATCHED = {
     EventKind.COMPLETED,
     EventKind.MOVED,
     EventKind.STOPPED,
+    EventKind.NO_ARRIVAL,
 }
 
 
@@ -43,20 +44,14 @@ def _hhmm(when: object) -> str:
 
 
 def _flags(visit: Visit, events: list[VisitEvent]) -> list[str]:
-    deps = get_deps()
-    rules = deps.rules
+    rules = get_deps().rules
     flags: list[str] = []
+    if any(e.kind == EventKind.NO_ARRIVAL for e in events):  # detected once, in watch/events.py
+        flags.append(f"No arrival recorded {rules.no_arrival_minutes} minutes after setting off")
     set_off = next((e for e in events if e.kind == EventKind.TRAVELLING), None)
-    if set_off is not None:
-        arrived = any(
-            s.status_name == "Onsite" and s.date_logged > set_off.occurred_at for s in visit.statuses
-        )
-        waited = deps.clock.now() - set_off.occurred_at
-        stopped = any(e.kind == EventKind.STOPPED for e in events)
-        if not arrived and not stopped and waited >= timedelta(minutes=rules.no_arrival_minutes):
-            flags.append(f"No arrival recorded {rules.no_arrival_minutes} minutes after setting off")
-        if set_off.seen_at - set_off.occurred_at >= timedelta(minutes=rules.stale_status_minutes):
-            flags.append(f"Set off at {_hhmm(set_off.occurred_at)}, received at {_hhmm(set_off.seen_at)}")
+    late = timedelta(minutes=rules.stale_status_minutes)
+    if set_off is not None and set_off.seen_at - set_off.occurred_at >= late:
+        flags.append(f"Set off at {_hhmm(set_off.occurred_at)}, received at {_hhmm(set_off.seen_at)}")
     if visit.off_sick and any(e.kind == EventKind.COMPLETED for e in events):
         flags.append("Marked completed, but the technician was marked off sick that day")
     return flags

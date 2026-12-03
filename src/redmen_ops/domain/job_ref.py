@@ -15,8 +15,9 @@ class EventKind(StrEnum):
     FIELD_NOTES = "field_notes"
     COMPLETED = "completed"
     MOVED = "moved"
-    CANCELLED = "cancelled"
+    CANCELLED = "cancelled"  # not emitted in Phase 1: the made-up records hold no deleted schedule
     STOPPED = "stopped"
+    NO_ARRIVAL = "no_arrival"  # set off, and no arrival within the rules' limit
 
 
 class DraftKind(StrEnum):

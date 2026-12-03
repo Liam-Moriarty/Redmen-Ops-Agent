@@ -32,3 +32,4 @@ def test_a_good_job_reference_round_trips() -> None:
     assert str(JobRef.parse("48217:visit_moved:2027-01-11")) == "48217:visit_moved:2027-01-11"
     assert str(JobRef.parse("48213:onsite")) == "48213:onsite"
     assert JobRef.parse("48217:moved:2027-01-11").schedule_id == 48217
+    assert str(JobRef.parse("48215:no_arrival")) == "48215:no_arrival"

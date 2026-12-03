@@ -97,6 +97,18 @@ def _stopped(
     return None if arrived else later
 
 
+def _no_arrival(on_work_order: list[MobileStatusLog], now: datetime, limit: timedelta) -> datetime | None:
+    """When the limit passed for the first Travelling with no Onsite after it, or None. One per work order, so
+    a technician who sets off and does nothing else still raises a new item for the look."""
+    for travelling in (s for s in on_work_order if s.status_name == "Travelling"):
+        arrived = any(
+            s.status_name == "Onsite" and s.date_logged > travelling.date_logged for s in on_work_order
+        )
+        if not arrived and now - travelling.date_logged >= limit:
+            return travelling.date_logged + limit
+    return None
+
+
 async def _detect(deps: Deps) -> list[VisitEvent]:
     now = deps.clock.now().astimezone(SYDNEY)
     today = now.date()
@@ -145,12 +157,17 @@ async def _detect(deps: Deps) -> list[VisitEvent]:
             first = next((s for s in group if s.status_name == name), None)
             if first is not None:
                 events.append(VisitEvent(kind, schedule_id, first.date_logged, first.date_synced))
+        stopped = False
         for travelling in (s for s in group if s.status_name == "Travelling"):
             later = _stopped(travelling, group, statuses, now, no_arrival)
             if later is not None:
                 stop = VisitEvent(EventKind.STOPPED, schedule_id, later.date_logged, later.date_synced)
                 events.append(stop)
+                stopped = True
                 break
+        late = None if stopped else _no_arrival(group, now, no_arrival)
+        if late is not None:
+            events.append(VisitEvent(EventKind.NO_ARRIVAL, schedule_id, late, late))
 
     # CANCELLED is not detected in Phase 1: the made-up records have no deleted schedule to read.
     log.info("visit events detected: %d", len(events))
@@ -166,7 +183,10 @@ STEP_NAMES = {
     EventKind.MOVED: "Visit moved",
     EventKind.CANCELLED: "Visit cancelled",
     EventKind.STOPPED: "No longer on the way",
+    EventKind.NO_ARRIVAL: "No arrival recorded",
 }
+# Kinds that are checks on a visit, not steps of it: the progress card shows them as a flag only.
+NOT_STEPS = frozenset({EventKind.NO_ARRIVAL})
 
 
 async def find_for(kinds: set[EventKind], to_what: Callable[[VisitEvent], str]) -> list[dict[str, str]]:

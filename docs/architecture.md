@@ -15,7 +15,7 @@ made-up records that have the same shapes as Simpro's, and a person can talk to 
 ```mermaid
 flowchart TD
     S["Simpro / Redadair Forms<br/>(Phase 1: made-up records)"] --> P["Reader port<br/>SimproReader / FormsReader<br/>read methods only"]
-    P --> E["Event detection<br/>watch/events.py<br/>assigned, travelling, onsite, notes, completed, moved, stopped"]
+    P --> E["Event detection<br/>watch/events.py<br/>assigned, travelling, onsite, notes, completed, moved, stopped, no arrival"]
     E --> L["Look (finder)<br/>find() of each crew, run by the Hub every 10 minutes<br/>one job reference per new event"]
     L --> C["Crew<br/>run(job): visit watch, client notice,<br/>field notes, service report"]
     C --> A["assemble_visit()<br/>one clean Visit: text cleaned, contact details dropped"]

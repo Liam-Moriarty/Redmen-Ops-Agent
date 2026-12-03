@@ -83,7 +83,8 @@ The Hub calls each crew's look about every 10 minutes and starts the crew once f
 - **The first look after connecting only notes what is already there and works none of it.** The visits already booked when
   the agent is connected get no visit notice and no first progress card by themselves. This is the Hub's rule, and it also
   stops a flood of drafts when the agent is switched on. Connect first, wait one look (10 minutes), then move the clock.
-- After that, each new event (a booking, setting off, arriving, notes, completed, a move, a stop) is worked once.
+- After that, each new event (a booking, setting off, arriving, notes, completed, a move, a stop, and "no arrival" once the
+  90 minutes after setting off have passed with no arrival) is worked once.
 - **A failed item is not retried by the Hub.** The crew posts one card, "Could not finish: <site>". Staff ask the Captain to
   draft it again, for example "Draft a visit notice for visit 48213", "Draft the service report for visit 48216" or "Draft the
   on the way email for visit 48213".

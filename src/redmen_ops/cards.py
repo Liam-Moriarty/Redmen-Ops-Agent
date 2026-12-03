@@ -18,7 +18,7 @@ from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.guardrails.redact import redact
 from redmen_ops.rules import Rules, load_rules
 from redmen_ops.store.ledger import FieldNotes
-from redmen_ops.watch.events import STEP_NAMES, VisitEvent
+from redmen_ops.watch.events import NOT_STEPS, STEP_NAMES, VisitEvent
 
 REVIEW_ACTIONS: list[dict[str, str]] = [
     {"decision": "good", "label": "Draft is good"},
@@ -113,7 +113,7 @@ def visit_facts(visit: Visit, rules: Rules) -> list[dict[str, str]]:
 
 def progress_card(visit: Visit, events: list[VisitEvent], flags: list[str]) -> None:
     facts = visit_facts(visit, _rules())
-    for event in sorted(events, key=lambda e: e.occurred_at):
+    for event in sorted((e for e in events if e.kind not in NOT_STEPS), key=lambda e: e.occurred_at):
         value = format_day(event.day) if event.day is not None else _clock(event.occurred_at)
         facts.append(_fact(STEP_NAMES[event.kind], value))
     facts.extend(_fact("Check", flag, "warn") for flag in flags)

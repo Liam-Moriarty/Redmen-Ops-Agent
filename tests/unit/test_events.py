@@ -39,8 +39,29 @@ async def test_travelling_with_no_arrival_after_90_minutes_and_a_later_status_el
 
 async def test_travelling_with_no_arrival_alone_is_not_stopped() -> None:
     events = await detect_events(deps_at("11:30"))  # 48215 set off at 09:00 and nothing followed
-    assert [e.kind for e in of(events, 48215)] == ["assigned", "travelling"]
+    assert [e.kind for e in of(events, 48215)] == ["assigned", "travelling", "no_arrival"]
     assert not [e for e in events if e.kind is EventKind.STOPPED and e.schedule_id == 48215]
+
+
+async def test_no_arrival_is_an_event_once_the_limit_has_passed() -> None:
+    # 48215 set off at 09:00 (received 09:47); the limit is 90 minutes
+    assert EventKind.NO_ARRIVAL not in [e.kind for e in of(await detect_events(deps_at("10:29")), 48215)]
+    clear_event_cache()
+    events = of(await detect_events(deps_at("10:35")), 48215)
+    late = [e for e in events if e.kind is EventKind.NO_ARRIVAL]
+    assert len(late) == 1
+    assert late[0].occurred_at.strftime("%H:%M") == "10:30"  # set off + the limit
+    clear_event_cache()
+    again = of(await detect_events(deps_at("15:30")), 48215)
+    assert [e.kind for e in again].count(EventKind.NO_ARRIVAL) == 1  # once per work order, however late
+
+
+async def test_no_arrival_is_not_raised_after_an_arrival_or_a_stop() -> None:
+    events = await detect_events(deps_at("15:30"))
+    late = {e.schedule_id for e in events if e.kind is EventKind.NO_ARRIVAL}
+    assert 48213 not in late  # arrived
+    assert 48214 not in late  # stopped: the technician set off elsewhere
+    assert late == {48215}
 
 
 async def test_a_travelling_not_yet_90_minutes_old_is_not_stopped() -> None:

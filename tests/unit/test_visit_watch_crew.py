@@ -57,6 +57,38 @@ async def test_no_arrival_after_90_minutes_is_flagged_on_the_card() -> None:
     assert warn in cards[0]["facts"]
 
 
+async def test_the_no_arrival_item_appears_by_itself_when_the_time_passes() -> None:
+    set_deps(deps_at("10:25"))
+    before = {i["job"] for i in await visit_watch.find()}
+    set_deps(None)
+    set_deps(deps_at("10:35"))
+    items = await visit_watch.find()
+    set_deps(None)
+    assert "48215:no_arrival" not in before
+    item = next(i for i in items if i["job"] == "48215:no_arrival")
+    assert item["why"] == "No arrival recorded at 10:30"
+
+
+async def test_the_no_arrival_item_refreshes_the_progress_card_with_the_flag() -> None:
+    result, cards = await run("48215:no_arrival", "10:35")
+    assert result.outcome == "done" and cards[0]["id"] == "visit-48215"
+    checks = [f["value"] for f in cards[0]["facts"] if f["label"] == "Check"]
+    assert "No arrival recorded 90 minutes after setting off" in checks
+    # the flag is a check, not a step: it is shown once
+    assert sum("No arrival recorded" in f["label"] + f["value"] for f in cards[0]["facts"]) == 1
+
+
+async def test_no_other_crew_reacts_to_no_arrival() -> None:
+    from redmen_ops.crews import client_notice, field_notes, service_report
+
+    set_deps(deps_at("15:30"))
+    try:
+        for crew in (client_notice, field_notes, service_report):
+            assert not [i for i in await crew.find() if "no_arrival" in i["job"]]
+    finally:
+        set_deps(None)
+
+
 async def test_a_late_status_is_flagged() -> None:
     _, cards = await run("48215:travelling", "10:30")
     values = [f["value"] for f in cards[0]["facts"] if f["label"] == "Check"]

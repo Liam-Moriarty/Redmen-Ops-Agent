@@ -197,7 +197,18 @@ async def test_0950_48215_is_told_the_status_is_late_and_48214_already_counts_as
     assert len(progress) == 1
     assert labelled(progress[0], "No longer on the way") == ["08:55"]
     assert labelled(progress[0], "Check") == []
-    assert not [c for c in day.all_cards() if "No arrival recorded" in json.dumps(c["facts"])]
+    on_48214 = [c for c in day.all_cards() if c["id"] == "visit-48214"]
+    assert on_48214 and not [c for c in on_48214 if "No arrival recorded" in json.dumps(c["facts"])]
+
+
+async def test_1035_48215_gets_the_no_arrival_flag_by_itself() -> None:
+    # 48215 set off at 09:00 and nothing followed: at 10:30 the limit passed, so the 10:35 look finds an item
+    day = await the_day()
+    assert ("visit_watch", "48215:no_arrival", "done") in day.outcomes["10:35"]
+    progress = day.at("10:35", "visit-48215")
+    assert len(progress) == 1
+    assert "No arrival recorded 90 minutes after setting off" in labelled(progress[0], "Check")
+    assert not [c for c in day.all_cards() if c["id"] != "visit-48215" and "No arrival" in json.dumps(c)]
 
 
 async def test_1035_a_notes_card_and_a_report_draft_for_48213_with_one_failed_test() -> None:

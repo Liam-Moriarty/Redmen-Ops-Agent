@@ -217,9 +217,14 @@ def _staff_request(staff_note: str) -> str:
     if not staff_note.strip():
         return "Staff request: none"
     note = redact(clean_text(staff_note, max_chars=STAFF_NOTE_MAX_CHARS))
-    note = neutralise(clean_text(note, max_chars=STAFF_NOTE_MAX_CHARS))
+    body = _isolate_request_lines(neutralise(clean_text(note, max_chars=STAFF_NOTE_MAX_CHARS)))
+    return f"{_REQUEST_HEADER}\n{body[:STAFF_NOTE_MAX_CHARS]}"
+
+
+def _isolate_request_lines(note: str) -> str:
+    """A line that begins "Staff request" gets "| " in front, so a note cannot open a second request block."""
     lines = ["| " + ln if ln.lstrip().lower().startswith("staff request") else ln for ln in note.split("\n")]
-    return f"{_REQUEST_HEADER}\n" + "\n".join(lines)
+    return "\n".join(lines)
 
 
 def _says_pass(verdict: str) -> bool:
@@ -245,13 +250,14 @@ async def review(
     applied: bool | None = False if note_given else None
     text = draft
     best = draft if not checklist(draft) else None  # the last text that passed the checklist
-    objected_to: str | None = None  # the text the checker last answered FIX on
+    judged: str | None = None  # the text the checker last gave a verdict on
+    judged_pass = False
     for round_number in range(1, MAX_ROUNDS + 1):
         problems = checklist(text)
         verdict = ""
         if not (note_pending and round_number == 1):
             verdict = await _run(runner, checker, _message(kind, text, facts, problems))
-            objected_to = None if _says_pass(verdict) else text
+            judged, judged_pass = text, _says_pass(verdict)
         if not problems and _says_pass(verdict) and not note_pending:
             return ReviewOutcome(text, True, round_number, [], applied)
         notes = wrap("CHECKER NOTES", redact(verdict) if verdict else "none")
@@ -267,9 +273,16 @@ async def review(
     remaining = checklist(final)
     if note_given and not applied:
         return ReviewOutcome(final, False, MAX_ROUNDS, [*remaining, NOTE_NOT_APPLIED], False)
-    if not remaining and objected_to == final:
+    if remaining:
+        return ReviewOutcome(final, False, MAX_ROUNDS, remaining, applied)
+    if (
+        judged != final
+    ):  # the last revision has had no verdict yet: one more checker call (at most MAX_ROUNDS + 1)
+        verdict = await _run(runner, checker, _message(kind, final, facts, []))
+        judged, judged_pass = final, _says_pass(verdict)
+    if not judged_pass:
         return ReviewOutcome(final, False, MAX_ROUNDS, [STILL_CONCERNED], applied)
-    return ReviewOutcome(final, not remaining, MAX_ROUNDS, remaining, applied)
+    return ReviewOutcome(final, True, MAX_ROUNDS, [], applied)
 
 
 def _parse_wording(reply: str) -> ReportWording:

@@ -323,4 +323,6 @@ Final run: `517 passed`; ruff check: All checks passed!; ruff format --check: 62
 - `report_checker` prompt no longer mentions a work note; both reviser prompts say to always answer with the full revised text.
 - Tests added: structure (no tools, config LOW and 0.2), staff request form and injection, the two stricter outcomes, empty reviser reply, logging, throwaway session, phone number in draft or facts, prompts; `neutralise` in `tests/security/test_untrusted.py`.
 
+**Changed from the plan (fix round 2):** a text is `passed=True` only if the checklist passes and the checker's verdict on that exact text was PASS; a last revision with no verdict gets one more checker call (at most 3 reviser and 4 checker calls); the staff-request cap (600) is applied after `neutralise` and the `| ` prefix. RED `6 failed, 47 passed`; GREEN `585 passed` (`-W error`), ruff and mypy clean.
+
 **Test output (fix round 1):** RED: `ImportError: cannot import name 'build_review_agents'` (1 error). After the code: 2 prompt tests failed once (old reviser wording), then fixed. GREEN: `579 passed in 30.41s` (run with `-W error`); ruff check clean; ruff format --check: 69 files already formatted; mypy src: Success: no issues found in 36 source files.

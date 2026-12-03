@@ -19,6 +19,17 @@ def test_a_claim_succeeds_once(tmp_path):
     assert ledger.claim(48213, "on_the_way") is False
 
 
+def test_is_claimed_only_reads(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.is_claimed(48213, "service_report") is False
+    assert ledger.is_claimed(48213, "service_report") is False  # asking claims nothing
+    assert ledger.claim(48213, "service_report") is True
+    assert ledger.is_claimed(48213, "service_report") is True
+    assert ledger.is_claimed(48214, "service_report") is False
+    ledger.release(48213, "service_report")
+    assert ledger.is_claimed(48213, "service_report") is False
+
+
 def test_claims_are_per_visit_and_per_kind(tmp_path):
     ledger = make(tmp_path)
     assert ledger.claim(48213, "visit_notice") is True

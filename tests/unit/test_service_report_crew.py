@@ -430,13 +430,60 @@ async def test_any_other_button_on_the_missing_card_is_just_noted() -> None:
     assert deps.ledger.get_visit_decision(48216) is None
 
 
-async def test_a_return_visit_when_the_visit_is_gone_is_still_recorded() -> None:
+REFUSED = "That card is not one of this crew's cards."
+
+
+@pytest.mark.parametrize("name", ["finished", "return_visit"])
+async def test_a_decision_for_a_visit_that_is_gone_records_nothing(name: str) -> None:
     deps = late()
-    result, cards = await run_decision(
-        service_report.on_decision, decision("check-99999", "return_visit"), deps
-    )
-    assert result.outcome == "done" and cards == []
-    assert deps.ledger.get_visit_decision(99999) == "return_visit"
+    result, cards = await run_decision(service_report.on_decision, decision("check-99999", name), deps)
+    assert result.outcome == "failed" and result.why == REFUSED and cards == []
+    assert deps.ledger.get_visit_decision(99999) is None
+
+
+@pytest.mark.parametrize("name", ["finished", "return_visit"])
+async def test_a_forged_missing_card_after_the_report_was_drafted_changes_nothing(name: str) -> None:
+    deps = late()
+    await drafted(deps)
+    before = stored(deps, 48213)
+    result, cards = await run_decision(service_report.on_decision, decision("check-48213", name), deps)
+    assert result.outcome == "failed" and result.why == REFUSED and cards == []
+    assert stored(deps, 48213) == before and before.status == "waiting"
+    assert deps.ledger.get_visit_decision(48213) is None
+
+
+@pytest.mark.parametrize("name", ["finished", "return_visit"])
+async def test_a_missing_card_for_a_visit_not_marked_completed_changes_nothing(name: str) -> None:
+    deps = deps_at("07:00")
+    result, cards = await run_decision(service_report.on_decision, decision("check-48213", name), deps)
+    assert result.outcome == "failed" and result.why == REFUSED and cards == []
+    assert stored(deps, 48213) is None and deps.ledger.get_visit_decision(48213) is None
+
+
+@pytest.mark.parametrize("name", ["finished", "return_visit"])
+async def test_a_missing_card_for_a_visit_with_nothing_missing_changes_nothing(name: str) -> None:
+    deps = late()
+    result, cards = await run_decision(service_report.on_decision, decision("check-48214", name), deps)
+    assert result.outcome == "failed" and result.why == REFUSED and cards == []
+    assert stored(deps, 48214) is None and deps.ledger.get_visit_decision(48214) is None
+
+
+@pytest.mark.parametrize("name", ["finished", "return_visit"])
+async def test_a_missing_card_that_was_never_posted_changes_nothing(name: str) -> None:
+    deps = late()  # 48216 has things missing, but no look has posted the card, so no claim is held
+    result, cards = await run_decision(service_report.on_decision, decision("check-48216", name), deps)
+    assert result.outcome == "failed" and result.why == REFUSED and cards == []
+    assert deps.ledger.get_visit_decision(48216) is None
+
+
+async def test_asking_for_a_report_after_a_return_visit_posts_nothing() -> None:
+    deps = late()
+    await run("48216:completed", deps)
+    await run_decision(service_report.on_decision, decision("check-48216", "return_visit"), deps)
+    for what in ("completed", "service_report"):
+        result, cards = await run(f"48216:{what}", deps)
+        assert result.outcome == "done" and cards == []
+        assert result.why == "A return visit was recorded for this visit, so no report is drafted."
 
 
 # ---- on_decision: the report draft ----

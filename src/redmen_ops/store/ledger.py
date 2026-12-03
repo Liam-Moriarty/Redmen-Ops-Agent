@@ -176,6 +176,15 @@ class Ledger:
         )
         return changed == 1
 
+    def is_claimed(self, schedule_id: int, kind: str) -> bool:
+        """Whether the claim is held. Reads only: it never takes a claim."""
+        _check_kind(kind)
+        row = self._one(
+            "SELECT 1 FROM claims WHERE schedule_id = ? AND kind = ?",
+            (schedule_id, kind),
+        )
+        return row is not None
+
     def release(self, schedule_id: int, kind: str) -> None:
         _check_kind(kind)
         self._run("DELETE FROM claims WHERE schedule_id = ? AND kind = ?", (schedule_id, kind))

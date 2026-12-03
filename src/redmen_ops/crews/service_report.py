@@ -8,19 +8,19 @@ and the report checklist has the last word.
 from __future__ import annotations
 
 import re
-from dataclasses import replace
 
-from redadair_hub_agent import CrewJob, CrewResult, Decision, run_adk, step
+from redadair_hub_agent import CrewJob, CrewResult, Decision, step
 
 from redmen_ops.cards import draft_card, missing_card, return_visit_card, stopped_card
 from redmen_ops.crews.common import (
     ANSWER_FAILED,
+    NO_EMAIL_CHECK,
+    Revision,
+    RunnerHolder,
     answer_draft,
     cleaned_note,
     log_failure,
     match_card,
-    post_revision,
-    raw_note,
     who_name,
 )
 from redmen_ops.deps import Deps, get_deps
@@ -30,9 +30,8 @@ from redmen_ops.domain.visit_check import check_completed_visit
 from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.drafting.report_builder import NOTHING_FURTHER, ReportWording, build_report
 from redmen_ops.drafting.report_checklist import check_report
-from redmen_ops.drafting.review_loop import AdkRunner, ModelUnavailable, review, write_report_wording
+from redmen_ops.drafting.review_loop import ModelUnavailable, review, write_report_wording
 from redmen_ops.logging_config import get_logger
-from redmen_ops.store.ledger import Draft
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import find_for
 
@@ -44,15 +43,10 @@ _CARD = re.compile(r"(check|service_report)-(\d{1,10})")
 _FAILED = "Something went wrong drafting this report. Nothing was changed."
 _MODEL_DOWN = "The report could not be written just now. Nothing was drafted."
 _NOT_CUSTOMER = "The technician marked the work note as not for the customer"
-_NO_EMAIL = "No email address on file for the site contact"
+_REFUSED = "That card is not one of this crew's cards."
 
-_runner: AdkRunner = run_adk
-
-
-def set_runner(runner: AdkRunner | None) -> None:
-    """Replace the model runner (tests). None puts the real one back."""
-    global _runner
-    _runner = run_adk if runner is None else runner
+_runner = RunnerHolder()
+set_runner = _runner.set  # replace the model runner (tests); None puts the real one back
 
 
 async def find() -> list[dict[str, str]]:
@@ -91,7 +85,7 @@ def _extra_facts(visit: Visit, missing: list[str]) -> list[dict[str, str]]:
     if _note_hidden(visit):
         facts.append({"label": "Check", "value": _NOT_CUSTOMER, "tone": "warn"})
     if not visit.has_contact_email:
-        facts.append({"label": "Check", "value": _NO_EMAIL, "tone": "warn"})
+        facts.append(dict(NO_EMAIL_CHECK))
     facts.extend({"label": "Missing on the day", "value": m, "tone": "warn"} for m in missing)
     return facts
 
@@ -107,7 +101,7 @@ def _review_facts(visit: Visit) -> dict[str, str]:
 async def _draft_report(deps: Deps, visit: Visit, missing: list[str], fingerprint: str) -> CrewResult:
     """Write, check, save and post the report draft. `missing` is only filled when staff said "finished"."""
     step("Writing the report")
-    wording = await write_report_wording(visit.work_note, _runner)
+    wording = await write_report_wording(visit.work_note, _runner.current)
     if missing:
         wording = _with_missing(wording, missing)
     text = build_report(visit, wording)
@@ -119,7 +113,7 @@ async def _draft_report(deps: Deps, visit: Visit, missing: list[str], fingerprin
             text,
             _review_facts(visit),
             checklist=lambda t: check_report(t, visit),
-            runner=_runner,
+            runner=_runner.current,
         )
         text, passed, problems = outcome.text, outcome.passed, outcome.problems
     passed = passed and not _note_hidden(visit)
@@ -148,6 +142,8 @@ async def run(job: CrewJob) -> CrewResult:
             return CrewResult("done", "The visit is no longer booked.")
         if not any(s.status_name == "Completed" for s in visit.statuses):
             return CrewResult("done", "The visit is not marked completed yet.")
+        if deps.ledger.get_visit_decision(sid) == "return_visit":
+            return CrewResult("done", "A return visit was recorded for this visit, so no report is drafted.")
 
         if deps.ledger.claim(sid, KIND):
             claimed = (deps, sid)
@@ -179,6 +175,18 @@ async def run(job: CrewJob) -> CrewResult:
             claimed[0].ledger.release(claimed[1], KIND)
 
 
+def _is_waiting_missing_card(deps: Deps, visit: Visit) -> bool:
+    """A "something is missing" card is only real while the visit is completed, still has something
+    missing, holds the report claim that card keeps, and has no report draft."""
+    sid = visit.schedule.id
+    return (
+        any(s.status_name == "Completed" for s in visit.statuses)
+        and bool(check_completed_visit(visit, deps.rules))
+        and deps.ledger.is_claimed(sid, KIND)
+        and deps.ledger.latest_draft(sid, KIND) is None
+    )
+
+
 async def _answer_check(d: Decision, sid: int) -> CrewResult:
     """Staff answer the "something is missing" card."""
     try:
@@ -187,16 +195,14 @@ async def _answer_check(d: Decision, sid: int) -> CrewResult:
         deps = get_deps()
         if deps.ledger.get_visit_decision(sid) is not None:
             return CrewResult("done", "This visit was already decided.")
+        visit = await assemble_visit(sid, deps)
+        if visit is None or not _is_waiting_missing_card(deps, visit):
+            return CrewResult("failed", _REFUSED)  # a forged or old card: change nothing
         who = who_name(d)
         if d.decision == "return_visit":
             deps.ledger.set_visit_decision(sid, "return_visit", who)
-            visit = await assemble_visit(sid, deps)
-            if visit is not None:
-                return_visit_card(visit, cleaned_note(d) or "No reason given")
+            return_visit_card(visit, cleaned_note(d) or "No reason given")
             return CrewResult("done", "Recorded: a return visit is needed. No report was drafted.")
-        visit = await assemble_visit(sid, deps)
-        if visit is None:
-            return CrewResult("failed", "This visit is no longer booked. Nothing was changed.")
         deps.ledger.set_visit_decision(sid, "finished", who)  # the staff note is stored nowhere
         missing = check_completed_visit(visit, deps.rules)
         return await _draft_report(deps, visit, missing, f"{sid}:completed")
@@ -207,39 +213,19 @@ async def _answer_check(d: Decision, sid: int) -> CrewResult:
         return CrewResult("failed", ANSWER_FAILED)
 
 
-async def _changes(d: Decision, deps: Deps, draft: Draft) -> CrewResult:
-    note = raw_note(d)
-    if not note.strip():
-        return CrewResult("failed", "Please say what should change.")
-    sid = draft.schedule_id
-    visit = await assemble_visit(sid, deps)
-    if visit is None:
-        return CrewResult("failed", "This visit is no longer booked. The earlier draft is unchanged.")
-    step("Changing the wording")
-    try:
-        outcome = await review(
-            KIND,
-            draft.text,
-            _review_facts(visit),
-            checklist=lambda t: check_report(t, visit),
-            staff_note=note,
-            runner=_runner,
-        )
-    except ModelUnavailable:
-        return CrewResult(
-            "failed", "The wording could not be changed just now. The earlier draft is unchanged."
-        )
-    if _note_hidden(visit):
-        outcome = replace(outcome, passed=False)
-    return post_revision(
-        deps, visit, DraftKind.SERVICE_REPORT, outcome, _extra_facts(visit, _missing_on_the_day(deps, visit))
+def _plan(deps: Deps, visit: Visit) -> Revision:
+    return Revision(
+        _review_facts(visit),
+        lambda t: check_report(t, visit),
+        _extra_facts(visit, _missing_on_the_day(deps, visit)),
+        hold=_note_hidden(visit),
     )
 
 
 async def on_decision(d: Decision) -> CrewResult:
     match = match_card(_CARD, d.card)
     if match is None:
-        return CrewResult("failed", "That card is not one of this crew's cards.")
+        return CrewResult("failed", _REFUSED)
     family, sid = match.group(1), int(match.group(2))
     if family == "check":
         return await _answer_check(d, sid)
@@ -249,7 +235,8 @@ async def on_decision(d: Decision) -> CrewResult:
         sid,
         load_visit=lambda deps, sid: assemble_visit(sid, deps),
         next_text="Staff send this report by hand. Nothing was sent by Redmen Ops.",
-        on_changes=_changes,
+        plan=_plan,
+        runner=_runner,
         log=log,
         label="service report decision",
     )

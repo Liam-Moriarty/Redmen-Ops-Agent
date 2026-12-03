@@ -10,19 +10,24 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-from redadair_hub_agent import CrewJob, CrewResult, Decision, run_adk, step
+from redadair_hub_agent import CrewJob, CrewResult, Decision, step
 
 from redmen_ops.cards import draft_card, info_card, stopped_card
 from redmen_ops.clock import SYDNEY
-from redmen_ops.crews.common import answer_draft, log_failure, match_card, post_revision, raw_note
+from redmen_ops.crews.common import (
+    NO_EMAIL_CHECK,
+    Revision,
+    RunnerHolder,
+    answer_draft,
+    log_failure,
+    match_card,
+)
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import BadJobRef, DraftKind, EventKind, JobRef
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_checklist import check_notice
 from redmen_ops.drafting.notice_templates import first_draft, notice_facts
-from redmen_ops.drafting.review_loop import AdkRunner, ModelUnavailable, review
 from redmen_ops.logging_config import get_logger
-from redmen_ops.store.ledger import Draft
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import detect_events, find_for
 
@@ -37,20 +42,10 @@ KINDS = frozenset(
     }
 )
 _CARD = re.compile(r"(visit_notice|on_the_way|no_longer_on_the_way|visit_moved)-(\d{1,10})")
-NO_EMAIL_CHECK = {
-    "label": "Check",
-    "value": "No email address on file for the site contact",
-    "tone": "warn",
-}
 _FAILED = "Something went wrong drafting this email. Nothing was changed."
 
-_runner: AdkRunner = run_adk
-
-
-def set_runner(runner: AdkRunner | None) -> None:
-    """Replace the model runner (tests). None puts the real one back."""
-    global _runner
-    _runner = run_adk if runner is None else runner
+_runner = RunnerHolder()
+set_runner = _runner.set  # replace the model runner (tests); None puts the real one back
 
 
 def _ref_text(event_kind: EventKind, schedule_id: int, day: date | None) -> str:
@@ -194,8 +189,10 @@ async def on_decision(d: Decision) -> CrewResult:
         return CrewResult("failed", "That card is not one of this crew's drafts.")
     kind, sid = DraftKind(match.group(1)), int(match.group(2))
 
-    async def on_changes(d: Decision, deps: Deps, draft: Draft) -> CrewResult:
-        return await _changes(d, deps, kind, sid, draft)
+    def plan(deps: Deps, visit: Visit) -> Revision:
+        new_day, old_day = _days(deps, visit, kind)
+        facts = notice_facts(kind, visit, new_day, old_day)
+        return Revision(facts, lambda t: check_notice(t, facts), _extra_facts(visit))
 
     return await answer_draft(
         d,
@@ -203,33 +200,8 @@ async def on_decision(d: Decision) -> CrewResult:
         sid,
         load_visit=lambda deps, sid: assemble_visit(sid, deps),
         next_text="Staff send this email by hand. Nothing was sent by Redmen Ops.",
-        on_changes=on_changes,
+        plan=plan,
+        runner=_runner,
         log=log,
         label="client notice decision",
     )
-
-
-async def _changes(d: Decision, deps: Deps, kind: DraftKind, sid: int, draft: Draft) -> CrewResult:
-    note = raw_note(d)
-    if not note.strip():
-        return CrewResult("failed", "Please say what should change.")
-    visit = await assemble_visit(sid, deps)
-    if visit is None:
-        return CrewResult("failed", "This visit is no longer booked. The earlier draft is unchanged.")
-    new_day, old_day = _days(deps, visit, kind)
-    facts = notice_facts(kind, visit, new_day, old_day)
-    step("Changing the wording")
-    try:
-        outcome = await review(
-            kind.value,
-            draft.text,
-            facts,
-            checklist=lambda t: check_notice(t, facts),
-            staff_note=note,
-            runner=_runner,
-        )
-    except ModelUnavailable:
-        return CrewResult(
-            "failed", "The wording could not be changed just now. The earlier draft is unchanged."
-        )
-    return post_revision(deps, visit, kind, outcome, _extra_facts(visit))

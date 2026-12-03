@@ -6,15 +6,16 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
-from redadair_hub_agent import CrewResult, Decision
+from redadair_hub_agent import CrewResult, Decision, run_adk, step
 
 from redmen_ops.cards import closed_card, draft_card
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import DraftKind
 from redmen_ops.domain.visit import Visit
-from redmen_ops.drafting.review_loop import ReviewOutcome
+from redmen_ops.drafting.review_loop import AdkRunner, ModelUnavailable, ReviewOutcome, review
 from redmen_ops.guardrails.redact import redact
 from redmen_ops.guardrails.untrusted import clean_text
 from redmen_ops.store.ledger import Draft
@@ -22,9 +23,33 @@ from redmen_ops.store.ledger import Draft
 WHO_MAX = 80
 NOTE_MAX = 600
 ANSWER_FAILED = "Something went wrong with this answer. Nothing was changed."
+NO_EMAIL_WARNING = "No email address on file for the site contact"
+NO_EMAIL_CHECK = {"label": "Check", "value": NO_EMAIL_WARNING, "tone": "warn"}
 
 LoadVisit = Callable[[Deps, int], Awaitable[Visit | None]]
-OnChanges = Callable[[Decision, Deps, Draft], Awaitable[CrewResult]]
+
+
+class RunnerHolder:
+    """The model runner a crew uses. Tests replace it; None puts the real one back."""
+
+    def __init__(self) -> None:
+        self.current: AdkRunner = run_adk
+
+    def set(self, runner: AdkRunner | None) -> None:
+        self.current = run_adk if runner is None else runner
+
+
+@dataclass(frozen=True)
+class Revision:
+    """What a crew says about one draft that staff want changed."""
+
+    facts: dict[str, str]
+    checklist: Callable[[str], list[str]]
+    extra_facts: Sequence[dict[str, Any]] = ()
+    hold: bool = False  # True: whatever the review says, the draft is shown as a decision
+
+
+Plan = Callable[[Deps, Visit], Revision]
 
 
 def match_card(pattern: re.Pattern[str], card: object) -> re.Match[str] | None:
@@ -76,6 +101,43 @@ def post_revision(
     )
 
 
+async def revise_draft(
+    d: Decision,
+    deps: Deps,
+    draft: Draft,
+    kind: DraftKind,
+    *,
+    load_visit: LoadVisit,
+    plan: Plan,
+    runner: AdkRunner,
+) -> CrewResult:
+    """Staff pressed "Needs changes": run the review with their note and post the new draft."""
+    note = raw_note(d)
+    if not note.strip():
+        return CrewResult("failed", "Please say what should change.")
+    visit = await load_visit(deps, draft.schedule_id)
+    if visit is None:
+        return CrewResult("failed", "This visit is no longer booked. The earlier draft is unchanged.")
+    revision = plan(deps, visit)
+    step("Changing the wording")
+    try:
+        outcome = await review(
+            kind.value,
+            draft.text,
+            revision.facts,
+            checklist=revision.checklist,
+            staff_note=note,
+            runner=runner,
+        )
+    except ModelUnavailable:
+        return CrewResult(
+            "failed", "The wording could not be changed just now. The earlier draft is unchanged."
+        )
+    if revision.hold:
+        outcome = replace(outcome, passed=False)
+    return post_revision(deps, visit, kind, outcome, revision.extra_facts)
+
+
 async def answer_draft(
     d: Decision,
     kind: DraftKind,
@@ -83,7 +145,8 @@ async def answer_draft(
     *,
     load_visit: LoadVisit,
     next_text: str,
-    on_changes: OnChanges,
+    plan: Plan,
+    runner: RunnerHolder,
     log: logging.Logger,
     label: str,
 ) -> CrewResult:
@@ -109,7 +172,9 @@ async def answer_draft(
                 closed_card(visit, kind, "Not needed", "Why", cleaned_note(d) or "No reason given")
             return CrewResult("done", "Closed as not needed.")
         if d.decision == "changes":
-            return await on_changes(d, deps, draft)
+            return await revise_draft(
+                d, deps, draft, kind, load_visit=load_visit, plan=plan, runner=runner.current
+            )
         return CrewResult("done", "Noted.")
     except Exception as error:
         log_failure(log, label, error)

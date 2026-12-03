@@ -43,6 +43,14 @@ def redact(text: str) -> str:
     return _PHONE.sub(PHONE_MARK, _EMAIL.sub(EMAIL_MARK, _plain(text)))
 
 
+def contains_email(text: str) -> bool:
+    return _EMAIL.search(_plain(text)) is not None
+
+
+def contains_phone(text: str) -> bool:
+    return _PHONE.search(_plain(text)) is not None
+
+
 def redact_record(value: Any) -> Any:
     """A copy of `value` with contact details removed at any depth; the input is never changed."""
     if isinstance(value, str):

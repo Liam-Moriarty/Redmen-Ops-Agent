@@ -227,3 +227,25 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Test output:** see the full-suite line in the Task 8 report.
 
 **Still open:** nothing.
+
+## Task 9: Notice templates and the notice checklist (2026-12-03)
+
+**Built:**
+- `drafting/notice_templates.py`: `HEADER`, `format_day`, `notice_facts`, `first_draft` for visit_notice, on_the_way, no_longer_on_the_way and visit_moved (contractor wording included).
+- `drafting/notice_checklist.py`: `check_notice(text, facts)`, eleven small rule functions (header/To/subject, clock time, phone and email, price, promise, link, question, system wording, technician and days, length, sign-off).
+- `guardrails/redact.py`: `contains_email` and `contains_phone` (same patterns as `redact`).
+- Tests: `tests/unit/test_notice_templates.py`, `tests/unit/test_notice_checklist.py` (55 tests).
+
+**Changed from the plan:**
+- `first_draft` and `notice_facts` take an extra `old_day` (after a move the visit is on its new date); `notice_facts` also returns `old_day`. Both days are required for visit_moved (ValueError otherwise).
+- The brief's pinned text says "14 Harbour St"; the made-up site is named "14 Harbour Street", so the test pins "Street". Template text is otherwise character for character.
+
+**Did not work:** first lint run: E501 long lines, S101 on an `assert` in the template; fixed by hand.
+
+**Decisions taken while building:**
+- `SIGN_OFF` and `HEADER` live in the checklist module; the templates import them.
+- "prompt" is matched as a whole word so "promptly" passes.
+
+**Test output:** `357 passed`; ruff check, ruff format --check clean; mypy src: Success, no issues found in 32 source files.
+
+**Still open:** nothing.

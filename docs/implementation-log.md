@@ -55,3 +55,26 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 - The `redmen-ops` compose service cannot start until the module exists (Task owning `__main__`).
 - pre-commit hook versions (`ruff-pre-commit` v0.14.0, gitleaks v8.28.0) are not checked against the dev pins.
 - Whether `image.png` should be removed from git is Fernando's call.
+
+## Task 2: Settings and safe logging (2026-12-03)
+
+**Built:**
+- `src/redmen_ops/settings.py`: `Settings` (frozen), `SettingsError`, `load_settings(env)`, cached `get_settings()`, `reset_settings()`, `configure_model_access(settings, env=None)`.
+- `src/redmen_ops/logging_config.py`: JSON formatter (time, level, logger, message), `RedactingFilter`, `configure_logging()`, `get_logger()`.
+- Tests: `tests/unit/test_settings.py` (13), `tests/unit/test_logging_config.py` (4).
+
+**Changed from the plan:**
+- Added `load_settings(env)` (the brief's tests call `load`); `get_settings()` is the cached `load_settings(os.environ)`.
+- `configure_model_access` takes an optional `env` mapping (default `os.environ`) so tests do not touch the real environment.
+- A missing `HUB_AGENT_KEY` loads as an empty secret; the server checks it at start-up in a later task.
+
+**Did not work:** Nothing failed. `ruff format` reformatted one file once before the final run.
+
+**Decisions taken while building:**
+- The redaction filter rewrites the record's message (and replaces `SecretStr` arguments) so that any handler, including pytest's, sees redacted text. It is attached to each logger by `get_logger` and to the root handler by `configure_logging`. The formatter redacts again.
+- Invalid values (bad port, unknown gemini mode) raise `SettingsError` without echoing the value.
+- Temporary local regex in `logging_config.py` marked `# TODO(task-5): use guardrails.redact.redact`.
+
+**Test output:** `23 passed`; ruff check and format clean; mypy: no issues in 3 source files.
+
+**Still open:** Task 5 replaces the local regex with `guardrails.redact.redact`.

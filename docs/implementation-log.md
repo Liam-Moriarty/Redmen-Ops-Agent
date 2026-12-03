@@ -181,3 +181,28 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Test output:** `250 passed`; ruff check, ruff format --check and mypy src clean.
 
 **Still open:** nothing.
+
+## Task 7: Rules, job references, the visit, and event detection (2026-12-03)
+
+**Built:**
+- `rules/__init__.py` (`Rules`, `JobKind`, `load_rules`) and `rules/rules.v1.toml`; `domain/job_ref.py` (`EventKind`, `DraftKind`, `JobRef`, `BadJobRef`); `domain/visit.py` (`Visit`).
+- `watch/assemble.py` (`assemble_visit`, `safe_text`), `watch/events.py` (`VisitEvent`, `detect_events`, `clear_event_cache`), `deps.py` (`Deps`, `get_deps`, `set_deps`).
+- `tests/helpers.py` (`deps_at`, `FixedClock`), an autouse fixture in `tests/conftest.py` that empties the event cache; four test files (49 tests).
+
+**Changed from the plan:**
+- `FIELD_NOTES` counts a signature only when a signature image is present. The brief said "`get_signatures` is not None", but the made-up record for work order 66122 exists with both signatures blank, so the literal rule fired for a visit nobody had written up.
+- The event cache is also tied to the `Deps` object it was built from (a different `Deps` is a miss), so two test setups at the same clock time cannot read each other's events.
+- `Visit.job` is a copy of the job with the contact emails and phones blanked and its free text cleaned, so the visit holds no contact details.
+
+**Did not work:**
+- I wrote the code before running the tests (no recorded RED run). First run: 2 failures, both `FIELD_NOTES` for 48215 (the signature rule above). mypy then found a stale loop variable in `detect_events` (a `schedule` reused after its loop; tests had passed by luck); fixed with the schedule id.
+- ruff flagged long lines and import order; fixed by hand and with `ruff check --fix` and `ruff format` in the container.
+
+**Decisions taken while building:**
+- `STOPPED`: for each Travelling older than 90 minutes, the first later status by the same technician on another work order counts if no Onsite on this work order sits between the two. That keeps it true after a second Travelling and Onsite arrive (48214).
+- `CANCELLED` is defined but never emitted in Phase 1 (no deleted schedule in the records).
+- A job named "Call-out - alarm panel fault" (20422) matches `fire_detection_test` because "alarm" is a keyword and that kind is first; the brief's rule is followed as written.
+
+**Test output:** `299 passed`; ruff check, ruff format --check and mypy src clean.
+
+**Still open:** whether "alarm" should make a call-out a fire detection test (Rules owner / Task 8 onward).

@@ -1,0 +1,169 @@
+"""What has happened on the visits, read from Simpro: the core of the Visit watch crew. No model, no writes.
+
+Events are facts with two times: `occurred_at` (when it happened, e.g. when the technician pressed the button)
+and `seen_at` (when Simpro had it). The consumer decides what to do and keeps its own once-only claim.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from typing import TYPE_CHECKING
+
+from redmen_ops.clock import SYDNEY
+from redmen_ops.domain.job_ref import EventKind
+from redmen_ops.domain.simpro_models import MobileStatusLog, Schedule
+
+if TYPE_CHECKING:
+    from redmen_ops.deps import Deps
+
+log = logging.getLogger(__name__)
+
+CACHE_SECONDS = 30
+_PLACEHOLDER = re.compile(r"A [A-Z]{2,}(?: |$)")  # Redmen's stand-in technicians, e.g. "A TESTING JOB"
+_STATUS_KIND = {
+    "Travelling": EventKind.TRAVELLING,
+    "Onsite": EventKind.ONSITE,
+    "Completed": EventKind.COMPLETED,
+}
+
+
+@dataclass(frozen=True)
+class VisitEvent:
+    kind: EventKind
+    schedule_id: int
+    occurred_at: datetime
+    seen_at: datetime
+    day: date | None = None
+
+
+_cache: tuple[object, datetime, list[VisitEvent]] | None = None
+
+
+def clear_event_cache() -> None:
+    global _cache
+    _cache = None
+
+
+def _is_real_technician(schedule: Schedule) -> bool:
+    staff = schedule.staff
+    return staff.type in ("employee", "contractor") and not _PLACEHOLDER.match(staff.name)
+
+
+def _schedule_of(status: MobileStatusLog, schedules: list[Schedule]) -> Schedule | None:
+    ref = status.work_order
+    logged_day = status.date_logged.astimezone(SYDNEY).date()
+    for schedule in schedules:
+        if (
+            schedule.job_id == ref.project_id
+            and schedule.cost_center_id == ref.cost_center_id
+            and schedule.staff.id == status.staff.id
+            and schedule.date == logged_day
+        ):
+            return schedule
+    return None
+
+
+def _stopped(
+    travelling: MobileStatusLog,
+    on_work_order: list[MobileStatusLog],
+    all_today: list[MobileStatusLog],
+    now: datetime,
+    no_arrival: timedelta,
+) -> MobileStatusLog | None:
+    """The later status elsewhere that shows this Travelling was dropped, or None."""
+    if now - travelling.date_logged < no_arrival:
+        return None
+    elsewhere = sorted(
+        (
+            s
+            for s in all_today
+            if s.staff.id == travelling.staff.id
+            and s.work_order.id != travelling.work_order.id
+            and s.date_logged > travelling.date_logged
+        ),
+        key=lambda s: (s.date_logged, s.id),
+    )
+    if not elsewhere:
+        return None
+    later = elsewhere[0]
+    arrived = any(
+        s.status_name == "Onsite" and travelling.date_logged < s.date_logged < later.date_logged
+        for s in on_work_order
+    )
+    return None if arrived else later
+
+
+async def _detect(deps: Deps) -> list[VisitEvent]:
+    now = deps.clock.now().astimezone(SYDNEY)
+    today = now.date()
+    schedules = await deps.simpro.list_schedules(today, today + timedelta(days=deps.rules.watch_days_ahead))
+    events: list[VisitEvent] = []
+
+    for schedule in schedules:
+        if _is_real_technician(schedule):
+            events.append(
+                VisitEvent(EventKind.ASSIGNED, schedule.id, schedule.date_modified, schedule.date_modified)
+            )
+        first_day = deps.ledger.first_seen_day(schedule.id, schedule.date)
+        if first_day != schedule.date:
+            events.append(
+                VisitEvent(
+                    EventKind.MOVED,
+                    schedule.id,
+                    schedule.date_modified,
+                    schedule.date_modified,
+                    schedule.date,
+                )
+            )
+        order = await deps.simpro.get_work_order(schedule)
+        if order is not None:
+            signatures = await deps.simpro.get_signatures(order.id)
+            # an empty signature record (both blank) is what Simpro holds before anyone has signed
+            signed = signatures is not None and bool(signatures.technician or signatures.client)
+            if order.description_notes.strip() or signed:
+                events.append(
+                    VisitEvent(EventKind.FIELD_NOTES, schedule.id, order.date_modified, order.date_modified)
+                )
+
+    day_start = datetime.combine(today, time.min, tzinfo=SYDNEY)
+    statuses = sorted(await deps.simpro.list_mobile_status(day_start), key=lambda s: (s.date_logged, s.id))
+    by_order: dict[int, list[MobileStatusLog]] = {}
+    for status in statuses:
+        by_order.setdefault(status.work_order.id, []).append(status)
+
+    no_arrival = timedelta(minutes=deps.rules.no_arrival_minutes)
+    for group in by_order.values():
+        owner = _schedule_of(group[0], schedules)
+        if owner is None:
+            continue
+        schedule_id = owner.id
+        for name, kind in _STATUS_KIND.items():
+            first = next((s for s in group if s.status_name == name), None)
+            if first is not None:
+                events.append(VisitEvent(kind, schedule_id, first.date_logged, first.date_synced))
+        for travelling in (s for s in group if s.status_name == "Travelling"):
+            later = _stopped(travelling, group, statuses, now, no_arrival)
+            if later is not None:
+                stop = VisitEvent(EventKind.STOPPED, schedule_id, later.date_logged, later.date_synced)
+                events.append(stop)
+                break
+
+    # CANCELLED is not detected in Phase 1: the made-up records have no deleted schedule to read.
+    log.info("visit events detected: %d", len(events))
+    return sorted(events, key=lambda e: (e.occurred_at, e.schedule_id))
+
+
+async def detect_events(deps: Deps) -> list[VisitEvent]:
+    """What has happened on the visits in the watch window. Cached for 30 seconds of clock time."""
+    global _cache
+    now = deps.clock.now()
+    if _cache is not None:
+        owner, stored_at, events = _cache
+        if owner is deps and timedelta(0) <= now - stored_at < timedelta(seconds=CACHE_SECONDS):
+            return list(events)
+    events = await _detect(deps)
+    _cache = (deps, now, events)
+    return list(events)

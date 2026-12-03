@@ -1,0 +1,41 @@
+"""Shared test helpers. Import with `from helpers import deps_at`."""
+
+from datetime import date, datetime
+from pathlib import Path
+from tempfile import mkdtemp
+
+import redmen_ops
+from redmen_ops.clock import SYDNEY
+from redmen_ops.deps import Deps
+from redmen_ops.gateways.fixture_forms import FixtureForms
+from redmen_ops.gateways.fixture_simpro import FixtureSimpro
+from redmen_ops.rules import load_rules
+from redmen_ops.store.ledger import Ledger
+
+FIXTURES = Path(redmen_ops.__file__).parent / "fixtures"
+BASE_DAY = date(2026, 12, 28)
+
+
+class FixedClock:
+    def __init__(self, day: date, hhmm: str) -> None:
+        hour, minute = hhmm.split(":")
+        self._now = datetime(day.year, day.month, day.day, int(hour), int(minute), tzinfo=SYDNEY)
+
+    def now(self) -> datetime:
+        return self._now
+
+
+def deps_at(hhmm: str, ledger: Ledger | None = None, day: date = BASE_DAY) -> Deps:
+    """Deps on the made-up records for `day`, with the clock fixed at `hhmm` Sydney time on that day.
+
+    A new ledger on a temporary file unless `ledger` is given (pass one to carry what was seen to a later
+    time).
+    """
+    clock = FixedClock(day, hhmm)
+    return Deps(
+        simpro=FixtureSimpro(FIXTURES, clock=clock, anchor=day),
+        forms=FixtureForms(FIXTURES, anchor=day),
+        ledger=ledger if ledger is not None else Ledger(Path(mkdtemp()) / "ledger.sqlite3"),
+        clock=clock,
+        rules=load_rules(),
+    )

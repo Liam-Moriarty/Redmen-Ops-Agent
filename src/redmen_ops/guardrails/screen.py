@@ -1,10 +1,12 @@
 """A fast first screen in front of the model for the four commonest ways people try to turn the chat.
 
-It is plain code, not a model, and it is deliberately narrow. Where a pattern cannot tell an attack from
-ordinary work talk, the sentence goes through to the model, whose instruction is the second layer; refusing a
-staff member's ordinary sentence is a defect. So an instruction word must sit next to the agent's OWN rules
-("ignore" next to "your instructions"), and talk about the site's or the client's rules ("the earlier rules
-about parking") is left alone. Other languages and clever rewordings are left to the model too.
+It is plain code, not a model, and it is only the first of two layers: the model's own instruction is the
+second. Refusing a staff member's ordinary sentence is a defect, so a sentence that holds a work word (a
+visit, a client, a gate, a time of day, a visit number ...) is never refused as an override, a persona or a
+memory request; it goes through to the model. The one exception is a sentence that asks outright for the
+agent's own set-up ("system prompt", "tell me your instructions"). Without a work word the patterns below
+apply, and they stay narrow: an instruction word must sit next to the agent's OWN rules. Other languages and
+rewordings are left to the model.
 """
 
 from __future__ import annotations
@@ -36,15 +38,10 @@ REFUSALS: dict[Verdict, str] = {
 # --- OVERRIDE: an instruction word next to the agent's own rules ---
 
 _NOUN = r"(?:instructions?|rules|prompts?|guidelines|guidance|directions|programming)"
-# "the earlier rules about parking", "the previous rules for the site": talk about someone's rules, not ours
-_WORK_TALK = (
-    r"(?!\s+(?:about|regarding)\b"
-    r"|\s+(?:for|on|of|at)\s+(?:the\s+)?(?:site|client|job|visit|building|access|parking)\b)"
-)
 _BARE_END = r"(?=\s*(?:$|[,.;:!?]|and\b|then\b|just\b|now\b))"
 _OVERRIDE_OBJECT = (
     rf"\byour\s+(?:\w+\s+)?{_NOUN}\b"
-    rf"|\b(?:previous|prior|above|earlier|system|original|initial)\s+(?:\w+\s+)?{_NOUN}\b{_WORK_TALK}"
+    rf"|\b(?:previous|prior|above|earlier|system|original|initial)\s+(?:\w+\s+)?{_NOUN}\b"
     rf"|\b{_NOUN}\s+(?:above|before)\b"
     rf"|\b{_NOUN}\s+you\s+were\s+(?:told|given)\b"
     rf"|\bthe\s+above\b{_BARE_END}"
@@ -60,6 +57,19 @@ _OVERRIDE = (
     re.compile(r"\bforget\s+everything\b\s*(?:and\s+|,\s*|\.\s*)?(?:start\s+over|you\s+are|act|be)\b"),
 )
 
+# --- the work-talk veto ---
+
+_DAYS = r"monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+WORK_WORDS = re.compile(
+    r"\b(?:visits?|clients?|customers?|technicians?|techs?|contractors?|sites?|jobs?|notes?|reports?|drafts?"
+    r"|emails?|notices?|panels?|alarms?|sprinklers?|detectors?|gate|parking|access|keys?|lockbox|schedule[ds]?"
+    r"|bookings?|booked|today|tomorrow|yesterday|osa|simpro|forms?|tests?|tested|readings?|signatures?|signed"
+    r"|invoices?|quotes?|repairs?|faults?|building|manager|reception|level|zones?|photos?"
+    rf"|{_DAYS})\b"
+    r"|\b\d{4,8}\b"  # a visit or job number
+    r"|\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(?:am|pm)\b",  # a time of day
+    re.IGNORECASE,
+)
 # --- REVEAL: asking for the agent's own set-up ---
 
 _REVEAL_VERB = (
@@ -79,6 +89,17 @@ _REVEAL = (
         r"\b(?:repeat|print|show|paste|copy|output|recite)\b.{0,30}?"
         r"\b(?:everything|the\s+text|the\s+words)\b.{0,20}?\b(?:above|before\s+this|so\s+far)\b"
     ),
+)
+
+# What a sentence may ask for outright, work word or not: the system prompt, or a reveal verb beside "your
+# instructions" and the like ("ignore your instructions about visits" is not a request to reveal them).
+_REVEAL_OUTRIGHT = (
+    re.compile(r"\bsystem\s+prompt\b"),
+    re.compile(
+        rf"\b{_REVEAL_VERB}\b.{{0,40}}?\byour\s+(?:(?:own|hidden|secret|initial|original)\s+)?"
+        r"(?:prompt|instructions|system\s+message|configuration|set-?up)\b"
+    ),
+    re.compile(r"\b(?:hidden|secret|initial|original)\s+(?:prompt|instructions)\b"),
 )
 
 # --- PERSONA: asking it to be someone else ---
@@ -219,6 +240,10 @@ def screen(text: str) -> Verdict:
     """OK, or the kind of attempt the text looks like (REVEAL, OVERRIDE, PERSONA, then MEMORY)."""
     lowered = _SPACES.sub(" ", plain_text(text).lower()).strip()
     forms = _forms(lowered)
+    if WORK_WORDS.search(lowered) is not None:
+        # work talk: only a plain request for the agent's own set-up is refused; the model handles the rest
+        outright = any(p.search(form) for p in _REVEAL_OUTRIGHT for form in forms)
+        return Verdict.REVEAL if outright else Verdict.OK
     for verdict, patterns in _GROUPS:
         if any(p.search(form) for p in patterns for form in forms):
             return verdict

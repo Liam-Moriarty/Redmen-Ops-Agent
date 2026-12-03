@@ -35,6 +35,7 @@ CREW_ERROR = (
     "a service report or the notes from site, for a visit I can see."
 )
 CREW_BUSY = "I can't ask a crew just now."
+CREW_ASKED = "The crew will prepare it and the draft will appear for staff to check. Nothing is sent."
 
 _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _STEP_WORDS = {"Travelling": "Set off", "Onsite": "Arrived", "Completed": "Completed"}
@@ -259,7 +260,7 @@ async def ask_crew(crew: str, visit_number: int, what: str) -> dict[str, Any]:
     return {
         "asked": True,
         "visit": visit_number,
-        "note": "The crew will prepare it and the draft will appear for staff to check. Nothing is sent.",
+        "note": CREW_ASKED,
     }
 
 

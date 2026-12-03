@@ -104,7 +104,10 @@ speed test asserts the guard under 100 ms and the whole path under 1 s.
 `tests/e2e/test_made_up_day.py` plays the day the way the Hub's looks would, with no model: at each clock time it reads the
 `find()` of each of the four crews and runs the crew once for every job reference it has not seen before (one "seen" set
 per crew, one shared ledger for the day). A counting fake stands in for the model. One difference from the Hub: the Hub's
-first look only notes what is already there, while the test treats the 07:00 look as a normal one.
+first look after connecting only notes what is already there and works none of it, while the test treats the 07:00 look as a
+normal one. So the 07:00 row below is what the crews would do, not what the Hub shows (see "The made-up day in the Hub").
+`tests/e2e/test_asking_again.py` plays the other Hub rule: a failed run is not retried by the Hub, the crew posts one
+"Could not finish" card, and the crew drafts when staff ask the Captain again (once for each kind that can be asked for).
 Run: `docker compose run --rm tests pytest tests/e2e -q -W error` gave `14 passed`.
 
 | Clock | What appeared (cards, by id) | Same as the plan's table? |
@@ -129,14 +132,28 @@ replaced by "Return visit needed", no report, and a later look drafts nothing fo
 **This needs Fernando: a signed-in Hub sandbox and his clicks.** The service runs only with the key the Hub gives. Fill the
 "Seen" column while doing it. Anything that differs from "Expected" is written under the table.
 
-The clock: `reset` puts the made-up clock at 07:00 of the day the service started; each `+N` moves it N minutes. The Hub runs a
-look about every 10 minutes (`look_minutes` in `rules.v1.toml`), so after a move wait for the next look, or press "run now"
-if the Hub offers it. (The crew-level run above shows what each look should produce; the Hub's first look after a `reset` may
-only note the visits and draft later, so expect the 07:00 row one look late.)
+What the Hub's looks do (from the Hub's own code, `take_found` in `..\cp-cr-sandbox\backend\app\core\remote_agents.py`):
+
+- **The first look after connecting only notes what is already there and works none of it.** So the visits already booked at
+  that moment get NO visit notice and no first progress card by themselves. That is the Hub's rule, and it also protects
+  against a flood of drafts when the agent is switched on.
+- After that, every new event is worked once: the Hub remembers each job reference it has seen and starts the crew once for it.
+- **A failed item is not retried by the Hub.** It is marked seen when the run is queued, whatever the outcome. When a run
+  fails, the crew posts one "Could not finish: <site>" card; staff then ask the Captain to draft it again.
+- To get a visit notice for a visit that was already booked when the agent was connected, ask the Captain, for example
+  "Draft a visit notice for visit 48213". It asks the Client notice crew, which drafts it (once per visit).
+
+The clock: `reset` puts the made-up clock at 07:00 of the made-up day; each `+N` moves it N minutes. The Hub runs a look about
+every 10 minutes (`look_minutes` in `rules.v1.toml`), so after a move wait for the next look, or press "run now" if the Hub
+offers it. **Connect first and wait for one look of each crew (10 minutes) at 07:00, then move the clock.** Because of the
+first-look rule, the 07:00 row of the crew-level table does not appear in the Hub: no visit-notice drafts and no progress cards
+at 07:00. A visit's progress card appears with its next event (setting off, arriving, notes, completed). Everything from 08:50
+on is as in the crew-level table.
 
 | Clock | Command | Expected in the Hub | Seen |
 |---|---|---|---|
-| 07:00 | `reset` | A visit-notice draft card for each booked visit; a progress card each | |
+| 07:00 | `reset`, then wait 10 minutes | Nothing: the first look of each crew only notes the ten booked visits | |
+| 07:00 | ask the Captain: "Draft a visit notice for visit 48213" | A visit-notice draft card for 48213 (the other nine get none unless asked for) | |
 | 08:50 | `+110` | "On the way" draft for 48213; none for 48215 | |
 | 09:50 | `+60` | 48215: the card "No on the way email" (late status) and no "on the way" draft; 48214's progress card shows "No longer on the way" (08:55), not "No arrival recorded" | |
 | 10:35 | `+45` | Notes card and a service report draft for 48213 with "2 tested, 1 failed" | |
@@ -153,7 +170,9 @@ Steps:
 2. Start Redmen Ops with the key in `.env`: Hub, Admin, Connected agents, paste `http://host.docker.internal:8030/a2a`,
    Preview, Connect, copy the key into `.env` as `HUB_AGENT_KEY` (never into chat, a document or a commit), then
    `docker compose up -d --force-recreate redmen-ops`, then press Test in the Hub.
-3. Move the clock. Each command runs inside the running container:
+3. With the clock at 07:00 (`reset`), wait for one look of each crew (about 10 minutes). Nothing appears: that look only notes
+   the booked visits. Ask the Captain for a visit notice for one visit to see a notice draft.
+4. Move the clock. Each command runs inside the running container:
 
 ```
 docker compose exec redmen-ops python -m redmen_ops.devtools.clock reset
@@ -186,7 +205,7 @@ clock offset: 0 minutes; time now: 2026-12-03T15:31+11:00
 
    Note: `show` adds the offset to the real time, so it does not show the made-up time (07:00 plus the offset) that the service
    uses. Use the offset it prints and count from 07:00. The container reported `healthy` and the agent card answered with HTTP 200.
-4. Write what was seen in the "Seen" column and anything that differed under the table.
+5. Write what was seen in the "Seen" column and anything that differed under the table.
 
 ## Live results
 

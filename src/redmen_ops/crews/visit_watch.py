@@ -8,10 +8,10 @@ from redadair_hub_agent import CrewJob, CrewResult, step
 
 from redmen_ops.cards import progress_card, stopped_card
 from redmen_ops.clock import SYDNEY
+from redmen_ops.crews.common import log_failure, tell_staff_it_failed
 from redmen_ops.deps import get_deps
 from redmen_ops.domain.job_ref import BadJobRef, EventKind, JobRef
 from redmen_ops.domain.visit import Visit
-from redmen_ops.guardrails.redact import redact
 from redmen_ops.logging_config import get_logger
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import VisitEvent, detect_events, find_for
@@ -67,6 +67,7 @@ async def run(job: CrewJob) -> CrewResult:
         ref = JobRef.parse(job.job)
     except BadJobRef:
         return CrewResult("failed", "That is not a visit this crew knows.")
+    visit: Visit | None = None
     try:
         step("Reading the visit")
         deps = get_deps()
@@ -78,5 +79,6 @@ async def run(job: CrewJob) -> CrewResult:
         progress_card(visit, events, _flags(visit, events))
         return CrewResult("done", "The progress card for this visit is up to date.", fingerprint=job.job)
     except Exception as error:
-        log.error("visit watch failed: %s: %s", type(error).__name__, redact(str(error))[:300])
+        log_failure(log, "visit watch", error)
+        tell_staff_it_failed(visit, job.job, log)
         return CrewResult("failed", "Something went wrong reading this visit. Nothing was changed.")

@@ -67,6 +67,18 @@ def hub_collection() -> Iterator[_Out]:
         _OUT.reset(token)
 
 
+FAILED_WHY = "Something went wrong, so nothing was drafted. Ask Redmen Ops to draft it again."
+
+
+def assert_only_a_failure_card(cards: list[dict[str, Any]], schedule_id: int) -> None:
+    """A failed run or answer leaves exactly one card: the stopped card that tells staff to ask again."""
+    assert len(cards) == 1, [c["id"] for c in cards]
+    (card,) = cards
+    assert card["id"] == f"stopped-{schedule_id}" and card["icon"] == "stopped" and not card["actions"]
+    assert card["title"].startswith("Could not finish: ") and card["files"] == []
+    assert [f["value"] for f in card["facts"] if f["label"] == "Why"] == [FAILED_WHY]
+
+
 async def run_decision(fn: Any, decision: Decision, deps: Deps) -> tuple[CrewResult, list[dict[str, Any]]]:
     """Answer a card the way the Hub does and return the result and the cards produced."""
     set_deps(deps)

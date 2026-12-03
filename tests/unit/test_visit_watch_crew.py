@@ -1,7 +1,7 @@
 from typing import Any
 
 import pytest
-from helpers import deps_at, run_crew
+from helpers import assert_only_a_failure_card, deps_at, run_crew
 from redadair_hub_agent import CrewResult
 
 from redmen_ops.crews import visit_watch
@@ -89,6 +89,18 @@ async def test_an_unexpected_error_gives_failed_and_no_card(monkeypatch: pytest.
     result, cards = await run("48213:onsite", "10:30")
     assert result.outcome == "failed" and cards == []
     assert result.why == "Something went wrong reading this visit. Nothing was changed."
+
+
+async def test_a_break_after_the_visit_was_read_posts_one_stopped_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(*_a: object, **_k: object) -> None:
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(visit_watch, "progress_card", boom)
+    result, cards = await run("48213:onsite", "10:30")
+    assert result.outcome == "failed"
+    assert_only_a_failure_card(cards, 48213)
 
 
 async def test_no_arrival_is_not_flagged_when_the_visit_is_already_stopped() -> None:

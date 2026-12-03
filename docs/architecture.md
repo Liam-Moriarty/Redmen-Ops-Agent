@@ -31,7 +31,12 @@ Step by step:
 2. **Event detection.** `watch/events.py` turns the schedules, mobile statuses, work orders and signatures into events with two
    times each: when it happened and when Simpro had it. Cached for 30 seconds of clock time.
 3. **Look.** The Hub calls each crew's `find()` about every 10 minutes (`look_minutes`). `find()` returns one job reference
-   per event, such as `48213:on_the_way`. The Hub starts the crew once for each reference it has not seen before.
+   per event, such as `48213:on_the_way`. The Hub starts the crew once for each reference it has not seen before. Two rules
+   of the Hub matter here: its **first look after connecting only notes what is already there and works none of it** (so the
+   visits booked at that moment get no visit notice and no first progress card by themselves; this also prevents a flood on
+   switch-on), and **a failed item is never started again** by a later look (the Hub marks an item seen when it queues the
+   run, whatever the outcome). So a crew that fails posts one "Could not finish: <site>" card and staff ask the Captain,
+   whose `ask_crew` sends a fresh reference (`48213:visit_notice`, `48213:service_report`, ...).
 4. **Crew.** `run(job)` reads the visit with `assemble_visit()`, which is the single place free text is cleaned and redacted.
 5. **Checklist.** Plain code decides what a draft may say (`drafting/*_checklist.py`) and whether a completed visit is really
    finished (`domain/visit_check.py`).

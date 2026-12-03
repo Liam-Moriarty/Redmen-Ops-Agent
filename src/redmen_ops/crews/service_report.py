@@ -21,6 +21,7 @@ from redmen_ops.crews.common import (
     cleaned_note,
     log_failure,
     match_card,
+    tell_staff_it_failed,
     who_name,
 )
 from redmen_ops.deps import Deps, get_deps
@@ -132,6 +133,7 @@ async def run(job: CrewJob) -> CrewResult:
     except BadJobRef:
         return CrewResult("failed", "That is not a visit this crew knows.")
     claimed: tuple[Deps, int] | None = None
+    visit: Visit | None = None
     try:
         step("Reading the visit")
         deps = get_deps()
@@ -166,9 +168,11 @@ async def run(job: CrewJob) -> CrewResult:
         claimed = None
         return result
     except ModelUnavailable:
+        tell_staff_it_failed(visit, job.job, log)
         return CrewResult("failed", _MODEL_DOWN)
     except Exception as error:
         log_failure(log, "service report", error)
+        tell_staff_it_failed(visit, job.job, log)
         return CrewResult("failed", _FAILED)
     finally:
         if claimed is not None:  # also on cancellation: nothing was posted, so let a later look retry
@@ -188,6 +192,7 @@ def _is_waiting_missing_card(deps: Deps, visit: Visit) -> bool:
 
 async def _answer_check(d: Decision, sid: int) -> CrewResult:
     """Staff answer the "something is missing" card."""
+    visit: Visit | None = None
     try:
         if d.decision not in ("finished", "return_visit"):
             return CrewResult("done", "Noted.")
@@ -210,9 +215,11 @@ async def _answer_check(d: Decision, sid: int) -> CrewResult:
         missing = check_completed_visit(visit, deps.rules)
         return await _draft_report(deps, visit, missing, f"{sid}:completed")
     except ModelUnavailable:
+        tell_staff_it_failed(visit, f"{sid}:completed", log)
         return CrewResult("failed", _MODEL_DOWN)
     except Exception as error:
         log_failure(log, "service report decision", error)
+        tell_staff_it_failed(visit, f"{sid}:completed", log)
         return CrewResult("failed", ANSWER_FAILED)
 
 

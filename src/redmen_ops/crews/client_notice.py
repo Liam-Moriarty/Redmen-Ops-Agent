@@ -21,6 +21,7 @@ from redmen_ops.crews.common import (
     answer_draft,
     log_failure,
     match_card,
+    tell_staff_it_failed,
 )
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import BadJobRef, DraftKind, EventKind, JobRef
@@ -96,6 +97,7 @@ async def run(job: CrewJob) -> CrewResult:
         return CrewResult("failed", "That is not a visit this crew knows.")
     kind = DraftKind(ref.what)
     claimed: tuple[Deps, int, str] | None = None
+    visit: Visit | None = None
     try:
         step("Reading the visit")
         deps = get_deps()
@@ -171,6 +173,7 @@ async def run(job: CrewJob) -> CrewResult:
         return CrewResult("needs_a_person", done_text, fingerprint=job.job)
     except Exception as error:
         log_failure(log, "client notice", error)
+        tell_staff_it_failed(visit, job.job, log)
         return CrewResult("failed", _FAILED)
     finally:
         if claimed is not None:  # also on cancellation: nothing was posted, so let a later look retry

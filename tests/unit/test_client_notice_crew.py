@@ -7,7 +7,7 @@ from datetime import date
 from typing import Any
 
 import pytest
-from helpers import deps_at, run_crew, run_decision
+from helpers import assert_only_a_failure_card, deps_at, run_crew, run_decision
 from redadair_hub_agent import Decision
 
 from redmen_ops.crews import client_notice
@@ -128,7 +128,8 @@ async def test_the_draft_is_saved_and_the_claim_is_released_if_drafting_breaks(
     deps = deps_at("08:45")
     with caplog.at_level("DEBUG"):
         result, cards = await run("48213:visit_notice", deps)
-    assert result.outcome == "failed" and cards == []
+    assert result.outcome == "failed"
+    assert_only_a_failure_card(cards, 48213)
     assert result.why == "Something went wrong drafting this email. Nothing was changed."
     assert "ValueError" in caplog.text and "tom.whelan" not in caplog.text and "0400" not in caplog.text
     monkeypatch.undo()
@@ -333,7 +334,8 @@ async def test_the_model_being_down_gives_failed_and_keeps_the_old_draft() -> No
     client_notice.set_runner(FakeRunner(error=ModelUnavailable("down")))
     d = decision("48213:visit_notice", "changes", note="warmer")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
-    assert result.outcome == "failed" and cards == []
+    assert result.outcome == "failed"
+    assert_only_a_failure_card(cards, 48213)
     assert result.why == "The wording could not be changed just now. The earlier draft is unchanged."
     assert deps.ledger.latest_draft(48213, "visit_notice") == before
 
@@ -397,10 +399,11 @@ async def test_a_decision_failure_logs_no_contact_details(
 
     monkeypatch.setattr(client_notice, "assemble_visit", boom)
     with caplog.at_level(logging.DEBUG):
-        result, _ = await run_decision(
+        result, cards = await run_decision(
             client_notice.on_decision, decision("48213:visit_notice", "good"), deps
         )
     assert result.outcome == "failed" and "tom.whelan" not in caplog.text and "0400" not in caplog.text
+    assert cards == []  # the visit could not be read, so there is no site to name on a card
 
 
 # ---- fix round 1 ----

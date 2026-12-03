@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from helpers import deps_at, run_crew
+from helpers import assert_only_a_failure_card, deps_at, run_crew
 
 from redmen_ops.crews import field_notes
 from redmen_ops.deps import set_deps
@@ -64,6 +64,18 @@ async def test_the_refs_the_look_emits_run_to_done() -> None:
         result, cards = await run_crew(field_notes.run, ref, deps_at("16:00"), "field_notes")
         assert result.outcome == "done"
         assert cards[0]["id"] == "notes-" + ref.split(":")[0]
+
+
+async def test_a_break_after_the_visit_was_read_posts_one_stopped_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(*_a: object, **_k: object) -> None:
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(field_notes, "field_notes_card", boom)
+    result, cards = await run_crew(field_notes.run, "48213:field_notes", deps_at("16:00"), "field_notes")
+    assert result.outcome == "failed"
+    assert_only_a_failure_card(cards, 48213)
 
 
 async def test_the_failure_log_holds_no_contact_details(

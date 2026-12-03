@@ -11,7 +11,7 @@ from typing import Any
 
 from redadair_hub_agent import CrewResult, Decision, run_adk, step
 
-from redmen_ops.cards import closed_card, draft_card
+from redmen_ops.cards import closed_card, draft_card, stopped_card
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import DraftKind
 from redmen_ops.domain.visit import Visit
@@ -23,6 +23,7 @@ from redmen_ops.store.ledger import Draft
 WHO_MAX = 80
 NOTE_MAX = 600
 ANSWER_FAILED = "Something went wrong with this answer. Nothing was changed."
+RUN_FAILED_WHY = "Something went wrong, so nothing was drafted. Ask Redmen Ops to draft it again."
 NO_EMAIL_WARNING = "No email address on file for the site contact"
 NO_EMAIL_CHECK = {"label": "Check", "value": NO_EMAIL_WARNING, "tone": "warn"}
 
@@ -74,6 +75,18 @@ def log_failure(log: logging.Logger, what: str, error: Exception) -> None:
     log.error("%s failed: %s: %s", what, type(error).__name__, redact(str(error))[:300])
 
 
+def tell_staff_it_failed(visit: Visit | None, job: str, log: logging.Logger) -> None:
+    """After a run or an answer that failed (the model was down or something broke): one stopped card, so
+    staff know to ask again. The Hub never starts a failed item again by itself. Nothing when the visit is
+    not known."""
+    if visit is None:
+        return
+    try:
+        stopped_card(f"Could not finish: {visit.site_name}", RUN_FAILED_WHY, job)
+    except Exception as error:
+        log_failure(log, "telling staff about a failure", error)
+
+
 def post_revision(
     deps: Deps,
     visit: Visit,
@@ -106,16 +119,16 @@ async def revise_draft(
     deps: Deps,
     draft: Draft,
     kind: DraftKind,
+    visit: Visit | None,
     *,
-    load_visit: LoadVisit,
     plan: Plan,
     runner: AdkRunner,
+    log: logging.Logger,
 ) -> CrewResult:
     """Staff pressed "Needs changes": run the review with their note and post the new draft."""
     note = raw_note(d)
     if not note.strip():
         return CrewResult("failed", "Please say what should change.")
-    visit = await load_visit(deps, draft.schedule_id)
     if visit is None:
         return CrewResult("failed", "This visit is no longer booked. The earlier draft is unchanged.")
     revision = plan(deps, visit)
@@ -130,6 +143,7 @@ async def revise_draft(
             runner=runner,
         )
     except ModelUnavailable:
+        tell_staff_it_failed(visit, f"{visit.schedule.id}:{kind.value}", log)
         return CrewResult(
             "failed", "The wording could not be changed just now. The earlier draft is unchanged."
         )
@@ -151,6 +165,7 @@ async def answer_draft(
     label: str,
 ) -> CrewResult:
     """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered."""
+    visit: Visit | None = None
     try:
         deps = get_deps()
         draft = deps.ledger.latest_draft(sid, kind.value)
@@ -158,24 +173,22 @@ async def answer_draft(
             return CrewResult("failed", "That draft no longer exists.")
         if draft.status != "waiting":
             return CrewResult("done", "This draft was already closed.")
+        if d.decision not in ("good", "not_needed", "changes"):
+            return CrewResult("done", "Noted.")
         who = who_name(d)
+        visit = await load_visit(deps, sid)
         if d.decision == "good":
             deps.ledger.set_draft_status(draft.id, "good", who)
-            visit = await load_visit(deps, sid)
             if visit is not None:
                 closed_card(visit, kind, "Approved", "Next", next_text, draft.text)
             return CrewResult("done", "Marked as good. Staff send it by hand.")
         if d.decision == "not_needed":
             deps.ledger.set_draft_status(draft.id, "not_needed", who)
-            visit = await load_visit(deps, sid)
             if visit is not None:
                 closed_card(visit, kind, "Not needed", "Why", cleaned_note(d) or "No reason given")
             return CrewResult("done", "Closed as not needed.")
-        if d.decision == "changes":
-            return await revise_draft(
-                d, deps, draft, kind, load_visit=load_visit, plan=plan, runner=runner.current
-            )
-        return CrewResult("done", "Noted.")
+        return await revise_draft(d, deps, draft, kind, visit, plan=plan, runner=runner.current, log=log)
     except Exception as error:
         log_failure(log, label, error)
+        tell_staff_it_failed(visit, f"{sid}:{kind.value}", log)
         return CrewResult("failed", ANSWER_FAILED)

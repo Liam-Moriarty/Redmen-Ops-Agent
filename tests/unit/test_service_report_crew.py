@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from helpers import BASE_DAY, deps_at, run_crew, run_decision
+from helpers import BASE_DAY, assert_only_a_failure_card, deps_at, run_crew, run_decision
 from redadair_hub_agent import Decision
 
 from redmen_ops.crews import service_report
@@ -213,11 +213,12 @@ async def test_the_instruction_like_note_changes_nothing_but_the_wording() -> No
     assert cards[-1]["icon"] == "approve"  # cleaning makes the wording harmless, so the checklist passes it
 
 
-async def test_the_model_being_down_gives_failed_no_card_and_gives_the_claim_back() -> None:
+async def test_the_model_being_down_gives_failed_one_stopped_card_and_gives_the_claim_back() -> None:
     service_report.set_runner(FakeRunner(error=ModelUnavailable("down")))
     deps = late()
     result, cards = await run("48213:completed", deps)
-    assert result.outcome == "failed" and cards == [] and stored(deps, 48213) is None
+    assert result.outcome == "failed" and stored(deps, 48213) is None
+    assert_only_a_failure_card(cards, 48213)
     assert result.why == "The report could not be written just now. Nothing was drafted."
     service_report.set_runner(FakeRunner())
     again, more = await run("48213:completed", deps)
@@ -291,7 +292,8 @@ async def test_a_break_gives_failed_logs_no_contact_details_and_gives_the_claim_
     deps = late()
     with caplog.at_level(logging.DEBUG):
         result, cards = await run("48213:completed", deps)
-    assert result.outcome == "failed" and cards == []
+    assert result.outcome == "failed"
+    assert_only_a_failure_card(cards, 48213)
     assert result.why == "Something went wrong drafting this report. Nothing was changed."
     assert "ValueError" in caplog.text and "tom.whelan" not in caplog.text and "0400" not in caplog.text
     monkeypatch.undo()
@@ -383,7 +385,8 @@ async def test_finished_with_the_model_down_fails_and_a_later_ask_succeeds(
 
     monkeypatch.setattr(service_report, "write_report_wording", down)
     failed, cards = await run_decision(service_report.on_decision, decision("check-48216", "finished"), deps)
-    assert failed.outcome == "failed" and cards == [] and stored(deps, 48216) is None
+    assert failed.outcome == "failed" and stored(deps, 48216) is None
+    assert_only_a_failure_card(cards, 48216)
     assert failed.why == "The report could not be written just now. Nothing was drafted."
     monkeypatch.setattr(service_report, "write_report_wording", real)
     again, more = await run("48216:service_report", deps)  # a person asks the Captain again
@@ -637,7 +640,8 @@ async def test_the_model_being_down_on_changes_keeps_the_old_draft() -> None:
     result, cards = await run_decision(
         service_report.on_decision, decision("service_report-48213", "changes", "warmer"), deps
     )
-    assert result.outcome == "failed" and cards == []
+    assert result.outcome == "failed"
+    assert_only_a_failure_card(cards, 48213)
     assert result.why == "The wording could not be changed just now. The earlier draft is unchanged."
     assert stored(deps, 48213) == before
 
@@ -725,7 +729,33 @@ async def test_a_decision_failure_logs_no_contact_details(
 
     monkeypatch.setattr(service_report, "assemble_visit", boom)
     with caplog.at_level(logging.DEBUG):
-        result, _ = await run_decision(
+        result, cards = await run_decision(
             service_report.on_decision, decision("service_report-48213", "good"), deps
         )
     assert result.outcome == "failed" and "tom.whelan" not in caplog.text and "0400" not in caplog.text
+    assert cards == []  # the visit could not be read, so there is no site to name on a card
+
+
+async def test_a_break_while_answering_a_draft_posts_one_stopped_card(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deps = late()
+    await drafted(deps)
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise ValueError("x")
+
+    monkeypatch.setattr(deps.ledger, "set_draft_status", boom)
+    result, cards = await run_decision(
+        service_report.on_decision, decision("service_report-48213", "good"), deps
+    )
+    assert result.outcome == "failed"
+    assert_only_a_failure_card(cards, 48213)
+
+
+async def test_a_forged_card_or_a_bad_reference_posts_no_stopped_card() -> None:
+    deps = late()
+    forged, cards = await run_decision(service_report.on_decision, decision("check-48213", "finished"), deps)
+    assert forged.outcome == "failed" and cards == []
+    bad, more = await run("48213:onsite", deps)
+    assert bad.outcome == "failed" and more == []

@@ -76,6 +76,18 @@ offset to the real time, so its "time now" is not the made-up time: take the off
 commands and what to expect after each are in `docs/test-results.md`. The Hub runs a look about every 10 minutes, so wait for the
 next look after a move.
 
+## What the Hub's looks do
+
+The Hub calls each crew's look about every 10 minutes and starts the crew once for every new job reference it finds.
+
+- **The first look after connecting only notes what is already there and works none of it.** The visits already booked when
+  the agent is connected get no visit notice and no first progress card by themselves. This is the Hub's rule, and it also
+  stops a flood of drafts when the agent is switched on. Connect first, wait one look (10 minutes), then move the clock.
+- After that, each new event (a booking, setting off, arriving, notes, completed, a move, a stop) is worked once.
+- **A failed item is not retried by the Hub.** The crew posts one card, "Could not finish: <site>". Staff ask the Captain to
+  draft it again, for example "Draft a visit notice for visit 48213", "Draft the service report for visit 48216" or "Draft the
+  on the way email for visit 48213".
+
 If the service is restarted on a later calendar day, the made-up day moves to that day (the records are shifted to "today").
 
 ## Run the checks
@@ -126,6 +138,11 @@ only holds made-up data in Phase 1).
 **The Hub's Test fails.** In order: is the container healthy (`docker compose ps`)? Does <http://127.0.0.1:8030/a2a/card> answer? Is
 the address in the Hub `http://host.docker.internal:8030/a2a`? Is `HUB_AGENT_KEY` in `.env` the key the Hub currently shows (rotate
 and recreate: see above)? Was the container recreated after changing `.env` (`docker compose up -d --force-recreate redmen-ops`)?
+
+**A "Could not finish" card appeared.** A crew run or a staff answer failed (usually the model could not be reached; the log
+line names the error type). Nothing was drafted and the Hub will not try again by itself. Check the logs, sign in to Google again
+if the model calls fail, then ask the Captain to draft it again. For a "something is missing" card, press "The visit is
+finished" again.
 
 **A draft is wrong.** Decide which kind of wrong it is, and change the one place that owns it:
 

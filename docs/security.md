@@ -11,12 +11,19 @@ not here yet; the guards below are built so Phase 2 does not need to change them
 
 ### Read-only (nothing can write to Simpro or Redadair Forms)
 
+**`ReadOnlyTransport` is used by NO code path in Phase 1.** There is no real reader yet: the crews read the made-up records
+through `FixtureSimpro` and `FixtureForms`, which make no network call. The transport, its route list and its column list are
+built and tested now so that Phase 2 starts from them. **The first task of Phase 2 must be a test that every HTTP client in
+`src` is built on `ReadOnlyTransport`**, before any real reader is merged. Until then the transport rows below prove the guard,
+not its use.
+
 | Guard | What it stops | File | Proved by |
 |---|---|---|---|
 | A port with read methods only | Any write method on the object the crews hold | `gateways/ports.py` | `tests/security/test_read_only.py::test_the_port_has_only_read_methods` |
 | `ReadOnlyTransport`: GET only | POST, PUT, PATCH, DELETE, HEAD, any other method | `gateways/read_only.py` | `test_every_method_but_get_is_refused`, `test_transport_never_calls_the_inner_transport_on_a_refusal` |
-| Route allow-list | A GET to any path that is not one of the 11 listed routes, including `.`/`..` segments, `//`, `%`-encoding, backslash, Unicode digits | `gateways/read_only.py` (`READ_ROUTES`, `check_request`) | `test_a_route_off_the_list_is_refused`, `test_path_tricks_are_refused`, `test_unicode_digits_do_not_match_a_route`, `test_transport_refuses_encoding_that_hides_the_path` |
-| `columns` required and allow-listed | Fetching more fields than the service needs; a missing `columns`; two `columns` parameters | same | `test_columns_are_required`, `test_a_column_off_the_list_is_refused`, `test_transport_refuses_two_column_parameters` |
+| Route allow-list | A GET to any path that is not one of the 10 listed routes (there is no customer route: nothing reads a customer), including `.`/`..` segments, `//`, `%`-encoding, backslash, Unicode digits | `gateways/read_only.py` (`READ_ROUTES`, `check_request`) | `test_a_route_off_the_list_is_refused`, `test_the_customer_route_is_refused`, `test_path_tricks_are_refused`, `test_unicode_digits_do_not_match_a_route`, `test_transport_refuses_encoding_that_hides_the_path` |
+| `columns` required and allow-listed by hand | Fetching more fields than the code reads: `ALLOWED_COLUMNS` is written out per route and holds only the fields the code uses, which are exactly the fields the models hold. A site's `PrivateNotes`, a job's `Notes`, `Total`, `Banking`, `CustomFields` are refused; also a missing `columns` and two `columns` parameters | same, `domain/simpro_models.py` | `test_every_allowed_column_is_a_field_of_its_record`, `test_the_records_hold_only_the_fields_that_may_be_fetched`, `test_the_private_notes_of_a_site_are_refused`, `test_fields_of_a_job_the_code_does_not_read_are_refused`, `test_columns_are_required`, `test_transport_refuses_two_column_parameters` |
+| The private notes are never held | A site's private notes reaching the visit, a card or the Captain: the model has no such field, so the made-up reader drops them on reading (the key stays in the made-up JSON, as Simpro has it) | `domain/simpro_models.py` (`Site`), `gateways/fixture_simpro.py` | `tests/unit/test_assemble.py::test_private_notes_reach_nothing` (a unique marker planted in every site's private notes is not in the reader's memory, the visit, any card of the four crews, or any tool result), `tests/unit/test_fixture_gateways.py::test_the_reader_does_not_keep_the_private_notes_in_memory` |
 | Parameter-name list | Unknown query parameters | same | `test_transport_refuses_bad_query_parameters` |
 | No method-override headers | A GET that the server treats as a write (`X-HTTP-Method-Override` and the like) | same | `test_transport_refuses_method_override_headers` |
 | No body | A GET with a body | same | `test_transport_refuses_a_body_even_on_get` |

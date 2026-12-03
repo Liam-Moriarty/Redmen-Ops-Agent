@@ -31,7 +31,6 @@ def _without_details(contact: Contact | None) -> Contact | None:
     return contact.model_copy(
         update={
             "email": "",
-            "cell_phone": "",
             "given_name": safe_text(contact.given_name),
             "family_name": safe_text(contact.family_name),
         }
@@ -66,8 +65,6 @@ def _clean_job(job: Job) -> Job:
     return job.model_copy(
         update={
             "name": safe_text(job.name),
-            "description": safe_text(job.description),
-            "notes": safe_text(job.notes),
             "site_contact": _without_details(job.site_contact),
             "customer_contact": _without_details(job.customer_contact),
         }

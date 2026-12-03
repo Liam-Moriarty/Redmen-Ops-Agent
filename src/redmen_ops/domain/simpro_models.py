@@ -1,24 +1,22 @@
 """Records of the Simpro API that Redmen Ops reads, with Simpro's own field names as aliases.
 
-Field names and value lists follow docs/simpro-structures.md. Only the fields we use are modelled; the rest
-of a record is ignored. Attributes are snake_case, and a record can be built from Simpro names or ours.
+Field names and value lists follow docs/simpro-structures.md. Only the fields the code reads are modelled; the
+rest of a record is ignored and never held (the site's private notes, prices, banking, custom fields ...). The
+top-level fields of each record read through a route are exactly the `columns` that route may fetch
+(`gateways/read_only.py`). Attributes are snake_case, and a record can be built from Simpro names or ours.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 
 def _name_of(value: Any) -> Any:
     """Simpro nests a name in a small record ({"ID": 2, "Name": "Travelling"}); keep the name."""
     return value.get("Name") if isinstance(value, dict) else value
-
-
-def _on_stop_of(value: Any) -> Any:
-    return value.get("OnStop") if isinstance(value, dict) else value
 
 
 NameOf = Annotated[str, BeforeValidator(_name_of)]
@@ -32,7 +30,6 @@ class StaffRef(_Record):
     id: int = Field(alias="ID")
     name: str = Field(alias="Name")
     type: str | None = Field(default=None, alias="Type")  # employee | contractor | plant
-    type_id: int | None = Field(default=None, alias="TypeId")
 
 
 class Block(_Record):
@@ -49,9 +46,6 @@ class Schedule(_Record):
     id: int = Field(alias="ID")
     type: str = Field(alias="Type")  # lead | quote | job | activity
     reference: str = Field(alias="Reference")
-    total_hours: float = Field(alias="TotalHours")
-    notes: str = Field(default="", alias="Notes")
-    is_locked: bool = Field(default=False, alias="IsLocked")
     staff: StaffRef = Field(alias="Staff")
     date: dt.date = Field(alias="Date")
     blocks: list[Block] = Field(default_factory=list, alias="Blocks")
@@ -67,19 +61,13 @@ class Schedule(_Record):
 
 
 class Contact(_Record):
+    """A job's site or customer contact. The email is read only to know whether one is on file, and it is
+    blanked when the visit is built; the phone number is never modelled."""
+
     id: int = Field(alias="ID")
     given_name: str = Field(default="", alias="GivenName")
     family_name: str = Field(default="", alias="FamilyName")
     email: str = Field(default="", alias="Email")  # empty means no email on file
-    cell_phone: str = Field(default="", alias="CellPhone")
-
-
-class CustomerRef(_Record):
-    id: int = Field(alias="ID")
-    type: str = Field(default="Company", alias="Type")
-    company_name: str = Field(default="", alias="CompanyName")
-    given_name: str = Field(default="", alias="GivenName")
-    family_name: str = Field(default="", alias="FamilyName")
 
 
 class SiteRef(_Record):
@@ -92,70 +80,23 @@ class Tag(_Record):
     name: str = Field(alias="Name")
 
 
-class JobStatus(_Record):
-    id: int = Field(alias="ID")
-    name: str = Field(alias="Name")
-    color: str = Field(default="", alias="Color")
-
-
-class CustomFieldDefinition(_Record):
-    id: int = Field(alias="ID")
-    name: str = Field(alias="Name")
-    type: str = Field(alias="Type")  # List | Text | Date | Numeric | Hyperlink
-    list_items: list[str] = Field(default_factory=list, alias="ListItems")
-
-
-class CustomFieldValue(_Record):
-    custom_field: CustomFieldDefinition = Field(alias="CustomField")
-    value: str | None = Field(default=None, alias="Value")
-
-
 class Job(_Record):
+    """The job a visit belongs to. Its private notes, description, prices and custom fields are not read."""
+
     id: int = Field(alias="ID")
-    type: str = Field(alias="Type")  # Project | Service | Prepaid
     name: str = Field(alias="Name")
-    description: str = Field(default="", alias="Description")  # HTML
-    notes: str = Field(default="", alias="Notes")  # HTML
-    customer: CustomerRef = Field(alias="Customer")
     customer_contact: Contact | None = Field(default=None, alias="CustomerContact")
     site: SiteRef = Field(alias="Site")
     site_contact: Contact | None = Field(default=None, alias="SiteContact")
     tags: list[Tag] = Field(default_factory=list, alias="Tags")
-    technicians: list[StaffRef] = Field(default_factory=list, alias="Technicians")
-    stage: str = Field(alias="Stage")  # Pending | Progress | Complete | Invoiced | Archived
-    status: JobStatus = Field(alias="Status")
-    custom_fields: list[CustomFieldValue] = Field(default_factory=list, alias="CustomFields")
-    date_modified: dt.datetime = Field(alias="DateModified")
-
-
-class Address(_Record):
-    address: str = Field(default="", alias="Address")
-    city: str = Field(default="", alias="City")
-    state: str = Field(default="", alias="State")
-    postal_code: str = Field(default="", alias="PostalCode")
-    country: str = Field(default="", alias="Country")
-
-
-class SitePrimaryContact(_Record):
-    contact: Contact = Field(alias="Contact")
-    preferred_notification_method: str = Field(default="Email", alias="PreferredNotificationMethod")
 
 
 class Site(_Record):
+    """The site of a job. Only the public notes are read; the private notes are never fetched nor held."""
+
     id: int = Field(alias="ID")
     name: str = Field(alias="Name")
-    address: Address = Field(alias="Address")
-    primary_contact: SitePrimaryContact | None = Field(default=None, alias="PrimaryContact")
     public_notes: str = Field(default="", alias="PublicNotes")  # HTML
-    private_notes: str = Field(default="", alias="PrivateNotes")  # HTML
-    archived: bool = Field(default=False, alias="Archived")
-
-
-class Customer(_Record):
-    id: int = Field(alias="ID")
-    company_name: str = Field(default="", alias="CompanyName")
-    banking_on_stop: Annotated[bool, BeforeValidator(_on_stop_of)] = Field(alias="Banking")
-    archived: bool = Field(default=False, alias="Archived")
 
 
 class StaffContact(_Record):
@@ -176,10 +117,8 @@ class StaffMember(_Record):
 
 class WorkOrderRef(_Record):
     id: int = Field(alias="ID")
-    type: str = Field(alias="Type")  # Job | Quote
     project_id: int = Field(alias="ProjectID")
     cost_center_id: int = Field(alias="CostCenterID")
-    href: str = Field(alias="_href")
 
 
 class MobileStatusLog(_Record):
@@ -195,46 +134,22 @@ class MobileStatusLog(_Record):
     date_synced: dt.datetime = Field(alias="DateSynced")
 
 
-class WorkOrderAsset(_Record):
-    asset_id: int = Field(alias="AssetID")
-    asset_type_name: str = Field(alias="AssetTypeName")
-    result: Literal["NoTest", "Fail", "Pass"] = Field(alias="Result")
-
-    @model_validator(mode="before")
-    @classmethod
-    def _flatten(cls, data: Any) -> Any:
-        """Simpro nests the asset: {"Asset": {"ID": 77120, "AssetType": {"Name": ...}}, "Result": ...}."""
-        if isinstance(data, dict) and "Asset" in data:
-            asset = data["Asset"]
-            return {
-                "AssetID": asset["ID"],
-                "AssetTypeName": asset["AssetType"]["Name"],
-                "Result": data["Result"],
-            }
-        return data
-
-
 class WorkOrder(_Record):
-    """One technician's piece of work on one day. `description_notes` is the technician's work note (HTML)."""
+    """One technician's piece of work on one day. `description_notes` is the technician's work note (HTML).
+    The test results come from the Redadair test form, not from the work order's assets."""
 
     id: int = Field(alias="ID")
     staff: StaffRef = Field(alias="Staff")
     work_order_date: dt.date = Field(alias="WorkOrderDate")
     description_notes: str = Field(default="", alias="DescriptionNotes")
     description_notes_customer_visible: bool = Field(default=False, alias="DescriptionNotesCustomerVisible")
-    approved: bool = Field(default=False, alias="Approved")
-    blocks: list[Block] = Field(default_factory=list, alias="Blocks")
-    work_order_assets: list[WorkOrderAsset] = Field(default_factory=list, alias="WorkOrderAssets")
     date_modified: dt.datetime = Field(alias="DateModified")
 
 
 class Attachment(_Record):
     id: str = Field(alias="ID")
     filename: str = Field(alias="Filename")
-    mime_type: str = Field(alias="MimeType")
-    file_size_bytes: int = Field(alias="FileSizeBytes")
     date_added: dt.datetime = Field(alias="DateAdded")
-    added_by: StaffRef = Field(alias="AddedBy")
 
 
 class MobileSignatures(_Record):
@@ -248,7 +163,6 @@ class ActivitySchedule(_Record):
     id: int = Field(alias="ID")
     staff: StaffRef = Field(alias="Staff")
     date: dt.date = Field(alias="Date")
-    total_hours: float = Field(alias="TotalHours")
     activity_name: NameOf = Field(alias="Activity")
 
 

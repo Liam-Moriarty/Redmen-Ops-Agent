@@ -1,6 +1,28 @@
-from helpers import deps_at
+import base64
+import json
+from collections.abc import Iterator
+from datetime import date
+from pathlib import Path
+from typing import Any
 
+import pytest
+from helpers import deps_at, run_crew
+
+from redmen_ops.captain import tools
+from redmen_ops.crews import client_notice, field_notes, service_report, visit_watch
+from redmen_ops.deps import set_deps
+from redmen_ops.gateways import fixture_simpro
 from redmen_ops.watch.assemble import assemble_visit
+
+
+@pytest.fixture(autouse=True)
+def _report_writer() -> Iterator[None]:
+    async def writer(agent: Any, text: str, **_: Any) -> str:
+        return json.dumps({"work_completed": "Tested the loop.", "still_to_do": "Nothing further."})
+
+    service_report.set_runner(writer)
+    yield
+    service_report.set_runner(None)
 
 
 async def test_a_visit_has_no_contact_details() -> None:
@@ -72,10 +94,48 @@ async def test_free_text_is_plain_and_scripts_are_gone() -> None:
     assert "<p>" not in visit.access_notes and visit.access_notes.startswith("Report to the school office.")
 
 
-async def test_private_notes_are_never_read() -> None:
-    deps = deps_at("10:30")
+MARKER = "PRIVATEMARKER7Q4Z"
+
+
+async def test_private_notes_reach_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A unique marker in every site's private notes is nowhere: not in the reader's memory, the visit, any
+    card any crew posts for the visit, or any tool result the Captain gets."""
+    real = fixture_simpro.load_fixture_set
+
+    def planted(directory: Path, anchor: date) -> dict[str, list[dict[str, Any]]]:
+        data = real(directory, anchor)
+        for site in data["sites"]:
+            site["PrivateNotes"] = f"<p>{MARKER} alarm code 4321</p>"
+        return data
+
+    monkeypatch.setattr(fixture_simpro, "load_fixture_set", planted)
+    deps = deps_at("16:00")
+    assert MARKER not in repr(vars(deps.simpro))
     visit = await assemble_visit(48213, deps)
-    site = await deps.simpro.get_site(3391)
-    assert visit is not None and site is not None
-    assert site.private_notes == "" or site.private_notes not in visit.access_notes
-    assert "private" not in repr(visit.job.site).lower()
+    assert visit is not None and MARKER not in repr(visit)
+
+    cards: list[dict[str, Any]] = []
+    for crew, job, key in (
+        (visit_watch.run, "48213:completed", "visit_watch"),
+        (field_notes.run, "48213:field_notes", "field_notes"),
+        (client_notice.run, "48213:visit_notice", "client_notice"),
+        (service_report.run, "48213:completed", "service_report"),
+    ):
+        _, made = await run_crew(crew, job, deps, key)
+        cards.extend(made)
+    expected = {"visit-48213", "notes-48213", "visit_notice-48213", "service_report-48213"}
+    assert {c["id"] for c in cards} >= expected
+    text = json.dumps(cards) + "".join(base64.b64decode(f["b64"]).decode() for c in cards for f in c["files"])
+    assert MARKER not in text
+
+    set_deps(deps)
+    try:
+        results = [
+            await tools.get_visit(48213),
+            await tools.list_visits("today"),
+            await tools.technician_day("Daniel", "today"),
+            await tools.list_waiting_drafts(),
+        ]
+    finally:
+        set_deps(None)
+    assert MARKER not in json.dumps(results)

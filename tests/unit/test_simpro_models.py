@@ -8,7 +8,6 @@ from redmen_ops.domain.forms_models import TestForm, TestItem
 from redmen_ops.domain.simpro_models import (
     ActivitySchedule,
     Attachment,
-    Customer,
     Job,
     MobileSignatures,
     MobileStatusLog,
@@ -41,14 +40,13 @@ def test_every_spec_example_parses() -> None:
     assert job.id == 20417 and job.name == "Monthly fire detection and sprinkler test"
     assert job.site.id == 3391 and job.site_contact is not None and job.site_contact.id == 1277
     assert [t.name for t in job.tags] == ["AS1851"]
-    assert job.technicians[0].name == "Daniel Reyes"
+    assert job.site_contact.email.endswith(".example")
+    assert not hasattr(job, "notes") and not hasattr(job.site_contact, "cell_phone")
 
-    site = Site.model_validate(spec_example(lambda b: isinstance(b, dict) and "PublicNotes" in b))
-    assert site.id == 3391 and site.address.city == "Sydney" and not site.archived
-    assert site.primary_contact is not None and site.primary_contact.contact.family_name == "Whelan"
-
-    customer = Customer.model_validate(spec_example(lambda b: isinstance(b, dict) and "Banking" in b))
-    assert customer.company_name == "Harbour Street Dental Pty Ltd" and customer.banking_on_stop is False
+    site_record = spec_example(lambda b: isinstance(b, dict) and "PublicNotes" in b)
+    site = Site.model_validate({**site_record, "PrivateNotes": "<p>alarm code 4321</p>"})
+    assert site.id == 3391 and site.public_notes
+    assert not hasattr(site, "private_notes") and "4321" not in repr(site)
 
     staff = StaffMember.model_validate(
         spec_example(lambda b: isinstance(b, dict) and "Zones" in b and "Position" in b)
@@ -63,7 +61,6 @@ def test_every_spec_example_parses() -> None:
     status = MobileStatusLog.model_validate(spec_example(lambda b: isinstance(b, dict) and "DateSynced" in b))
     assert status.status_name == "Travelling" and status.work_order.id == 66120
     assert status.work_order.project_id == 20417 and status.work_order.cost_center_id == 31562
-    assert status.work_order.href.endswith("/workOrders/66120")
     assert status.date_synced > status.date_logged
 
     timeline = spec_example(lambda b: isinstance(b, list) and b and "Message" in b[0])
@@ -72,11 +69,11 @@ def test_every_spec_example_parses() -> None:
 
     order = WorkOrder.model_validate(spec_example(lambda b: isinstance(b, dict) and "DescriptionNotes" in b))
     assert order.id == 66120 and order.description_notes_customer_visible is True
-    assert order.work_order_assets[0].asset_type_name == "Fire Detection and Alarm System"
-    assert order.work_order_assets[0].result == "Pass"
+    assert order.description_notes
 
     attachment = Attachment.model_validate(spec_example(lambda b: isinstance(b, dict) and "MimeType" in b))
-    assert attachment.filename == "zone3-detector-replaced.jpg" and attachment.added_by.id == 27
+    assert attachment.filename == "zone3-detector-replaced.jpg"
+    assert attachment.date_added.utcoffset() is not None
 
     signatures = spec_example(lambda b: isinstance(b, list) and b and "Client" in b[0])
     assert MobileSignatures.model_validate(signatures[0]).client == "<signature image data>"
@@ -107,9 +104,5 @@ def test_models_accept_python_names_too() -> None:
 
 
 def test_an_unknown_test_result_is_refused() -> None:
-    order = spec_example(lambda b: isinstance(b, dict) and "DescriptionNotes" in b)
-    order["WorkOrderAssets"][0]["Result"] = "Maybe"
-    with pytest.raises(ValidationError):
-        WorkOrder.model_validate(order)
     with pytest.raises(ValidationError):
         TestItem(asset_name="x", location="y", service_level="Monthly", result="Maybe", notes="")  # type: ignore[arg-type]

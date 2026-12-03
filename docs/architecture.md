@@ -63,9 +63,12 @@ Step by step:
 
 ## The two read-only ports and how Phase 2 plugs real readers in
 
-`SimproReader` has ten methods (`list_schedules`, `get_schedule`, `get_job`, `get_site`, `get_customer`,
-`list_mobile_status`, `get_work_order`, `list_attachments`, `get_signatures`, `list_activity_schedules`) and `FormsReader` has
-one (`get_test_form`). All are `async` and all only read; a test checks that no write-sounding method exists.
+`SimproReader` has nine methods (`list_schedules`, `get_schedule`, `get_job`, `get_site`, `list_mobile_status`,
+`get_work_order`, `list_attachments`, `get_signatures`, `list_activity_schedules`) and `FormsReader` has one
+(`get_test_form`). All are `async`, all only read, and each is called by the code; a test checks that no write-sounding
+method exists. The Simpro models hold only the fields the code reads (a site's private notes, a job's private notes,
+prices and custom fields are not modelled, so they are dropped on reading), and `gateways/read_only.py` lists the same
+fields by hand as the only `columns` each route may fetch.
 
 In Phase 1 `FixtureSimpro` and `FixtureForms` answer from JSON files under `src/redmen_ops/fixtures/`. They keep Simpro's field
 names and value lists and show only what has happened by the made-up clock. In Phase 2 a new `gateways/http_simpro.py` and
@@ -92,7 +95,7 @@ None of the drafting agents has a tool, none sees the earlier conversation, and 
 |---|---|
 | A working rule (minutes before a status is stale, job-type wording, what a finished visit needs) | `rules/rules.v1.toml`. To keep the old one: copy it to `rules.v2.toml`, set `version = "rules.v2"`, point `RULES_FILE` in `rules/__init__.py` at it, and update the tests that expect `rules.v1` |
 | The Redadair Forms shape | `domain/forms_models.py`, `gateways/fixture_forms.py` and its fixtures (`fixtures/forms/`) |
-| A Simpro field name or a new record we need | `domain/simpro_models.py`, a new method on the port and the fixture reader, `gateways/read_only.py` (route and column lists) |
+| A Simpro field name or a new record we need | `domain/simpro_models.py` (only fields the code reads), a new method on the port and the fixture reader, `gateways/read_only.py` (the route, and the field in the hand-written `ALLOWED_COLUMNS`; a test keeps the two lists equal) |
 | What the Service report crew reads | `watch/assemble.py` |
 | Email wording | `drafting/notice_templates.py` (and its checklist if a new thing must be refused) |
 | Report wording | `drafting/report_builder.py` (fixed lines), `prompts/report_writer.v1.md` (the two wording fields), `drafting/report_checklist.py` |

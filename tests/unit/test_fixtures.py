@@ -18,7 +18,6 @@ MODELS: dict[str, type[BaseModel]] = {
     "schedules": simpro_models.Schedule,
     "jobs": simpro_models.Job,
     "sites": simpro_models.Site,
-    "customers": simpro_models.Customer,
     "employees": simpro_models.StaffMember,
     "contractors": simpro_models.StaffMember,
     "mobile_status": simpro_models.MobileStatusLog,
@@ -30,6 +29,8 @@ MODELS: dict[str, type[BaseModel]] = {
     "schedule_logs": simpro_models.ScheduleLog,
     "test_forms": forms_models.TestForm,
 }
+# Kept as Simpro has them, but read by no code (no model): checked against the spec's own keys only.
+UNREAD = {"customers"}
 
 
 def _aliases(model: type[BaseModel]) -> set[str]:
@@ -60,21 +61,23 @@ def raw() -> dict[str, list[dict[str, Any]]]:
 
 
 def test_every_fixture_file_is_present(raw: dict[str, list[dict[str, Any]]]) -> None:
-    assert set(raw) == set(MODELS)
+    assert set(raw) == set(MODELS) | UNREAD
     assert all(raw[name] for name in raw)
 
 
 def test_every_record_validates(raw: dict[str, list[dict[str, Any]]]) -> None:
     for name, records in raw.items():
         for record in records:
-            MODELS[name].model_validate(record)
+            if name not in UNREAD:
+                MODELS[name].model_validate(record)
 
 
 def test_fixture_field_names_are_simpros(raw: dict[str, list[dict[str, Any]]]) -> None:
     spec = _spec_keys()
     spec["contractors"] = spec["employees"]
     for name, records in raw.items():
-        allowed = _aliases(MODELS[name]) | spec.get(name, set()) | {"_href"}
+        modelled = _aliases(MODELS[name]) if name in MODELS else set()
+        allowed = modelled | spec.get(name, set()) | {"_href"}
         for record in records:
             assert set(record) <= allowed, (name, set(record) - allowed)
 

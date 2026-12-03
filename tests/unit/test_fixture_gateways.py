@@ -1,3 +1,4 @@
+import json
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -9,6 +10,7 @@ from redmen_ops.clock import SYDNEY, OffsetClock
 from redmen_ops.gateways import factory
 from redmen_ops.gateways.fixture_forms import FixtureForms
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
+from redmen_ops.gateways.ports import SimproReader
 
 FIXTURES = Path(redmen_ops.__file__).parent / "fixtures"
 DAY = date(2026, 12, 28)
@@ -51,7 +53,6 @@ async def test_a_missing_record_is_none() -> None:
     assert await simpro.get_schedule(1) is None
     assert await simpro.get_job(1) is None
     assert await simpro.get_site(1) is None
-    assert await simpro.get_customer(1) is None
     assert await simpro.list_attachments(1) == []
     assert await simpro.get_signatures(1) is None
     assert await FixtureForms(FIXTURES, DAY).get_test_form(1, DAY) is None
@@ -64,8 +65,21 @@ async def test_plain_lookups() -> None:
     job = await simpro.get_job(schedule.job_id)
     assert job and job.name.startswith("Monthly fire detection")
     assert (await simpro.get_site(job.site.id)) is not None
-    customer = await simpro.get_customer(job.customer.id)
-    assert customer and customer.id == 518
+
+
+def test_the_reader_has_no_customer_lookup() -> None:
+    # nothing reads a customer record: the method, its route and its model are gone
+    assert not hasattr(at("07:00"), "get_customer")
+    assert not hasattr(SimproReader, "get_customer")
+
+
+def test_the_reader_does_not_keep_the_private_notes_in_memory() -> None:
+    raw = json.loads((FIXTURES / "simpro" / "sites.json").read_text(encoding="utf-8"))
+    private = [s["PrivateNotes"] for s in raw if s.get("PrivateNotes")]
+    assert private  # the made-up sites carry the key, as Simpro has it
+    held = repr(vars(at("07:00")))
+    assert "PrivateNotes" not in held and "private_notes" not in held
+    assert not [p for p in private if p in held]
 
 
 async def test_list_schedules_is_inclusive_sorted_and_jobs_only() -> None:

@@ -9,7 +9,6 @@ from redmen_ops.domain.forms_models import TestForm
 from redmen_ops.domain.simpro_models import (
     ActivitySchedule,
     Attachment,
-    Customer,
     Job,
     MobileSignatures,
     MobileStatusLog,
@@ -27,8 +26,6 @@ class SimproReader(Protocol):
     async def get_job(self, job_id: int) -> Job | None: ...
 
     async def get_site(self, site_id: int) -> Site | None: ...
-
-    async def get_customer(self, customer_id: int) -> Customer | None: ...
 
     async def list_mobile_status(self, since: datetime) -> list[MobileStatusLog]: ...
 

@@ -46,7 +46,6 @@ def test_a_route_off_the_list_is_refused() -> None:
         BASE + "schedules/",
         BASE + "schedules/48213",
         BASE + "sites/3391",
-        BASE + "customers/companies/518",
         BASE + "logs/mobileStatus/",
         WO,
         WO + "/attachments/files/",
@@ -135,16 +134,57 @@ def test_unicode_digits_do_not_match_a_route() -> None:
         check_request("GET", "/api/v1.0/companies/\u0661/jobs/20417", "ID")
 
 
-def test_allowed_columns_are_the_model_aliases() -> None:
-    assert ALLOWED_COLUMNS["jobs"] == {f.alias for f in simpro_models.Job.model_fields.values()}
-    assert ALLOWED_COLUMNS["schedules"] == {f.alias for f in simpro_models.Schedule.model_fields.values()}
-    assert "Banking" not in ALLOWED_COLUMNS["jobs"]
-    assert all(isinstance(v, frozenset) and v for v in ALLOWED_COLUMNS.values())
+ROUTE_MODELS: dict[str, type[simpro_models._Record]] = {
+    "schedules": simpro_models.Schedule,
+    "jobs": simpro_models.Job,
+    "sites": simpro_models.Site,
+    "mobile_status": simpro_models.MobileStatusLog,
+    "work_orders": simpro_models.WorkOrder,
+    "attachments": simpro_models.Attachment,
+    "signatures": simpro_models.MobileSignatures,
+    "activity_schedules": simpro_models.ActivitySchedule,
+    "job_work_orders": simpro_models.WorkOrder,
+}
+
+
+def _aliases(model: type[simpro_models._Record]) -> set[str]:
+    return {f.alias or name for name, f in model.model_fields.items()}
+
+
+def test_every_allowed_column_is_a_field_of_its_record() -> None:
+    assert set(ALLOWED_COLUMNS) == set(ROUTE_MODELS)
+    for route, columns in ALLOWED_COLUMNS.items():
+        assert isinstance(columns, frozenset) and columns, route
+        assert columns <= _aliases(ROUTE_MODELS[route]), (route, columns - _aliases(ROUTE_MODELS[route]))
+
+
+def test_the_records_hold_only_the_fields_that_may_be_fetched() -> None:
+    # nothing is modelled that the code does not read, so the model and the allow-list are the same list
+    for route, model in ROUTE_MODELS.items():
+        assert _aliases(model) == ALLOWED_COLUMNS[route], route
+
+
+def test_the_private_notes_of_a_site_are_refused() -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "sites/3391", "ID,PrivateNotes")
+    assert "PrivateNotes" not in ALLOWED_COLUMNS["sites"]
+
+
+@pytest.mark.parametrize("column", ["Total", "Banking", "Notes", "CustomFields", "Customer", "Stage"])
+def test_fields_of_a_job_the_code_does_not_read_are_refused(column: str) -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "jobs/20417", f"ID,{column}")
+
+
+@pytest.mark.parametrize("path", [BASE + "customers/companies/518", BASE + "customers/companies/"])
+def test_the_customer_route_is_refused(path: str) -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", path, "ID")
 
 
 def test_every_route_has_one_pattern() -> None:
-    assert len(READ_ROUTES) == 11
-    assert len({p.pattern for p in READ_ROUTES}) == 11
+    assert len(READ_ROUTES) == 10
+    assert len({p.pattern for p in READ_ROUTES}) == 10
 
 
 class Recorder(httpx.AsyncBaseTransport):

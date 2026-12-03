@@ -18,7 +18,6 @@ from redmen_ops.clock import Clock
 from redmen_ops.domain.simpro_models import (
     ActivitySchedule,
     Attachment,
-    Customer,
     Job,
     MobileSignatures,
     MobileStatusLog,
@@ -53,8 +52,8 @@ class FixtureSimpro:
         self._schedules = [Schedule.model_validate(r) for r in data["schedules"]]
         self._logs = [ScheduleLog.model_validate(r) for r in data["schedule_logs"]]
         self._jobs = {r["ID"]: Job.model_validate(r) for r in data["jobs"]}
+        # only what the models hold is kept: a site's private notes, for one, are dropped on reading
         self._sites = {r["ID"]: Site.model_validate(r) for r in data["sites"]}
-        self._customers = {r["ID"]: Customer.model_validate(r) for r in data["customers"]}
         self._statuses = [MobileStatusLog.model_validate(r) for r in data["mobile_status"]]
         # a work order is tied to its job and cost center by the link Simpro puts on each record
         self._work_orders: list[tuple[int, int, WorkOrder]] = []
@@ -113,16 +112,13 @@ class FixtureSimpro:
                 return self._as_of_now(schedule)
         return None
 
-    # jobs, sites, customers
+    # jobs and sites
 
     async def get_job(self, job_id: int) -> Job | None:
         return self._jobs.get(job_id)
 
     async def get_site(self, site_id: int) -> Site | None:
         return self._sites.get(site_id)
-
-    async def get_customer(self, customer_id: int) -> Customer | None:
-        return self._customers.get(customer_id)
 
     # the technician's progress
 

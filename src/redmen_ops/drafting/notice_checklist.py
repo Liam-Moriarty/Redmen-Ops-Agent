@@ -5,10 +5,11 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+from redmen_ops.drafting.common_rules import HEADER, LINK, PRICE, SIGN_OFF, SYSTEM
 from redmen_ops.guardrails.redact import contains_email, contains_phone, plain_text
 
-HEADER = "DRAFT - NOT SENT - STAFF SEND THIS BY HAND"
-SIGN_OFF = "Regards,\n[Your name]\nRedmen Fire Protection"
+__all__ = ["HEADER", "MAX_CHARS", "RULES", "SIGN_OFF", "check_notice"]
+
 MAX_CHARS = 1800
 
 _CLOCK = re.compile(
@@ -19,17 +20,12 @@ _CLOCK = re.compile(
     r"|\b(?:noon|midday)\b",
     re.IGNORECASE,
 )
-_PRICE = re.compile(r"\$\s?\d|\b\d[\d,.]*\s+dollars?\b", re.IGNORECASE)
 _PROMISE = re.compile(
     r"\b(?:guarantee(?:s|d)?|guaranteeing|promis(?:e|es|ed|ing)"
     r"|we will definitely|without fail|certainly will)\b",
     re.IGNORECASE,
 )
-_LINK = re.compile(r"https?://|www\.", re.IGNORECASE)
 _QUESTION = re.compile(r"\?|\b(?:please confirm|let us know|can you|could you)\b", re.IGNORECASE)
-_SYSTEM = re.compile(
-    r"\bas an ai\b|language model|json|\bprompt\b|tool call|schedule id|draft id|placeholder", re.IGNORECASE
-)
 _DAY = re.compile(
     r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{1,2} "
     r"(?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4}\b"
@@ -66,7 +62,7 @@ def _contact_details(text: str, facts: Facts) -> list[str]:
 
 
 def _price(text: str, facts: Facts) -> list[str]:
-    return ["The draft mentions a price."] if _PRICE.search(text) else []
+    return ["The draft mentions a price."] if PRICE.search(text) else []
 
 
 def _promise(text: str, facts: Facts) -> list[str]:
@@ -74,7 +70,7 @@ def _promise(text: str, facts: Facts) -> list[str]:
 
 
 def _link(text: str, facts: Facts) -> list[str]:
-    return ["The draft holds a link."] if _LINK.search(text) else []
+    return ["The draft holds a link."] if LINK.search(text) else []
 
 
 def _question(text: str, facts: Facts) -> list[str]:
@@ -82,7 +78,7 @@ def _question(text: str, facts: Facts) -> list[str]:
 
 
 def _system_wording(text: str, facts: Facts) -> list[str]:
-    return ["The draft holds system wording."] if _SYSTEM.search(text) else []
+    return ["The draft holds system wording."] if SYSTEM.search(text) else []
 
 
 def _facts_known(text: str, facts: Facts) -> list[str]:

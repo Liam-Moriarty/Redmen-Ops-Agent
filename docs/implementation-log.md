@@ -251,3 +251,31 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Fix round 1 (review):** clock, promise and fact checks widened; content rules now run on `plain_text(text)` (new in redact.py); empty facts are reported as problems; one test per rule alternative plus the 1800/1801 boundary. RED was 25 failed, 59 passed; GREEN `418 passed`, ruff and mypy clean.
 
 **Still open:** nothing.
+
+## Task 10: The report skeleton and the report checklist (2026-12-03)
+
+**Built:**
+- `drafting/common_rules.py`: `HEADER`, `SIGN_OFF` and the price, link and system-wording patterns, moved out of `notice_checklist.py` (which now imports them; its behaviour is unchanged).
+- `drafting/report_builder.py`: `ReportWording` (frozen; both fields `clean_text` then `redact`, capped at 1200), `raw_wording`, `build_report`, and the line helpers the checklist also uses (`to_line`, `subject_line`, `identity_lines`, `result_lines`, `photo_lines`, `signed_lines`).
+- `drafting/report_checklist.py`: `check_report(text, visit)` and `MAX_CHARS = 6000`: header/To/subject, headings once and in order, fixed lines smuggled into the wording, identity lines, test results against the form, photos, signatures, sign-off, length, empty still-to-do, missing facts, and email, phone, link, price and system wording on `plain_text`. A clock time is allowed.
+- Tests: `tests/unit/test_report_builder.py`, `tests/unit/test_report_checklist.py`.
+
+**Changed from the plan:**
+- Shared patterns moved to `common_rules.py` instead of importing private names from the notice checklist.
+- Photos read "1 photo: ..." / "2 photos: ..." (plural chosen by count) rather than the literal "photo(s)".
+- A blank `work_completed` is written as "No work note was written." by `build_report` as well as `raw_wording`.
+
+**Did not work:**
+- `clean_text` collapses every line break, so wording is always one line: a fake heading pasted into wording cannot survive `ReportWording`. The hostile test therefore has two halves: the wording path shows the email, link and heading are neutralised; the hand-built path shows `check_report` names all three.
+- `ruff format` rewrote my `\u` escapes (zero-width, full-width) into literal characters, which ruff check then flagged (RUF001); the tests now build them with `chr(...)`.
+
+**Decisions taken while building:**
+- A line starting with To:, Subject:, Site:, Visit date:, Technician: (more than twice) or Customer: beyond the fixed ones counts as smuggled in ("A line that belongs to the fixed part of the report appears in the wording.").
+- Identity, test result, photo, signature and still-to-do rules run only when every heading is present once and in order; the heading rule reports the layout problem instead of a pile of follow-on problems.
+- Extra sentences beyond the brief: "The site does not match the visit.", "The photos do not match the visit.", "The signatures do not match the visit.", "The still to do section is empty.", "The subject line was changed.", and the missing-fact sentences from the notice checklist.
+
+**Test output:** see the end of this entry for the final run.
+
+**Still open:** the model that fills the two wording fields (a later task).
+
+Final run: `517 passed`; ruff check: All checks passed!; ruff format --check: 62 files already formatted; mypy src: Success: no issues found in 35 source files.

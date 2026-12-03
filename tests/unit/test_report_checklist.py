@@ -119,19 +119,87 @@ async def test_a_heading_inside_the_wording_fails() -> None:
     assert "A section heading appears more than once." in check_report(text, visit)
 
 
-@pytest.mark.parametrize("prefix", ["To:", "Subject:", "Site:", "Visit date:", "Technician:", "Customer:"])
-async def test_a_fixed_line_inside_the_wording_fails(prefix: str) -> None:
-    visit, text = await _with_wording(f"Done.\n{prefix} somebody else")
-    assert "A line that belongs to the fixed part of the report appears in the wording." in check_report(
-        text, visit
+@pytest.mark.parametrize("prefix", ["Customer:", "Site:", "To:", "Technician:"])
+async def test_an_ordinary_note_starting_like_a_fixed_line_passes(prefix: str) -> None:
+    visit, text = await _with_wording(f"{prefix} asked us to check the lobby panel.")
+    assert check_report(text, visit) == []
+
+
+LAYOUT = "The report does not follow the fixed layout."
+
+
+async def test_a_second_line_in_the_work_block_fails() -> None:
+    visit, text = await _base()
+    assert LAYOUT in check_report(
+        text.replace("All zones tested.\n", "All zones tested.\nAnd more.\n"), visit
     )
 
 
-async def test_a_fixed_line_with_a_hidden_character_inside_the_wording_fails() -> None:
-    visit, text = await _with_wording("Done.\n" + chr(0x200B) + "Site: elsewhere")
-    assert "A line that belongs to the fixed part of the report appears in the wording." in check_report(
-        text, visit
+async def test_a_second_line_in_the_still_to_do_block_fails() -> None:
+    visit, text = await _base()
+    assert LAYOUT in check_report(text.replace("detector.\n", "detector.\nAnd more.\n"), visit)
+
+
+async def test_a_forged_result_line_in_the_work_block_fails() -> None:
+    visit, text = await _base()
+    forged = "All zones tested.\nFire Detection and Alarm System - Ground floor lobby: Pass"
+    assert LAYOUT in check_report(text.replace("All zones tested.", forged), visit)
+
+
+@pytest.mark.parametrize(
+    "look_alike", ["TEST RESULTS ", "test results", "TEST" + chr(0x200B) + " RESULTS", "Test Results"]
+)
+async def test_a_heading_look_alike_fails(look_alike: str) -> None:
+    visit, text = await _base()
+    in_work = text.replace("All zones tested.", f"All zones tested.\n{look_alike}")
+    assert any("section" in p for p in check_report(in_work, visit))
+    in_place = text.replace("\nTEST RESULTS\n", f"\n{look_alike}\n")
+    assert any("section" in p for p in check_report(in_place, visit))
+
+
+async def test_a_stray_line_after_the_subject_fails() -> None:
+    visit, text = await _base()
+    assert LAYOUT in check_report(
+        text.replace("\n\nSERVICE REPORT", "\nExtra prose.\n\nSERVICE REPORT"), visit
     )
+
+
+async def test_a_missing_blank_line_between_sections_fails() -> None:
+    visit, text = await _base()
+    assert LAYOUT in check_report(text.replace("detector.\n\nTEST", "detector.\nTEST"), visit)
+
+
+# ----- the wording never states a result -----
+
+CLAIM = "The wording states a test result; results come from the test form only."
+
+
+@pytest.mark.parametrize(
+    "claim", ["Lobby panel: Pass", "lobby panel:pass", "zone 3: NoTest", "zone 3: no test"]
+)
+async def test_a_result_claim_in_the_work_line_fails(claim: str) -> None:
+    visit, text = await _with_wording(claim)
+    assert CLAIM in check_report(text, visit)
+
+
+async def test_a_result_claim_in_the_still_to_do_line_fails() -> None:
+    visit, text = await _with_wording("Done.", "zone 3: FAIL")
+    assert CLAIM in check_report(text, visit)
+
+
+@pytest.mark.parametrize("prose", ["Zone 3 detector failed and was replaced.", "All zones passed."])
+async def test_prose_about_results_is_not_checked_by_code(prose: str) -> None:
+    visit, text = await _with_wording(prose)
+    assert check_report(text, visit) == []
+
+
+# ----- the visit day -----
+
+
+async def test_a_missing_visit_day_is_a_problem_and_never_raises() -> None:
+    visit, text = await _base()
+    problems = check_report(text, replace(visit, visit_day=None))  # type: ignore[arg-type]
+    assert "The visit day is not known." in problems
 
 
 # ----- rule 2: the identity lines -----
@@ -325,7 +393,10 @@ async def test_wording_neutralises_the_email_the_link_and_the_fake_section() -> 
     wording = ReportWording(work_completed=HOSTILE, still_to_do="")
     assert "[email removed]" in wording.work_completed and "[link removed]" in wording.work_completed
     assert "\n" not in wording.work_completed  # no line of its own, so no fake heading
-    assert check_report(build_report(visit, wording), visit) == []
+    # the flattened text still says "All: Pass", which the wording rule refuses
+    assert check_report(build_report(visit, wording), visit) == [
+        "The wording states a test result; results come from the test form only."
+    ]
 
 
 async def test_a_hostile_report_built_by_hand_is_named_in_full() -> None:

@@ -279,3 +279,6 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Still open:** the model that fills the two wording fields (a later task).
 
 Final run: `517 passed`; ruff check: All checks passed!; ruff format --check: 62 files already formatted; mypy src: Success: no issues found in 35 source files.
+
+**Fix round 1 (review):** the whole report is now checked line for line against the skeleton `build_report` writes (only the two wording lines are free); heading look-alikes (trailing space, case, hidden character) are refused; wording may not state a result after a colon ("Lobby panel: Pass"); the "fixed line inside the wording" rule was dropped as redundant and wrong for ordinary notes; a missing visit day is a problem and never raises. RED was 19 failed, 73 passed; GREEN `531 passed`, ruff and mypy clean.
+**Still open (from the fix):** prose in the wording that contradicts the form ("all tests passed" when one failed) is not checked by code; it is left to the writer's instructions, the failed-test warning on the card and staff approval.

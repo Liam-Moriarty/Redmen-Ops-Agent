@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from redmen_ops.domain.visit import Visit
@@ -13,6 +14,8 @@ from redmen_ops.drafting.report_builder import (
     H_STILL,
     H_TESTS,
     H_WORK,
+    ReportWording,
+    build_report,
     identity_lines,
     photo_lines,
     result_lines,
@@ -28,8 +31,8 @@ MAX_CHARS = 6000
 
 _ALWAYS = (H_REPORT, H_WORK, H_STILL, H_PHOTOS, H_SIGNED)
 _ALL_HEADINGS = (HEADER, H_REPORT, H_WORK, H_STILL, H_TESTS, H_PHOTOS, H_SIGNED)
-# How many lines of each kind the fixed parts of a report hold; one more is smuggled in.
-_FIXED_PREFIXES = {"To:": 1, "Subject:": 1, "Site:": 1, "Visit date:": 1, "Technician:": 2, "Customer:": 1}
+_RESULT_CLAIM = re.compile(r":\s*(?:pass|fail|notest|no test)\b", re.IGNORECASE)
+_LAYOUT_PROBLEM = "The report does not follow the fixed layout."
 _SIGN_OFF_LINES = SIGN_OFF.split("\n")
 
 Rule = Callable[[str, Visit], list[str]]
@@ -90,11 +93,52 @@ def _sound_layout(lines: list[str], visit: Visit) -> bool:
     return positions == sorted(positions)
 
 
-def _fixed_lines_in_wording(text: str, visit: Visit) -> list[str]:
-    plain_lines = [line.lstrip() for line in plain_text(text).split("\n")]
-    for prefix, allowed in _FIXED_PREFIXES.items():
-        if sum(1 for line in plain_lines if line.startswith(prefix)) > allowed:
-            return ["A line that belongs to the fixed part of the report appears in the wording."]
+def _expected_lines(visit: Visit) -> list[str] | None:
+    """The report as `build_report` writes it, with the two wording lines as "W" and "S"."""
+    if visit.visit_day is None:
+        return None
+    return build_report(visit, ReportWording(work_completed="W", still_to_do="S")).split("\n")
+
+
+def _free_positions(expected: list[str]) -> tuple[int, int]:
+    return expected.index(H_WORK) + 1, expected.index(H_STILL) + 1
+
+
+def _heading_look_alikes(text: str, visit: Visit) -> list[str]:
+    """A line that reads as a heading (case, spaces or hidden characters aside) but is not one exactly.
+
+    An exact heading in the wrong place is reported by the heading and layout rules.
+    """
+    for line in text.split("\n"):
+        if line not in _ALL_HEADINGS and plain_text(line).strip().upper() in _ALL_HEADINGS:
+            return ["A section heading was changed or sits where it does not belong."]
+    return []
+
+
+def _shape_matches(lines: list[str], visit: Visit) -> bool:
+    """Line for line the skeleton `build_report` writes; only the two wording lines are free."""
+    expected = _expected_lines(visit)
+    if expected is None:
+        return True
+    free = _free_positions(expected)
+    if len(lines) != len(expected):
+        return False
+    return all(i in free or a == b for i, (a, b) in enumerate(zip(lines, expected, strict=True)))
+
+
+def _wording_claims(lines: list[str], visit: Visit) -> list[str]:
+    """The wording must not state a result: results come from the test form.
+
+    Only a result token after a colon is checked. Prose such as "all tests passed" is not checked by code;
+    that is left to the writer's instructions, the failed-test warning on the card and staff approval.
+    """
+    start = lines.index(H_WORK) + 1
+    stop = lines.index(H_STILL)
+    still_start = stop + 1
+    still_stop = next((i for i in range(still_start, len(lines)) if lines[i] in _ALL_HEADINGS), len(lines))
+    wording = plain_text("\n".join(lines[start:stop] + lines[still_start:still_stop]))
+    if _RESULT_CLAIM.search(wording):
+        return ["The wording states a test result; results come from the test form only."]
     return []
 
 
@@ -151,7 +195,10 @@ def _facts_known(text: str, visit: Visit) -> list[str]:
         (visit.contact_name, "The contact's name is not known."),
         (visit.site_name, "The site name is not known."),
     ]
-    return [sentence for value, sentence in needed if not value.strip()]
+    problems = [sentence for value, sentence in needed if not value.strip()]
+    if visit.visit_day is None:
+        problems.append("The visit day is not known.")
+    return problems
 
 
 def _contact_details(text: str, visit: Visit) -> list[str]:
@@ -176,7 +223,7 @@ def _system_wording(text: str, visit: Visit) -> list[str]:
 
 
 # Positional rules see the exact text. A clock time is allowed: a report may say when work was done.
-EXACT_RULES: tuple[Rule, ...] = (_top_lines, _headings, _sign_off, _length, _fixed_lines_in_wording)
+EXACT_RULES: tuple[Rule, ...] = (_top_lines, _heading_look_alikes, _headings, _sign_off, _length)
 # These need every heading in place; they run on the lines of the exact text.
 LAYOUT_RULES: tuple[Callable[[list[str], Visit], list[str]], ...] = (
     _details,
@@ -193,7 +240,16 @@ def check_report(text: str, visit: Visit) -> list[str]:
     """Problems in plain words; an empty list means the report passes."""
     lines = text.split("\n")
     plain = plain_text(text)
-    problems = [p for rule in EXACT_RULES for p in rule(text, visit)]
+    day_known = visit.visit_day is not None  # without it the expected lines cannot be written
+    exact = EXACT_RULES if day_known else tuple(r for r in EXACT_RULES if r is not _top_lines)
+    problems = [p for rule in exact for p in rule(text, visit)]
     if _sound_layout(lines, visit):
-        problems += [p for rule in LAYOUT_RULES for p in rule(lines, visit)]
+        if day_known:
+            problems += [p for rule in LAYOUT_RULES for p in rule(lines, visit)]
+        # anything else that differs from the skeleton (an extra line, a missing blank line) is named here
+        if day_known and not problems and not _shape_matches(lines, visit):
+            problems.append(_LAYOUT_PROBLEM)
+        problems += _wording_claims(lines, visit)
+    elif day_known and not problems and not _shape_matches(lines, visit):
+        problems.append(_LAYOUT_PROBLEM)
     return problems + [p for rule in CONTENT_RULES for p in rule(plain, visit)]

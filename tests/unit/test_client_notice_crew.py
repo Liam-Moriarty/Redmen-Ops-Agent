@@ -151,6 +151,7 @@ async def test_an_old_travelling_status_gives_no_on_the_way_draft_and_an_info_ca
     deps = deps_at("09:50")
     result, cards = await run("48215:on_the_way", deps)
     assert result.outcome == "done" and deps.ledger.latest_draft(48215, "on_the_way") is None
+    assert result.why == 'No "on the way" email was drafted: the status is too old.'
     assert len(cards) == 1 and cards[0]["id"] == "info-48215" and cards[0]["icon"] == "info"
     assert cards[0]["title"].startswith('No "on the way" email: ')
     assert facts_of(cards[0])["Why"] == (
@@ -197,6 +198,18 @@ async def test_a_moved_visit_names_both_days() -> None:
     old = first.ledger.first_seen_day(48217, date(2027, 1, 11))
     assert old != date(2027, 1, 11)
     assert format_day(old) in text
+
+
+@pytest.mark.parametrize("job", ["48213:visit_moved:2027-03-03", "48217:visit_moved:2027-03-03"])
+async def test_a_moved_day_that_is_not_the_visits_day_gives_done_and_no_card(job: str) -> None:
+    first = deps_at("07:00")
+    await detect_events(first)
+    later = deps_at("10:30", ledger=first.ledger)
+    result, cards = await run(job, later)
+    assert result.outcome == "done" and result.why == "The visit is not booked for that day." and cards == []
+    sid = int(job.split(":")[0])
+    assert later.ledger.latest_draft(sid, "visit_moved") is None
+    assert not later.ledger.is_claimed(sid, "visit_moved")
 
 
 async def test_a_visit_that_did_not_move_gives_done_and_no_card() -> None:
@@ -479,6 +492,7 @@ async def test_no_on_the_way_draft_after_the_technician_stopped() -> None:
     deps = deps_at("10:30")
     result, cards = await run("48214:on_the_way", deps)
     assert result.outcome == "done" and deps.ledger.latest_draft(48214, "on_the_way") is None
+    assert result.why == 'No "on the way" email was drafted: the technician is no longer on the way.'
     assert len(cards) == 1 and cards[0]["id"] == "info-48214"
     assert cards[0]["title"].startswith('No "on the way" email: ')
     assert facts_of(cards[0])["Why"] == "The technician set off at 07:50 and is no longer on the way."

@@ -142,7 +142,8 @@ async def run(job: CrewJob) -> CrewResult:
                     claimed = (deps, sid, kind.value)  # given back unless the card is posted
                     info_card(visit, f'No "on the way" email: {visit.site_name}', why)
                     claimed = None
-                return CrewResult("done", 'No "on the way" email was drafted: the status is too old.')
+                reason = "the technician is no longer on the way" if stopped else "the status is too old"
+                return CrewResult("done", f'No "on the way" email was drafted: {reason}.')
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", 'The "on the way" email for this visit was already drafted.')
             claimed = (deps, sid, kind.value)
@@ -160,8 +161,10 @@ async def run(job: CrewJob) -> CrewResult:
             done_text = 'A "no longer on the way" email is ready to check.'
         else:
             new_day = ref.day
+            if new_day != visit.visit_day:  # the day in a reference is checked against Simpro, not trusted
+                return CrewResult("done", "The visit is not booked for that day.")
             old_day = deps.ledger.first_seen_day(sid, visit.visit_day)
-            if new_day is None or old_day == new_day:
+            if old_day == new_day:
                 return CrewResult("done", "The visit day did not change.")
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", 'The "visit moved" email for this visit was already drafted.')

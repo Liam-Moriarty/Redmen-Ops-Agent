@@ -37,7 +37,7 @@ def read_anchor(directory: Path) -> date | None:
         return date.fromisoformat(text)
     except ValueError:
         raise ValueError(
-            "The made-up day file is not a date. Remove the data volume (docker compose down -v), start again."
+            "The made-up day file is not a date. Remove the data volume: docker compose down -v."
         ) from None
 
 

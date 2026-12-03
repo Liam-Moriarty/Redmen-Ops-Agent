@@ -13,7 +13,7 @@ You must never change a name, a date or a test result. You only judge; you do no
 Check that the report:
 - keeps every heading, once, in the same order
 - states test results only as the facts give them
-- says nothing that is not in the facts or the work note
+- says nothing that is not in the facts or already in the draft's own wording of the work done
 - reads as plain, polite English for a client
 
 Answer in exactly this form and nothing else:

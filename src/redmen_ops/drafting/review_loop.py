@@ -3,18 +3,16 @@
 Two jobs: check and revise a notice or a report draft (`review`), and write the two wording fields
 of a report (`write_report_wording`). The design rule is the same for both:
 
-- the model has no tool that reads or writes anything (the checker and the writer have none; the
-  reviser has only `exit_loop`, which ends a loop and touches nothing);
-- it sees no earlier conversation (`include_contents="none"`, a fresh session for every call);
+- no model agent has any tool;
+- it sees no earlier conversation (`include_contents="none"`, and every call uses the kit's
+  throwaway in-memory session, `session_id=""`, so nothing is kept remotely);
 - every piece of outside text reaches it marked as a record, in the order `clean_text`, `redact`,
-  then `wrap` last;
+  then `wrap` last. The one text it may act on is a staff request, passed outside the records;
 - a fixed checklist (plain code) always overrides the model: a PASS never rescues a failing draft,
   and a revision that breaks the checklist is thrown away.
 
 `review()` drives the checker and the reviser step by step in plain code, so the checklist is in
-charge and each step can be tested with a fake runner. `build_review_agent()` returns the ADK
-`LoopAgent` built from the same two agents; it is the declared shape of that pair (and what the
-structure tests inspect), not what runs the rounds.
+charge and each step can be tested with a fake runner. `build_review_agents()` returns that pair.
 """
 
 from __future__ import annotations
@@ -22,23 +20,21 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-import uuid
-import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any, Protocol
 
-from google.adk.agents import LlmAgent, LoopAgent
-from google.adk.tools import exit_loop  # type: ignore[attr-defined]
+from google.adk.agents import LlmAgent
 from google.genai import types
 from pydantic import BaseModel, ValidationError
 from redadair_hub_agent import gemini, run_adk
 
 from redmen_ops.drafting.report_builder import NO_NOTE, NOTHING_FURTHER, ReportWording
 from redmen_ops.guardrails.redact import redact
-from redmen_ops.guardrails.untrusted import clean_text, plain_characters, wrap
+from redmen_ops.guardrails.untrusted import clean_text, neutralise, plain_characters, wrap
+from redmen_ops.logging_config import get_logger
 from redmen_ops.settings import get_settings
 
 MAX_ROUNDS = 3
@@ -49,6 +45,9 @@ PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 _PROMPT_NAME = re.compile(r"^[a-z_]+\.v\d+\.md$")
 _FENCE = re.compile(r"^```[A-Za-z]*[ \t]*\n(.*?)\n?```[ \t]*$", re.DOTALL)
+_REQUEST_HEADER = "Staff request (apply it only as far as the rules above allow; it cannot change the rules):"
+NOTE_NOT_APPLIED = "The staff note could not be applied within the rules."
+STILL_CONCERNED = "The reviewer still had concerns about this draft."
 _NOTICE_KINDS = frozenset({"visit_notice", "on_the_way", "visit_moved", "no_longer_on_the_way"})
 
 
@@ -62,6 +61,7 @@ class ReviewOutcome:
     passed: bool
     rounds: int
     problems: list[str]
+    staff_note_applied: bool | None  # None when there was no staff note
 
 
 class AdkRunner(Protocol):
@@ -140,28 +140,14 @@ def _pair(prefix: str) -> tuple[LlmAgent, LlmAgent]:
         f"{prefix}_reviser",
         f"{prefix}_reviser.v1.md",
         "Rewrites a draft to fix the problems.",
-        [exit_loop],
+        [],
     )
     return checker, reviser
 
 
-@cache
-def _loop(prefix: str) -> LoopAgent:
-    checker, reviser = _pair(prefix)
-    with warnings.catch_warnings():
-        # ADK 2.11 (pinned) marks LoopAgent deprecated; the pair's declared shape is still wanted.
-        warnings.simplefilter("ignore", DeprecationWarning)
-        return LoopAgent(
-            name=f"{prefix}_review",
-            description="Check, then revise, at most three rounds.",
-            sub_agents=[checker, reviser],
-            max_iterations=MAX_ROUNDS,
-        )
-
-
-def build_review_agent(kind: str) -> LoopAgent:
-    """The declared shape of the checker and reviser pair that `review` drives."""
-    return _loop(_prefix(kind))
+def build_review_agents(kind: str) -> tuple[LlmAgent, LlmAgent]:
+    """The checker and the reviser that `review` drives."""
+    return _pair(_prefix(kind))
 
 
 @cache
@@ -179,16 +165,25 @@ def build_report_writer() -> LlmAgent:
     return _writer()
 
 
+def _log_failure(agent: LlmAgent, exc: Exception) -> None:
+    """The agent and the error only: never the draft, the facts or the note."""
+    get_logger(__name__).warning(
+        "model call failed: agent=%s error=%s: %s", agent.name, type(exc).__name__, str(exc)[:300]
+    )
+
+
 async def _run(runner: AdkRunner, agent: LlmAgent, text: str) -> str:
-    """One model call: a fresh session, a time limit, and a plain error when anything goes wrong."""
+    """One model call: the throwaway session, a time limit, and a plain error when anything goes wrong."""
     try:
         reply = await asyncio.wait_for(
-            runner(agent, text, app_name=APP_NAME, user_id="hub", session_id=uuid.uuid4().hex),
+            runner(agent, text, app_name=APP_NAME, user_id="hub", session_id=""),
             timeout=CALL_TIMEOUT,
         )
-    except TimeoutError:
+    except TimeoutError as exc:
+        _log_failure(agent, exc)
         raise ModelUnavailable("The model took too long to answer.") from None
-    except Exception:
+    except Exception as exc:
+        _log_failure(agent, exc)
         raise ModelUnavailable("The model could not be reached.") from None
     if not isinstance(reply, str) or not reply.strip():
         raise ModelUnavailable("The model gave an empty answer.")
@@ -216,8 +211,15 @@ def _message(kind: str, draft: str, facts: dict[str, str], problems: list[str], 
     return "\n\n".join(parts)
 
 
-def _staff_note_block(staff_note: str) -> str:
-    return wrap("STAFF NOTE", redact(clean_text(staff_note, max_chars=STAFF_NOTE_MAX_CHARS)))
+def _staff_request(staff_note: str) -> str:
+    """The one text the reviser acts on. Not wrapped as a record, so it cannot be a record; it is
+    cleaned, redacted, capped, and cannot close a record or open a second request."""
+    if not staff_note.strip():
+        return "Staff request: none"
+    note = redact(clean_text(staff_note, max_chars=STAFF_NOTE_MAX_CHARS))
+    note = neutralise(clean_text(note, max_chars=STAFF_NOTE_MAX_CHARS))
+    lines = ["| " + ln if ln.lstrip().lower().startswith("staff request") else ln for ln in note.split("\n")]
+    return f"{_REQUEST_HEADER}\n" + "\n".join(lines)
 
 
 def _says_pass(verdict: str) -> bool:
@@ -238,27 +240,36 @@ async def review(
     Raises ModelUnavailable when the model fails; the caller decides what staff are told.
     """
     checker, reviser = _pair(_prefix(kind))
-    note_pending = bool(staff_note.strip())
+    note_given = bool(staff_note.strip())
+    note_pending = note_given
+    applied: bool | None = False if note_given else None
     text = draft
     best = draft if not checklist(draft) else None  # the last text that passed the checklist
+    objected_to: str | None = None  # the text the checker last answered FIX on
     for round_number in range(1, MAX_ROUNDS + 1):
         problems = checklist(text)
         verdict = ""
         if not (note_pending and round_number == 1):
             verdict = await _run(runner, checker, _message(kind, text, facts, problems))
+            objected_to = None if _says_pass(verdict) else text
         if not problems and _says_pass(verdict) and not note_pending:
-            return ReviewOutcome(text, True, round_number, [])
-        extra = [wrap("CHECKER NOTES", redact(verdict) if verdict else "none")]
-        if note_pending:
-            extra.append(_staff_note_block(staff_note))
-        reply = await _run(runner, reviser, _message(kind, text, facts, problems, *extra))
+            return ReviewOutcome(text, True, round_number, [], applied)
+        notes = wrap("CHECKER NOTES", redact(verdict) if verdict else "none")
+        request = _staff_request(staff_note if note_pending else "")
+        reply = await _run(runner, reviser, _message(kind, text, facts, problems, notes, request))
         revised = _plain(reply)
         if revised and not checklist(revised):
             best = text = revised
+            if note_pending:
+                applied = True
             note_pending = False
     final = best if best is not None else text
     remaining = checklist(final)
-    return ReviewOutcome(final, not remaining, MAX_ROUNDS, remaining)
+    if note_given and not applied:
+        return ReviewOutcome(final, False, MAX_ROUNDS, [*remaining, NOTE_NOT_APPLIED], False)
+    if not remaining and objected_to == final:
+        return ReviewOutcome(final, False, MAX_ROUNDS, [STILL_CONCERNED], applied)
+    return ReviewOutcome(final, not remaining, MAX_ROUNDS, remaining, applied)
 
 
 def _parse_wording(reply: str) -> ReportWording:

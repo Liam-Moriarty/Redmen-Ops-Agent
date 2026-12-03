@@ -89,14 +89,17 @@ def clean_text(raw: str, max_chars: int = 2000) -> str:
     return head[:cut].rstrip() if cut > 0 else head  # a single word longer than the limit is cut hard
 
 
+def neutralise(text: str) -> str:
+    """Hidden characters gone, line breaks kept, and no run of two or more brackets left."""
+    plain = plain_characters(unicodedata.normalize("NFKC", text), keep_newlines=True)
+    return _BRACKET_RUN.sub(lambda m: " ".join(m.group()), plain)
+
+
 def wrap(label: str, text: str) -> str:
     """Mark `text` as a record. `label` is written by the developer: upper-case words only."""
     if not _LABEL.fullmatch(label):
         raise ValueError("the label must be upper-case words")
-    plain = plain_characters(unicodedata.normalize("NFKC", text), keep_newlines=True)
-    spaced = _BRACKET_RUN.sub(
-        lambda m: " ".join(m.group()), plain
-    )  # every run of 2+ brackets: no "<<<" or ">>>" left
+    spaced = neutralise(text)
     safe = "\n".join(
         "| " + line if _CLOSING_LOOKALIKE.fullmatch(line) else line for line in spaced.split("\n")
     )

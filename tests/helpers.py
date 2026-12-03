@@ -1,5 +1,7 @@
 """Shared test helpers. Import with `from helpers import deps_at`."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 from tempfile import mkdtemp
@@ -52,6 +54,17 @@ def deps_at(hhmm: str, ledger: Ledger | None = None, day: date = BASE_DAY) -> De
         clock=clock,
         rules=load_rules(),
     )
+
+
+@contextmanager
+def hub_collection() -> Iterator[_Out]:
+    """Open the kit's collection as the Hub does for one message; `.crew_requests` holds what was asked."""
+    out = _Out()
+    token = _OUT.set(out)
+    try:
+        yield out
+    finally:
+        _OUT.reset(token)
 
 
 async def run_decision(fn: Any, decision: Decision, deps: Deps) -> tuple[CrewResult, list[dict[str, Any]]]:

@@ -3,7 +3,9 @@ name: redmen-ops
 services:
   redmen-ops:
     build: .
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false  # a fresh clone or CI has no .env; the service itself refuses to start without its key
     ports:
       - "127.0.0.1:8030:8030"
     read_only: true

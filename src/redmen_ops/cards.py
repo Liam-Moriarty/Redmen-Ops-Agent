@@ -164,6 +164,22 @@ def missing_card(visit: Visit, missing: list[str]) -> None:
     )
 
 
+def return_visit_card(visit: Visit, reason: str) -> None:
+    """Replaces the "something is missing" card (same id) once staff say a return visit is needed."""
+    sid = visit.schedule.id
+    _post(
+        title=f"Return visit needed: {visit.site_name}",
+        card_id=f"check-{sid}",
+        job=str(sid),
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact("Why", reason),
+            _fact("Next", "No report was drafted. Book the return visit in Simpro as usual."),
+        ],
+        icon="done",
+    )
+
+
 def stopped_card(title: str, why: str, job: str) -> None:
     schedule = job.split(":")[0]
     card_id = f"stopped-{schedule}" if schedule.isdigit() else ""

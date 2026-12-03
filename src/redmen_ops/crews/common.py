@@ -1,0 +1,116 @@
+"""What the crews that draft for staff share: reading a card id, naming who answered, logging a failure
+without contact details, and the three answers every draft card has (good, changes, not needed)."""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Awaitable, Callable, Sequence
+from typing import Any
+
+from redadair_hub_agent import CrewResult, Decision
+
+from redmen_ops.cards import closed_card, draft_card
+from redmen_ops.deps import Deps, get_deps
+from redmen_ops.domain.job_ref import DraftKind
+from redmen_ops.domain.visit import Visit
+from redmen_ops.drafting.review_loop import ReviewOutcome
+from redmen_ops.guardrails.redact import redact
+from redmen_ops.guardrails.untrusted import clean_text
+from redmen_ops.store.ledger import Draft
+
+WHO_MAX = 80
+NOTE_MAX = 600
+ANSWER_FAILED = "Something went wrong with this answer. Nothing was changed."
+
+LoadVisit = Callable[[Deps, int], Awaitable[Visit | None]]
+OnChanges = Callable[[Decision, Deps, Draft], Awaitable[CrewResult]]
+
+
+def match_card(pattern: re.Pattern[str], card: object) -> re.Match[str] | None:
+    return pattern.fullmatch(card) if isinstance(card, str) else None
+
+
+def who_name(d: Decision) -> str:
+    name = d.who.get("name", "staff") if isinstance(d.who, dict) else "staff"
+    return str(name)[:WHO_MAX] or "staff"
+
+
+def raw_note(d: Decision) -> str:
+    return str((d.value or {}).get("note", ""))
+
+
+def cleaned_note(d: Decision) -> str:
+    """The staff note as it may be shown on a card: cleaned, then stripped of contact details."""
+    return redact(clean_text(raw_note(d), NOTE_MAX)).strip()
+
+
+def log_failure(log: logging.Logger, what: str, error: Exception) -> None:
+    log.error("%s failed: %s: %s", what, type(error).__name__, redact(str(error))[:300])
+
+
+def post_revision(
+    deps: Deps,
+    visit: Visit,
+    kind: DraftKind,
+    outcome: ReviewOutcome,
+    extra_facts: Sequence[dict[str, Any]],
+) -> CrewResult:
+    """Save the reviewed text as a new waiting draft and post it under the same card id."""
+    draft_id = deps.ledger.save_draft(
+        visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems
+    )
+    applied = outcome.staff_note_applied is True
+    note_fact = (
+        {"label": "Staff note", "value": "Applied", "tone": "info"}
+        if applied
+        else {"label": "Staff note", "value": "Could not be applied within the rules", "tone": "warn"}
+    )
+    draft_card(
+        visit, kind, draft_id, outcome.text, outcome.passed, outcome.problems, [*extra_facts, note_fact]
+    )
+    if applied:
+        return CrewResult("needs_a_person", "The draft was changed. Please check it again.")
+    return CrewResult(
+        "needs_a_person", "The note could not be applied within the rules. The draft is unchanged."
+    )
+
+
+async def answer_draft(
+    d: Decision,
+    kind: DraftKind,
+    sid: int,
+    *,
+    load_visit: LoadVisit,
+    next_text: str,
+    on_changes: OnChanges,
+    log: logging.Logger,
+    label: str,
+) -> CrewResult:
+    """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered."""
+    try:
+        deps = get_deps()
+        draft = deps.ledger.latest_draft(sid, kind.value)
+        if draft is None:
+            return CrewResult("failed", "That draft no longer exists.")
+        if draft.status != "waiting":
+            return CrewResult("done", "This draft was already closed.")
+        who = who_name(d)
+        if d.decision == "good":
+            deps.ledger.set_draft_status(draft.id, "good", who)
+            visit = await load_visit(deps, sid)
+            if visit is not None:
+                closed_card(visit, kind, "Approved", "Next", next_text, draft.text)
+            return CrewResult("done", "Marked as good. Staff send it by hand.")
+        if d.decision == "not_needed":
+            deps.ledger.set_draft_status(draft.id, "not_needed", who)
+            visit = await load_visit(deps, sid)
+            if visit is not None:
+                closed_card(visit, kind, "Not needed", "Why", cleaned_note(d) or "No reason given")
+            return CrewResult("done", "Closed as not needed.")
+        if d.decision == "changes":
+            return await on_changes(d, deps, draft)
+        return CrewResult("done", "Noted.")
+    except Exception as error:
+        log_failure(log, label, error)
+        return CrewResult("failed", ANSWER_FAILED)

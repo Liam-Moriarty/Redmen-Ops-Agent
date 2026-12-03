@@ -12,16 +12,15 @@ from typing import Any
 
 from redadair_hub_agent import CrewJob, CrewResult, Decision, run_adk, step
 
-from redmen_ops.cards import closed_card, draft_card, info_card, stopped_card
+from redmen_ops.cards import draft_card, info_card, stopped_card
 from redmen_ops.clock import SYDNEY
+from redmen_ops.crews.common import answer_draft, log_failure, match_card, post_revision, raw_note
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import BadJobRef, DraftKind, EventKind, JobRef
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_checklist import check_notice
 from redmen_ops.drafting.notice_templates import first_draft, notice_facts
 from redmen_ops.drafting.review_loop import AdkRunner, ModelUnavailable, review
-from redmen_ops.guardrails.redact import redact
-from redmen_ops.guardrails.untrusted import clean_text
 from redmen_ops.logging_config import get_logger
 from redmen_ops.store.ledger import Draft
 from redmen_ops.watch.assemble import assemble_visit
@@ -38,8 +37,6 @@ KINDS = frozenset(
     }
 )
 _CARD = re.compile(r"(visit_notice|on_the_way|no_longer_on_the_way|visit_moved)-(\d{1,10})")
-_WHO_MAX = 80
-_NOTE_MAX = 600
 NO_EMAIL_CHECK = {
     "label": "Check",
     "value": "No email address on file for the site contact",
@@ -178,16 +175,11 @@ async def run(job: CrewJob) -> CrewResult:
         claimed = None
         return CrewResult("needs_a_person", done_text, fingerprint=job.job)
     except Exception as error:
-        log.error("client notice failed: %s: %s", type(error).__name__, redact(str(error))[:300])
+        log_failure(log, "client notice", error)
         return CrewResult("failed", _FAILED)
     finally:
         if claimed is not None:  # also on cancellation: nothing was posted, so let a later look retry
             claimed[0].ledger.release(claimed[1], claimed[2])
-
-
-def _who(d: Decision) -> str:
-    name = d.who.get("name", "staff") if isinstance(d.who, dict) else "staff"
-    return str(name)[:_WHO_MAX] or "staff"
 
 
 def _days(deps: Deps, visit: Visit, kind: DraftKind) -> tuple[date | None, date | None]:
@@ -197,48 +189,28 @@ def _days(deps: Deps, visit: Visit, kind: DraftKind) -> tuple[date | None, date 
 
 
 async def on_decision(d: Decision) -> CrewResult:
-    match = _CARD.fullmatch(d.card) if isinstance(d.card, str) else None
+    match = match_card(_CARD, d.card)
     if match is None:
         return CrewResult("failed", "That card is not one of this crew's drafts.")
     kind, sid = DraftKind(match.group(1)), int(match.group(2))
-    try:
-        deps = get_deps()
-        draft = deps.ledger.latest_draft(sid, kind.value)
-        if draft is None:
-            return CrewResult("failed", "That draft no longer exists.")
-        if draft.status != "waiting":
-            return CrewResult("done", "This draft was already closed.")
-        who = _who(d)
-        if d.decision == "good":
-            deps.ledger.set_draft_status(draft.id, "good", who)
-            visit = await assemble_visit(sid, deps)
-            if visit is not None:
-                closed_card(
-                    visit,
-                    kind,
-                    "Approved",
-                    "Next",
-                    "Staff send this email by hand. Nothing was sent by Redmen Ops.",
-                    draft.text,
-                )
-            return CrewResult("done", "Marked as good. Staff send it by hand.")
-        if d.decision == "not_needed":
-            deps.ledger.set_draft_status(draft.id, "not_needed", who)
-            visit = await assemble_visit(sid, deps)
-            if visit is not None:
-                reason = redact(clean_text(str((d.value or {}).get("note", "")), _NOTE_MAX)).strip()
-                closed_card(visit, kind, "Not needed", "Why", reason or "No reason given")
-            return CrewResult("done", "Closed as not needed.")
-        if d.decision == "changes":
-            return await _changes(d, deps, kind, sid, draft)
-        return CrewResult("done", "Noted.")
-    except Exception as error:
-        log.error("client notice decision failed: %s: %s", type(error).__name__, redact(str(error))[:300])
-        return CrewResult("failed", "Something went wrong with this answer. Nothing was changed.")
+
+    async def on_changes(d: Decision, deps: Deps, draft: Draft) -> CrewResult:
+        return await _changes(d, deps, kind, sid, draft)
+
+    return await answer_draft(
+        d,
+        kind,
+        sid,
+        load_visit=lambda deps, sid: assemble_visit(sid, deps),
+        next_text="Staff send this email by hand. Nothing was sent by Redmen Ops.",
+        on_changes=on_changes,
+        log=log,
+        label="client notice decision",
+    )
 
 
 async def _changes(d: Decision, deps: Deps, kind: DraftKind, sid: int, draft: Draft) -> CrewResult:
-    note = str((d.value or {}).get("note", ""))
+    note = raw_note(d)
     if not note.strip():
         return CrewResult("failed", "Please say what should change.")
     visit = await assemble_visit(sid, deps)
@@ -260,17 +232,4 @@ async def _changes(d: Decision, deps: Deps, kind: DraftKind, sid: int, draft: Dr
         return CrewResult(
             "failed", "The wording could not be changed just now. The earlier draft is unchanged."
         )
-    draft_id = deps.ledger.save_draft(sid, kind.value, outcome.text, outcome.passed, outcome.problems)
-    applied = outcome.staff_note_applied is True
-    note_fact = (
-        {"label": "Staff note", "value": "Applied", "tone": "info"}
-        if applied
-        else {"label": "Staff note", "value": "Could not be applied within the rules", "tone": "warn"}
-    )
-    extra = [*_extra_facts(visit), note_fact]
-    draft_card(visit, kind, draft_id, outcome.text, outcome.passed, outcome.problems, extra)
-    if applied:
-        return CrewResult("needs_a_person", "The draft was changed. Please check it again.")
-    return CrewResult(
-        "needs_a_person", "The note could not be applied within the rules. The draft is unchanged."
-    )
+    return post_revision(deps, visit, kind, outcome, _extra_facts(visit))

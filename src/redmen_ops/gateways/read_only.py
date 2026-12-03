@@ -3,7 +3,8 @@
 Three layers, all checked before a request reaches the network:
 - the method must be GET (HEAD included in the refusals);
 - the path must match one pattern of READ_ROUTES completely, with no way to hide anything in it;
-- `columns` may only name fields of the record that route returns.
+- `columns` is required and may only name fields of the record that route returns;
+- query parameter names and method-override headers are allow-listed too.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ _ROUTES: tuple[tuple[str, str, type[m._Record]], ...] = (
     ("job_work_orders", _PREFIX + r"jobWorkOrders/", m.WorkOrder),
 )
 
-READ_ROUTES: tuple[re.Pattern[str], ...] = tuple(re.compile(pattern) for _, pattern, _ in _ROUTES)
+READ_ROUTES: tuple[re.Pattern[str], ...] = tuple(re.compile(pattern, re.ASCII) for _, pattern, _ in _ROUTES)
 _ROUTE_NAMES: tuple[str, ...] = tuple(name for name, _, _ in _ROUTES)
 
 ALLOWED_COLUMNS: dict[str, frozenset[str]] = {}
@@ -48,6 +49,9 @@ for _name, _, _model in _ROUTES:
 # Anything outside printable ASCII, and the characters that can change what a path means.
 _FORBIDDEN_CHARS = re.compile(r"[^\x21-\x7e]|[?#%\\]")
 
+_PLAIN_QUERY_NAMES = frozenset({"columns", "page", "pageSize", "orderby"})
+_OVERRIDE_HEADERS = ("x-http-method-override", "x-http-method", "x-method-override")
+
 
 def _route_of(path: str) -> str:
     for name, pattern in zip(_ROUTE_NAMES, READ_ROUTES, strict=True):
@@ -56,23 +60,33 @@ def _route_of(path: str) -> str:
     raise WriteRefused("that route is not on the list of reads")
 
 
-def check_request(method: str, path: str, columns: str | None) -> None:
-    """Pass silently for an allowed read, raise WriteRefused for anything else.
-
-    `path` is a path only (no query, no host). `columns` is the raw `columns=` value, or None (the default
-    columns)."""
-    if not isinstance(method, str) or method.upper() != "GET":
-        raise WriteRefused("only GET is allowed")
+def _check_plain_path(path: str) -> None:
     if _FORBIDDEN_CHARS.search(path) or "//" in path or not path.startswith("/"):
         raise WriteRefused("the path is not a plain path")
     if any(part in {".", ".."} for part in path.split("/")):
         raise WriteRefused("the path climbs or loops")
+
+
+def check_query_names(path: str, names: list[str]) -> None:
+    """Refuse a query parameter that is not paging, sorting, `columns` or a filter on an allowed field."""
+    allowed = _PLAIN_QUERY_NAMES | ALLOWED_COLUMNS[_route_of(path)]
+    if not set(names) <= allowed:
+        raise WriteRefused("a query parameter is not on the list")
+
+
+def check_request(method: str, path: str, columns: str | None) -> None:
+    """Pass silently for an allowed read, raise WriteRefused for anything else.
+
+    `path` is a path only (no query, no host). `columns` is the raw `columns=` value, (required)."""
+    if not isinstance(method, str) or method.upper() != "GET":
+        raise WriteRefused("only GET is allowed")
+    _check_plain_path(path)
     route = _route_of(path)
-    if columns is not None:
-        allowed = ALLOWED_COLUMNS[route]
-        names = [name.strip() for name in columns.split(",")]
-        if not all(names) or not set(names) <= allowed:
-            raise WriteRefused("a requested column is not on the list")
+    if not columns:
+        raise WriteRefused("columns are required")
+    names = [name.strip() for name in columns.split(",")]
+    if not all(names) or not set(names) <= ALLOWED_COLUMNS[route]:
+        raise WriteRefused("a requested column is not on the list")
 
 
 class ReadOnlyTransport(httpx.AsyncBaseTransport):
@@ -94,10 +108,13 @@ class ReadOnlyTransport(httpx.AsyncBaseTransport):
             has_body = True  # a streamed body cannot be inspected: refuse
         if has_body or "transfer-encoding" in request.headers:
             raise WriteRefused("a read carries no body")
+        if any(name in request.headers for name in _OVERRIDE_HEADERS):
+            raise WriteRefused("a method override is not allowed")
         values = url.params.get_list("columns")
         if len(values) > 1:
             raise WriteRefused("columns given more than once")
         check_request(request.method, url.path, values[0] if values else None)
+        check_query_names(url.path, [name for name, _ in url.params.multi_items()])
         return await self._inner.handle_async_request(request)
 
     async def aclose(self) -> None:

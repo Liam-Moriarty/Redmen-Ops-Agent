@@ -13,6 +13,8 @@ from redmen_ops.gateways.read_only import (
     READ_ROUTES,
     ReadOnlyTransport,
     WriteRefused,
+    _check_plain_path,
+    _route_of,
     check_request,
 )
 
@@ -29,7 +31,7 @@ def test_every_method_but_get_is_refused(method: str) -> None:
 
 
 def test_get_in_any_case_passes() -> None:
-    check_request("get", BASE + "schedules/", None)
+    check_request("get", BASE + "schedules/", "ID")
 
 
 def test_a_route_off_the_list_is_refused() -> None:
@@ -55,11 +57,17 @@ def test_a_route_off_the_list_is_refused() -> None:
     ],
 )
 def test_a_listed_route_passes(path: str) -> None:
-    check_request("GET", path, None)
+    check_request("GET", path, sorted(ALLOWED_COLUMNS[_route_of(path)])[0])
 
 
 def test_a_listed_route_with_listed_columns_passes() -> None:
     check_request("GET", BASE + "jobs/20417", "ID,Name,Site")
+
+
+@pytest.mark.parametrize("columns", [None, ""])
+def test_columns_are_required(columns: str | None) -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "jobs/20417", columns)
 
 
 def test_a_column_off_the_list_is_refused() -> None:
@@ -98,6 +106,33 @@ def test_an_empty_column_name_is_refused() -> None:
 def test_path_tricks_are_refused(path: str) -> None:
     with pytest.raises(WriteRefused):
         check_request("GET", path, None)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        BASE + "jobs/20417/../x",
+        BASE + "jobs/./20417",
+        BASE + "jobs/%2e%2e/20417",
+        BASE + "jobs/20417\\x",
+        BASE + "jobs/20417?a=b",
+        BASE + "jobs/20417#a",
+        BASE + "jobs/20417\t",
+        BASE + "jobs/\u0662\u0660\u0664\u0661\u0667",
+        BASE + "jobs//20417",
+        "api/v1.0/companies/1/jobs/20417",
+    ],
+)
+def test_the_character_and_segment_checks_catch_tricks_on_their_own(path: str) -> None:
+    with pytest.raises(WriteRefused):
+        _check_plain_path(path)
+
+
+def test_unicode_digits_do_not_match_a_route() -> None:
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "jobs/\u0662\u0660\u0664\u0661\u0667", "ID")
+    with pytest.raises(WriteRefused):
+        check_request("GET", "/api/v1.0/companies/\u0661/jobs/20417", "ID")
 
 
 def test_allowed_columns_are_the_model_aliases() -> None:
@@ -178,6 +213,40 @@ async def test_transport_refuses_a_body_even_on_get() -> None:
         with pytest.raises(WriteRefused):
             await http.request("GET", BASE + "jobs/20417", content=body())
     assert inner.calls == 0
+
+
+@pytest.mark.parametrize("header", ["X-HTTP-Method-Override", "x-http-method", "X-Method-Override"])
+async def test_transport_refuses_method_override_headers(header: str) -> None:
+    inner = Recorder()
+    async with client(inner) as http:
+        with pytest.raises(WriteRefused):
+            await http.get(BASE + "jobs/20417", params={"columns": "ID"}, headers={header: "DELETE"})
+    assert inner.calls == 0
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"columns": "ID", "_method": "DELETE"},
+        {"columns": "ID", "display": "all"},
+        {"columns": "ID", "Banking": "x"},  # a filter on a field the job does not offer
+        {"pageSize": "5"},  # no columns
+    ],
+)
+async def test_transport_refuses_bad_query_parameters(params: dict[str, str]) -> None:
+    inner = Recorder()
+    async with client(inner) as http:
+        with pytest.raises(WriteRefused):
+            await http.get(BASE + "jobs/20417", params=params)
+    assert inner.calls == 0
+
+
+async def test_transport_passes_a_filter_on_an_allowed_field() -> None:
+    inner = Recorder()
+    async with client(inner) as http:
+        params = {"columns": "ID,Date", "Date": "2026-12-28", "orderby": "-Date"}
+        await http.get(BASE + "schedules/", params=params)
+    assert inner.calls == 1
 
 
 async def test_transport_refuses_two_column_parameters() -> None:

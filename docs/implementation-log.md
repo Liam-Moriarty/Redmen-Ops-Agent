@@ -157,3 +157,27 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Test output:** `192 passed`; ruff check, ruff format --check and mypy src clean.
 
 **Still open:** callers (Tasks that show or send notes to a model) must call `redact` themselves after `clean_text`.
+
+## Task 6: The ledger (2026-12-03)
+
+**Built:**
+- `store/ledger.py` (`Ledger`, `Draft`, `FieldNotes`), empty `store/__init__.py`, `tests/unit/test_ledger.py` (21 tests).
+- Tables: `schema_version`, `claims`, `first_seen`, `drafts`, `field_notes`, `visit_decisions`. WAL, busy timeout 5000 ms, one connection per `Ledger` with a lock, every statement parameterised.
+
+**Changed from the plan:**
+- Lists are tuples (`photo_names`, `problems`) because the dataclasses are frozen. `Ledger` is a context manager and creates the parent folder.
+- `kind`, `status`, `decision`, `by` (1..80 chars) and `limit` (1..100) are validated and raise `ValueError`.
+- `waiting_drafts` returns only the latest draft of each (visit, kind), and only when that one is waiting.
+- A `first_seen` table holds the first day (the brief named no table for it).
+
+**Did not work:**
+- First run of the tests failed as expected (module missing). Ruff then flagged `assert` (S101), f-string SQL (S608) and long lines; replaced with explicit errors and literal SQL strings. A scripted sed edit broke `get_draft` once (tests failed 4); fixed by hand.
+- A small text-replace script ran with host Python (no project code, no pytest); all project code ran in containers.
+
+**Decisions taken while building:**
+- Autocommit (`isolation_level=None`), so each statement is atomic; `INSERT OR IGNORE` makes `claim` and `first_seen_day` safe across two connections.
+- The ledger never redacts and never logs text.
+
+**Test output:** `250 passed`; ruff check, ruff format --check and mypy src clean.
+
+**Still open:** nothing.

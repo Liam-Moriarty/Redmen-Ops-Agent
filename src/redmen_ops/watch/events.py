@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING
@@ -154,6 +155,36 @@ async def _detect(deps: Deps) -> list[VisitEvent]:
     # CANCELLED is not detected in Phase 1: the made-up records have no deleted schedule to read.
     log.info("visit events detected: %d", len(events))
     return sorted(events, key=lambda e: (e.occurred_at, e.schedule_id))
+
+
+STEP_NAMES = {
+    EventKind.ASSIGNED: "Technician booked",
+    EventKind.TRAVELLING: "Set off",
+    EventKind.ONSITE: "Arrived",
+    EventKind.FIELD_NOTES: "Notes and signatures",
+    EventKind.COMPLETED: "Completed",
+    EventKind.MOVED: "Visit moved",
+    EventKind.CANCELLED: "Visit cancelled",
+    EventKind.STOPPED: "No longer on the way",
+}
+
+
+async def find_for(kinds: set[EventKind], to_what: Callable[[VisitEvent], str]) -> list[dict[str, str]]:
+    """The items a look hands to a crew: one per detected event of those kinds, in event order, no repeats."""
+    from redmen_ops.deps import get_deps
+
+    items: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for event in await detect_events(get_deps()):
+        if event.kind not in kinds:
+            continue
+        job = to_what(event)
+        if job in seen:
+            continue
+        seen.add(job)
+        clock = event.occurred_at.astimezone(SYDNEY).strftime("%H:%M")
+        items.append({"job": job, "why": f"{STEP_NAMES[event.kind]} at {clock}"})
+    return items
 
 
 async def detect_events(deps: Deps) -> list[VisitEvent]:

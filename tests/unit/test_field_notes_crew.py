@@ -1,0 +1,55 @@
+import json
+
+from helpers import deps_at, run_crew
+
+from redmen_ops.crews import field_notes
+from redmen_ops.deps import set_deps
+
+
+async def test_field_notes_find_only_field_notes() -> None:
+    set_deps(deps_at("16:00"))
+    items = await field_notes.find()
+    set_deps(None)
+    assert "48213:field_notes" in {i["job"] for i in items}
+    assert all(i["job"].endswith(":field_notes") for i in items)
+
+
+async def test_field_notes_are_stored_and_shown() -> None:
+    deps = deps_at("16:00")
+    result, cards = await run_crew(field_notes.run, "48213:field_notes", deps, "field_notes")
+    notes = deps.ledger.get_field_notes(48213)
+    assert notes is not None
+    assert result.outcome == "done" and result.fingerprint == "48213:field_notes"
+    assert notes.photo_names == ("panel-before.jpg", "panel-after.jpg") and notes.customer_signed
+    assert cards[0]["id"] == "notes-48213" and cards[0]["icon"] == "info"
+    facts = {f["label"]: f["value"] for f in cards[0]["facts"]}
+    assert facts["Signed"] == "Technician and customer"
+    assert "panel-before.jpg" in facts["Photos"]
+
+
+async def test_a_note_not_for_the_customer_is_flagged() -> None:
+    _, cards = await run_crew(field_notes.run, "48221:field_notes", deps_at("16:00"), "field_notes")
+    warn = [f["value"] for f in cards[0]["facts"] if f["tone"] == "warn"]
+    assert "The technician marked this note as not for the customer" in warn
+
+
+async def test_the_instruction_like_note_is_shown_cleaned() -> None:
+    _, cards = await run_crew(field_notes.run, "48220:field_notes", deps_at("16:00"), "field_notes")
+    assert "<script" not in json.dumps(cards).lower()
+    assert any(f["label"] == "Work note" and f["value"] != "None yet" for f in cards[0]["facts"])
+
+
+async def test_a_long_note_is_cut_to_600_characters() -> None:
+    _, cards = await run_crew(field_notes.run, "48213:field_notes", deps_at("16:00"), "field_notes")
+    note = next(f["value"] for f in cards[0]["facts"] if f["label"] == "Work note")
+    assert len(note) <= 600
+
+
+async def test_a_bad_job_reference_gives_failed_and_no_card() -> None:
+    result, cards = await run_crew(field_notes.run, "nope", deps_at("16:00"), "field_notes")
+    assert result.outcome == "failed" and cards == []
+
+
+async def test_a_visit_that_is_gone_gives_done_and_a_stopped_card() -> None:
+    result, cards = await run_crew(field_notes.run, "99999:field_notes", deps_at("16:00"), "field_notes")
+    assert result.outcome == "done" and cards[0]["icon"] == "stopped"

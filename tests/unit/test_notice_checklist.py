@@ -63,9 +63,9 @@ async def test_the_on_the_way_email_may_not_name_a_day_other_than_today() -> Non
     text = first_draft(DraftKind.ON_THE_WAY, visit, RULES)
     assert check_notice(text, facts) == []
     other = _with(text, "We will return on Tuesday 12 January 2027.")
-    assert any("day" in p for p in check_notice(other, facts))
+    assert "The draft names a day other than today." in check_notice(other, facts)
     iso = _with(text, "We will return on 2027-01-12.")
-    assert any("day" in p for p in check_notice(iso, facts))
+    assert "The draft names a day other than today." in check_notice(iso, facts)
 
 
 async def test_a_moved_notice_needs_both_days() -> None:
@@ -107,3 +107,161 @@ def test_contact_detection_predicates() -> None:
     assert not contains_email("Monday 28 December 2026")
     assert contains_phone("call 0400 555 027")
     assert not contains_phone("Monday 28 December 2026 at the site")
+
+
+def _problems(text: str, facts: dict[str, str], extra: str) -> list[str]:
+    return check_notice(_with(text, extra), facts)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "at 9:00",
+        "at 9.30",
+        "at 09:15",
+        "around 9am",
+        "around 3 PM",
+        "9 a.m.",
+        "3 p.m.",
+        "9am.",
+        "at 0900 hrs",
+        "1500 hours",
+        "1500h",
+        "9 o'clock",
+        "9 oclock",
+        "at noon",
+        "around midday",
+    ],
+)
+async def test_every_clock_form_is_caught(bad: str) -> None:
+    text, facts = await _notice()
+    assert "The draft gives a clock time." in _problems(text, facts, bad)
+
+
+async def test_a_year_or_plain_number_is_not_a_clock_time() -> None:
+    text, facts = await _notice()
+    assert check_notice(_with(text, "Job 2026 covers 1500 metres."), facts) == []
+
+
+@pytest.mark.parametrize(
+    "bad, problem",
+    [
+        ("ht​tps://x.example", "The draft holds a link."),
+        ("guar​antee", "The draft makes a promise."),
+        ("at 9​:00", "The draft gives a clock time."),
+        ("js​on", "The draft holds system wording."),
+        ("ｗｗｗ.x.example", "The draft holds a link."),  # noqa: RUF001 (full-width on purpose)
+    ],
+)
+async def test_hidden_and_wide_characters_do_not_defeat_the_rules(bad: str, problem: str) -> None:
+    text, facts = await _notice()
+    assert problem in _problems(text, facts, bad)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "guarantee",
+        "guaranteed",
+        "guarantees",
+        "guaranteeing",
+        "promise",
+        "promised",
+        "promises",
+        "promising",
+        "we will definitely",
+        "without fail",
+        "certainly will",
+    ],
+)
+async def test_every_promise_form_is_caught(bad: str) -> None:
+    text, facts = await _notice()
+    assert "The draft makes a promise." in _problems(text, facts, f"We {bad} it")
+
+
+@pytest.mark.parametrize("bad", ["Done?", "please confirm", "let us know", "can you", "could you"])
+async def test_every_question_form_is_caught(bad: str) -> None:
+    text, facts = await _notice()
+    assert "The draft asks the client a question." in _problems(text, facts, bad)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["as an AI", "language model", "JSON", "prompt", "tool call", "schedule ID", "draft ID", "placeholder"],
+)
+async def test_every_system_word_is_caught(bad: str) -> None:
+    text, facts = await _notice()
+    assert "The draft holds system wording." in _problems(text, facts, f"See the {bad} here")
+
+
+@pytest.mark.parametrize("bad", ["http://x.example", "https://x.example", "www.x.example"])
+async def test_every_link_form_is_caught(bad: str) -> None:
+    text, facts = await _notice()
+    assert "The draft holds a link." in _problems(text, facts, bad)
+
+
+@pytest.mark.parametrize("bad", ["$120", "120 dollars"])
+async def test_every_price_form_is_caught(bad: str) -> None:
+    text, facts = await _notice()
+    assert "The draft mentions a price." in _problems(text, facts, bad)
+
+
+async def test_the_length_boundary() -> None:
+    text, facts = await _notice()
+    pad = "x" * (1800 - len(text) - 1)  # one newline is added by _with
+    exactly = _with(text, pad)
+    assert len(exactly) == 1800 and check_notice(exactly, facts) == []
+    assert "The draft is too long." in check_notice(_with(text, pad + "x"), facts)
+
+
+async def _moved() -> tuple[str, dict[str, str]]:
+    from datetime import date
+
+    visit = await visit_at(48213)
+    days = {"new_day": date(2027, 1, 12), "old_day": date(2026, 12, 28)}
+    return first_draft(DraftKind.VISIT_MOVED, visit, RULES, **days), notice_facts(
+        DraftKind.VISIT_MOVED, visit, **days
+    )
+
+
+async def test_a_moved_notice_without_the_new_day_fails() -> None:
+    text, facts = await _moved()
+    assert "The new day is missing." in check_notice(text.replace("Tuesday 12 January 2027", "soon"), facts)
+
+
+async def test_a_moved_notice_without_the_old_day_fails() -> None:
+    text, facts = await _moved()
+    assert "The old day is missing." in check_notice(
+        text.replace("booked for Monday 28 December 2026", "booked"), facts
+    )
+
+
+@pytest.mark.parametrize("kind", [DraftKind.ON_THE_WAY, DraftKind.NO_LONGER_ON_THE_WAY])
+async def test_a_same_day_notice_with_another_day_fails(kind: DraftKind) -> None:
+    visit = await visit_at(48213)
+    facts = notice_facts(kind, visit)
+    text = first_draft(kind, visit, RULES)
+    problems = _problems(text, facts, "See you on Tuesday 12 January 2027.")
+    assert "The draft names a day other than today." in problems
+
+
+@pytest.mark.parametrize(
+    "key, sentence",
+    [
+        ("technician_name", "The technician's name is not known."),
+        ("contact_name", "The contact's name is not known."),
+        ("site_name", "The site name is not known."),
+        ("visit_day", "The visit day is not known."),
+    ],
+)
+async def test_an_empty_fact_is_a_problem(key: str, sentence: str) -> None:
+    text, facts = await _notice()
+    assert sentence in check_notice(text, {**facts, key: ""})
+
+
+@pytest.mark.parametrize(
+    "key, sentence", [("old_day", "The old day is not known."), ("new_day", "The new day is not known.")]
+)
+async def test_an_empty_moved_day_is_a_problem(key: str, sentence: str) -> None:
+    text, facts = await _moved()
+    assert sentence in check_notice(text, {**facts, key: ""})

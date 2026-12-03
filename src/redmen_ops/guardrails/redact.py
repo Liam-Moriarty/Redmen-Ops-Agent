@@ -62,3 +62,8 @@ def redact_record(value: Any) -> Any:
     if isinstance(value, tuple):
         return tuple(redact_record(v) for v in value)
     return value
+
+
+def plain_text(text: str) -> str:
+    """The text as a reader sees it: entities unescaped, NFKC, hidden characters gone."""
+    return _plain(text)

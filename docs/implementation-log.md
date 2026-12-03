@@ -248,4 +248,6 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 
 **Test output:** `357 passed`; ruff check, ruff format --check clean; mypy src: Success, no issues found in 32 source files.
 
+**Fix round 1 (review):** clock, promise and fact checks widened; content rules now run on `plain_text(text)` (new in redact.py); empty facts are reported as problems; one test per rule alternative plus the 1800/1801 boundary. RED was 25 failed, 59 passed; GREEN `418 passed`, ruff and mypy clean.
+
 **Still open:** nothing.

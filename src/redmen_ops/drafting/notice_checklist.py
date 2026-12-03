@@ -5,16 +5,25 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from redmen_ops.guardrails.redact import contains_email, contains_phone
+from redmen_ops.guardrails.redact import contains_email, contains_phone, plain_text
 
 HEADER = "DRAFT - NOT SENT - STAFF SEND THIS BY HAND"
 SIGN_OFF = "Regards,\n[Your name]\nRedmen Fire Protection"
 MAX_CHARS = 1800
 
-_CLOCK = re.compile(r"\b\d{1,2}[:.]\d{2}\b|\b\d{1,2}\s?(?:am|pm)\b", re.IGNORECASE)
+_CLOCK = re.compile(
+    r"\b\d{1,2}[:.]\d{2}\b"
+    r"|\b\d{1,2}\s?(?:a\.?m\.?|p\.?m\.?)(?![a-z])"
+    r"|\b(?:[01]\d|2[0-3])[0-5]\d\s?(?:hrs|hours|h)\b"
+    r"|\bo\W?clock\b"
+    r"|\b(?:noon|midday)\b",
+    re.IGNORECASE,
+)
 _PRICE = re.compile(r"\$\s?\d|\b\d[\d,.]*\s+dollars?\b", re.IGNORECASE)
 _PROMISE = re.compile(
-    r"\b(?:guarantee|guaranteed|promise|we will definitely|without fail|certainly will)\b", re.IGNORECASE
+    r"\b(?:guarantee(?:s|d)?|guaranteeing|promis(?:e|es|ed|ing)"
+    r"|we will definitely|without fail|certainly will)\b",
+    re.IGNORECASE,
 )
 _LINK = re.compile(r"https?://|www\.", re.IGNORECASE)
 _QUESTION = re.compile(r"\?|\b(?:please confirm|let us know|can you|could you)\b", re.IGNORECASE)
@@ -76,22 +85,36 @@ def _system_wording(text: str, facts: Facts) -> list[str]:
     return ["The draft holds system wording."] if _SYSTEM.search(text) else []
 
 
+def _facts_known(text: str, facts: Facts) -> list[str]:
+    """An empty fact would make every "is it in the text" check pass, so it is a problem itself."""
+    needed = [
+        ("technician_name", "The technician's name is not known."),
+        ("contact_name", "The contact's name is not known."),
+        ("site_name", "The site name is not known."),
+        ("visit_day", "The visit day is not known."),
+    ]
+    if facts.get("kind") == "visit_moved":
+        needed += [("old_day", "The old day is not known."), ("new_day", "The new day is not known.")]
+    return [sentence for key, sentence in needed if not facts.get(key)]
+
+
 def _technician_and_days(text: str, facts: Facts) -> list[str]:
     problems = []
-    if facts["technician_name"] not in text:
+    name = facts.get("technician_name", "")
+    if name and name not in text:
         problems.append("The technician's name is missing.")
-    kind = facts["kind"]
+    kind = facts.get("kind", "")
     if kind == "visit_moved":
-        needed = [("old day", facts["old_day"]), ("new day", facts["new_day"])]
+        needed = [("old day", facts.get("old_day", "")), ("new day", facts.get("new_day", ""))]
     elif kind == "visit_notice":
-        needed = [("visit day", facts["visit_day"])]
+        needed = [("visit day", facts.get("visit_day", ""))]
     else:
         needed = []
     for label, value in needed:
-        if value not in text:
+        if value and value not in text:
             problems.append(f"The {label} is missing.")
     if kind in ("on_the_way", "no_longer_on_the_way"):
-        other = [d for d in _DAY.findall(text) if d != facts["visit_day"]]
+        other = [d for d in _DAY.findall(text) if d != facts.get("visit_day", "")]
         if other:
             problems.append("The draft names a day other than today.")
     return problems
@@ -105,8 +128,11 @@ def _sign_off(text: str, facts: Facts) -> list[str]:
     return [] if text.endswith(SIGN_OFF) else ["The sign-off was changed."]
 
 
-RULES: tuple[Rule, ...] = (
-    _header_and_to,
+# Positional rules see the exact text.
+EXACT_RULES: tuple[Rule, ...] = (_header_and_to, _length, _sign_off)
+# Content rules see the text as a reader sees it (hidden characters gone, full-width letters made plain).
+CONTENT_RULES: tuple[Rule, ...] = (
+    _facts_known,
     _clock_time,
     _contact_details,
     _price,
@@ -115,11 +141,12 @@ RULES: tuple[Rule, ...] = (
     _question,
     _system_wording,
     _technician_and_days,
-    _length,
-    _sign_off,
 )
+RULES: tuple[Rule, ...] = EXACT_RULES + CONTENT_RULES
 
 
 def check_notice(text: str, facts: Facts) -> list[str]:
     """Problems in plain words; an empty list means the draft passes."""
-    return [problem for rule in RULES for problem in rule(text, facts)]
+    plain = plain_text(text)
+    problems = [p for rule in EXACT_RULES for p in rule(text, facts)]
+    return problems + [p for rule in CONTENT_RULES for p in rule(plain, facts)]

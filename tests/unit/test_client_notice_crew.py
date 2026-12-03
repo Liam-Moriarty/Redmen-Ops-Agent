@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import json
 import logging
@@ -400,3 +401,106 @@ async def test_a_decision_failure_logs_no_contact_details(
             client_notice.on_decision, decision("48213:visit_notice", "good"), deps
         )
     assert result.outcome == "failed" and "tom.whelan" not in caplog.text and "0400" not in caplog.text
+
+
+# ---- fix round 1 ----
+
+
+def raising(error: BaseException) -> Any:
+    def boom(*_a: object, **_k: object) -> str:
+        raise error
+
+    return boom
+
+
+async def test_a_cancelled_visit_notice_gives_its_claim_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    deps = deps_at("08:45")
+    monkeypatch.setattr(client_notice, "first_draft", raising(asyncio.CancelledError()))
+    with pytest.raises(asyncio.CancelledError):
+        await run("48213:visit_notice", deps)
+    monkeypatch.undo()
+    result, cards = await run("48213:visit_notice", deps)
+    assert result.outcome == "needs_a_person" and cards[-1]["id"] == "visit_notice-48213"
+
+
+async def test_a_broken_on_the_way_draft_gives_its_claim_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    deps = deps_at("08:45")
+    monkeypatch.setattr(client_notice, "first_draft", raising(ValueError("x")))
+    failed, _ = await run("48213:on_the_way", deps)
+    assert failed.outcome == "failed"
+    monkeypatch.setattr(client_notice, "first_draft", raising(asyncio.CancelledError()))
+    with pytest.raises(asyncio.CancelledError):
+        await run("48213:on_the_way", deps)
+    monkeypatch.undo()
+    result, _ = await run("48213:on_the_way", deps)
+    assert result.outcome == "needs_a_person"
+
+
+async def test_a_broken_no_longer_on_the_way_draft_gives_its_claim_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = deps_at("08:00")
+    await run("48214:on_the_way", first)
+    later = deps_at("10:30", ledger=first.ledger)
+    monkeypatch.setattr(client_notice, "first_draft", raising(ValueError("x")))
+    failed, _ = await run("48214:no_longer_on_the_way", later)
+    assert failed.outcome == "failed"
+    monkeypatch.undo()
+    result, _ = await run("48214:no_longer_on_the_way", later)
+    assert result.outcome == "needs_a_person"
+
+
+async def test_a_broken_visit_moved_draft_gives_its_claim_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    first = deps_at("07:00")
+    await detect_events(first)
+    later = deps_at("10:30", ledger=first.ledger)
+    monkeypatch.setattr(client_notice, "first_draft", raising(asyncio.CancelledError()))
+    with pytest.raises(asyncio.CancelledError):
+        await run("48217:visit_moved:2027-01-11", later)
+    monkeypatch.undo()
+    result, _ = await run("48217:visit_moved:2027-01-11", later)
+    assert result.outcome == "needs_a_person"
+
+
+async def test_a_failed_info_card_gives_the_stale_claim_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    deps = deps_at("09:50")
+    monkeypatch.setattr(client_notice, "info_card", raising(ValueError("x")))
+    failed, _ = await run("48215:on_the_way", deps)
+    assert failed.outcome == "failed"
+    monkeypatch.undo()
+    result, cards = await run("48215:on_the_way", deps)
+    assert result.outcome == "done" and cards[0]["id"] == "info-48215"
+
+
+async def test_no_on_the_way_draft_after_the_technician_stopped() -> None:
+    deps = deps_at("10:30")
+    result, cards = await run("48214:on_the_way", deps)
+    assert result.outcome == "done" and deps.ledger.latest_draft(48214, "on_the_way") is None
+    assert len(cards) == 1 and cards[0]["id"] == "info-48214"
+    assert cards[0]["title"].startswith('No "on the way" email: ')
+    assert facts_of(cards[0])["Why"] == "The technician set off at 07:50 and is no longer on the way."
+    again, more = await run("48214:on_the_way", deps)
+    assert again.outcome == "done" and more == []
+
+
+async def closed_after(first_button: str) -> Deps:
+    deps = deps_at("08:45")
+    await draft_notice(deps)
+    result, _ = await run_decision(
+        client_notice.on_decision, decision("48213:visit_notice", first_button, note="x"), deps
+    )
+    assert result.outcome == "done"
+    return deps
+
+
+@pytest.mark.parametrize(
+    ("first", "second"), [("good", "good"), ("good", "not_needed"), ("not_needed", "changes")]
+)
+async def test_a_decision_on_a_closed_draft_changes_nothing(first: str, second: str) -> None:
+    deps = await closed_after(first)
+    before = deps.ledger.latest_draft(48213, "visit_notice")
+    client_notice.set_runner(FakeRunner(draft="x"))
+    d = decision("48213:visit_notice", second, note="warmer")
+    result, cards = await run_decision(client_notice.on_decision, d, deps)
+    assert result.outcome == "done" and result.why == "This draft was already closed." and cards == []
+    assert deps.ledger.latest_draft(48213, "visit_notice") == before

@@ -123,26 +123,31 @@ async def run(job: CrewJob) -> CrewResult:
             claimed = (deps, sid, kind.value)
             done_text = "A visit notice is ready to check."
         elif kind is DraftKind.ON_THE_WAY:
+            events = await detect_events(deps)
             event = next(
-                (
-                    e
-                    for e in await detect_events(deps)
-                    if e.kind is EventKind.TRAVELLING and e.schedule_id == sid
-                ),
+                (e for e in events if e.kind is EventKind.TRAVELLING and e.schedule_id == sid),
                 None,
             )
             if event is None:
                 return CrewResult("done", "The technician has not set off.")
+            stopped = any(
+                e.kind is EventKind.STOPPED and e.schedule_id == sid and e.occurred_at > event.occurred_at
+                for e in events
+            )
             limit = timedelta(minutes=deps.rules.stale_status_minutes)
-            if deps.clock.now() - event.occurred_at > limit:
+            if stopped or deps.clock.now() - event.occurred_at > limit:
+                set_off = _clock(event.occurred_at)
+                why = (
+                    f"The technician set off at {set_off} and is no longer on the way."
+                    if stopped
+                    else f"The technician set off at {set_off}, which is more than "
+                    f'{deps.rules.stale_status_minutes} minutes ago, so an "on the way" email '
+                    "would no longer be true."
+                )
                 if deps.ledger.claim(sid, kind.value):
-                    info_card(
-                        visit,
-                        f'No "on the way" email: {visit.site_name}',
-                        f"The technician set off at {_clock(event.occurred_at)}, which is more than "
-                        f'{deps.rules.stale_status_minutes} minutes ago, so an "on the way" email '
-                        "would no longer be true.",
-                    )
+                    claimed = (deps, sid, kind.value)  # given back unless the card is posted
+                    info_card(visit, f'No "on the way" email: {visit.site_name}', why)
+                    claimed = None
                 return CrewResult("done", 'No "on the way" email was drafted: the status is too old.')
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", 'The "on the way" email for this visit was already drafted.')
@@ -173,10 +178,11 @@ async def run(job: CrewJob) -> CrewResult:
         claimed = None
         return CrewResult("needs_a_person", done_text, fingerprint=job.job)
     except Exception as error:
-        if claimed is not None:
-            claimed[0].ledger.release(claimed[1], claimed[2])  # nothing was posted: let a later look retry
         log.error("client notice failed: %s: %s", type(error).__name__, redact(str(error))[:300])
         return CrewResult("failed", _FAILED)
+    finally:
+        if claimed is not None:  # also on cancellation: nothing was posted, so let a later look retry
+            claimed[0].ledger.release(claimed[1], claimed[2])
 
 
 def _who(d: Decision) -> str:
@@ -200,6 +206,8 @@ async def on_decision(d: Decision) -> CrewResult:
         draft = deps.ledger.latest_draft(sid, kind.value)
         if draft is None:
             return CrewResult("failed", "That draft no longer exists.")
+        if draft.status != "waiting":
+            return CrewResult("done", "This draft was already closed.")
         who = _who(d)
         if d.decision == "good":
             deps.ledger.set_draft_status(draft.id, "good", who)

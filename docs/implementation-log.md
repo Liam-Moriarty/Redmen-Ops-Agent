@@ -202,8 +202,28 @@ GREEN: `6 passed in 0.53s`. `ruff check .`: All checks passed. `ruff format --ch
 **Decisions taken while building:**
 - `STOPPED`: for each Travelling older than 90 minutes, the first later status by the same technician on another work order counts if no Onsite on this work order sits between the two. That keeps it true after a second Travelling and Onsite arrive (48214).
 - `CANCELLED` is defined but never emitted in Phase 1 (no deleted schedule in the records).
-- A job named "Call-out - alarm panel fault" (20422) matches `fire_detection_test` because "alarm" is a keyword and that kind is first; the brief's rule is followed as written.
+- Final state: a job named "Call-out - alarm panel fault" (20422) is a repair and needs no test form. At first it matched `fire_detection_test` because "alarm" is a keyword and that kind came first; the fix commit above checks repair first, so that no longer happens.
 
-**Test output:** `299 passed`; ruff check, ruff format --check and mypy src clean.
+**Test output:** `299 passed` at the original commit; `302 passed` after the fix; ruff check, ruff format --check and mypy src clean.
 
-**Still open:** whether "alarm" should make a call-out a fire detection test (Rules owner / Task 8 onward).
+**Still open:** nothing (the "alarm" question was settled by checking repair first).
+
+## Task 8: The completed-visit check (2026-12-03)
+
+**Built:**
+- `domain/visit_check.py` (`check_completed_visit(visit, rules) -> list[str]`), a pure function: arrival, work note, technician signature, customer signature, test form (only when the job kind needs one), off sick, in that order.
+- `tests/unit/test_visit_check.py` (8 tests) and a helper `visit_at(schedule_id, hhmm="16:00")` in `tests/helpers.py`.
+
+**Changed from the plan:**
+- Added two tests beyond the brief: a test form with no items counts as missing, and the technician signature sentence.
+- Cases the made-up records do not hold (no Onsite, blank note, Completed alone) are derived from a real visit with `dataclasses.replace`.
+
+**Did not work:** nothing. RED run first (module not found), then GREEN.
+
+**Decisions taken while building:**
+- Arrival means any status named "Onsite". A job kind missing from the rules needs no test form.
+- Housekeeping: the Task 7 entry above was corrected to its final state (20422 is a repair, 302 tests).
+
+**Test output:** see the full-suite line in the Task 8 report.
+
+**Still open:** nothing.

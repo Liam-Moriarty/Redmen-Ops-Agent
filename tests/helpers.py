@@ -7,10 +7,12 @@ from tempfile import mkdtemp
 import redmen_ops
 from redmen_ops.clock import SYDNEY
 from redmen_ops.deps import Deps
+from redmen_ops.domain.visit import Visit
 from redmen_ops.gateways.fixture_forms import FixtureForms
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
 from redmen_ops.rules import load_rules
 from redmen_ops.store.ledger import Ledger
+from redmen_ops.watch.assemble import assemble_visit
 
 FIXTURES = Path(redmen_ops.__file__).parent / "fixtures"
 BASE_DAY = date(2026, 12, 28)
@@ -23,6 +25,13 @@ class FixedClock:
 
     def now(self) -> datetime:
         return self._now
+
+
+async def visit_at(schedule_id: int, hhmm: str = "16:00") -> Visit:
+    """The visit for `schedule_id` as it stands at `hhmm` on the made-up day (late: all has happened)."""
+    found = await assemble_visit(schedule_id, deps_at(hhmm))
+    assert found is not None
+    return found
 
 
 def deps_at(hhmm: str, ledger: Ledger | None = None, day: date = BASE_DAY) -> Deps:

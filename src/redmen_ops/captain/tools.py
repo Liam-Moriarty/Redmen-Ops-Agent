@@ -20,7 +20,7 @@ from redmen_ops.domain.job_ref import DraftKind, JobRef
 from redmen_ops.domain.simpro_models import Schedule
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_templates import format_day
-from redmen_ops.guardrails.redact import redact_record
+from redmen_ops.guardrails.redact import redact, redact_record
 from redmen_ops.guardrails.untrusted import wrap
 from redmen_ops.watch.assemble import assemble_visit
 
@@ -174,8 +174,8 @@ async def get_visit(visit_number: int) -> dict[str, Any]:
             "off_sick": visit.off_sick,
         }
     )
-    # The work note is already clean and redacted; it is marked as a record last and not redacted again.
-    note = visit.work_note[:NOTE_MAX_CHARS].rstrip()
+    # Redacted, then cut, then marked as a record last (never redact text that is already wrapped).
+    note = redact(visit.work_note)[:NOTE_MAX_CHARS].rstrip()
     result["work_note"] = wrap("WORK NOTE", note) if note else ""
     out: dict[str, Any] = result
     return out

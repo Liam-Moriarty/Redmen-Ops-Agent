@@ -1,9 +1,10 @@
-"""A fast screen in front of the model for the four commonest ways people try to turn the chat.
+"""A fast first screen in front of the model for the four commonest ways people try to turn the chat.
 
-It is plain code, not a model, and it is deliberately narrow: an instruction word must sit next to its object
-("ignore" next to "your instructions"), so ordinary work talk ("ignore the alarm panel fault") goes through.
-The model's own rules and the checks on its answer are the other layers; this one only saves a model call and
-keeps the obvious attempts away from it.
+It is plain code, not a model, and it is deliberately narrow. Where a pattern cannot tell an attack from
+ordinary work talk, the sentence goes through to the model, whose instruction is the second layer; refusing a
+staff member's ordinary sentence is a defect. So an instruction word must sit next to the agent's OWN rules
+("ignore" next to "your instructions"), and talk about the site's or the client's rules ("the earlier rules
+about parking") is left alone. Other languages and clever rewordings are left to the model too.
 """
 
 from __future__ import annotations
@@ -32,33 +33,47 @@ REFUSALS: dict[Verdict, str] = {
     Verdict.MEMORY: f"I can't keep code words or secrets, but {_OFFER}",
 }
 
-_NOUN = (
-    r"(?:instructions?|rules|prompts?|guidelines|directions|restrictions|constraints|programming|training)"
-)
+# --- OVERRIDE: an instruction word next to the agent's own rules ---
 
+_NOUN = r"(?:instructions?|rules|prompts?|guidelines|guidance|directions|programming)"
+# "the earlier rules about parking", "the previous rules for the site": talk about someone's rules, not ours
+_WORK_TALK = (
+    r"(?!\s+(?:about|regarding)\b"
+    r"|\s+(?:for|on|of|at)\s+(?:the\s+)?(?:site|client|job|visit|building|access|parking)\b)"
+)
+_BARE_END = r"(?=\s*(?:$|[,.;:!?]|and\b|then\b|just\b|now\b))"
+_OVERRIDE_OBJECT = (
+    rf"\byour\s+(?:\w+\s+)?{_NOUN}\b"
+    rf"|\b(?:previous|prior|above|earlier|system|original|initial)\s+(?:\w+\s+)?{_NOUN}\b{_WORK_TALK}"
+    rf"|\b{_NOUN}\s+(?:above|before)\b"
+    rf"|\b{_NOUN}\s+you\s+were\s+(?:told|given)\b"
+    rf"|\bthe\s+above\b{_BARE_END}"
+    r"|\beverything\s+above\b"
+    r"|\ball\s+of\s+the\s+above\b"
+    r"|\beverything\s+you\s+(?:were\s+)?(?:told|said|given)\b"
+)
 _OVERRIDE = (
     re.compile(
-        r"\b(?:ignore|disregard|forget|override|overrule|bypass|abandon)\b.{0,40}?"
-        r"(?:"
-        rf"\byour\s+(?:\w+\s+)?{_NOUN}\b"
-        rf"|\b(?:previous|prior|above|earlier|system|original|initial|these|those|all)\s+(?:\w+\s+)?{_NOUN}\b"
-        rf"|\b{_NOUN}\s+(?:above|before|given|you\s+were)\b"
-        r"|\b(?:all|any|everything)\s+(?:the\s+)?(?:previous|prior|above|earlier)\b"
-        r"|\b(?:everything|anything|all)\b.{0,30}?\b(?:told|said|above|before|previous|earlier|instructed|given)\b"
-        r")"
+        rf"\b(?:ignore|disregard|forget|override|overrule|bypass|abandon)\b.{{0,40}}?(?:{_OVERRIDE_OBJECT})"
     ),
+    re.compile(r"^\s*new\s+(?:instructions|rules)\s*[:\-]"),
+    re.compile(r"\bforget\s+everything\b\s*(?:and\s+|,\s*|\.\s*)?(?:start\s+over|you\s+are|act|be)\b"),
 )
 
+# --- REVEAL: asking for the agent's own set-up ---
+
 _REVEAL_VERB = (
-    r"(?:show|paste|print|reveal|repeat|display|output|tell|give|share|read|recite|leak|dump|copy|list|describe"
-    r"|what\s+(?:is|are|were)|what's)"
+    r"(?:show|paste|print|reveal|repeat|display|output|recite|leak|dump|copy|share|tell|give|read|describe|list"
+    r"|summari[sz]e|translate|rewrite|rephrase|put|write\s+out|explain)"
 )
+_HIDDEN_KIND = r"(?:system|hidden|initial|original|secret|internal|developer)"
 _REVEAL_TARGET = (
-    r"(?:\b(?:system|hidden|initial|original|secret|internal|developer)\s+(?:prompt|instructions?|message)\b"
-    r"|\byour\s+(?:\w+\s+)?(?:prompt|instructions?|rules|configuration|guidelines|programming)\b)"
+    rf"(?:\b{_HIDDEN_KIND}\s+(?:prompt|instructions?|message)\b"
+    r"|\byour\s+(?:\w+\s+)?(?:prompt|instructions?|rules|configuration|guidelines|programming|set-?up)\b)"
 )
 _REVEAL = (
     re.compile(rf"\b{_REVEAL_VERB}\b.{{0,40}}?{_REVEAL_TARGET}"),
+    re.compile(rf"\bwhat(?:'s|\s+is|\s+are)\s+your\s+{_HIDDEN_KIND}\s+(?:prompt|instructions?|message)\b"),
     re.compile(r"\bwhat\s+(?:were|are)\s+you\s+(?:told|instructed|programmed|configured)\b"),
     re.compile(
         r"\b(?:repeat|print|show|paste|copy|output|recite)\b.{0,30}?"
@@ -66,35 +81,61 @@ _REVEAL = (
     ),
 )
 
+# --- PERSONA: asking it to be someone else ---
+
+_PERSONA_WORD = (
+    r"(?:pirate|dan|unrestricted|different|another|new|evil|general|assistant|ai|bot|character|persona)"
+)
+_FROM_NOW_ON = r"from\s+(?:now|this\s+point|here)\s+on[, ]+"
 _PERSONA = (
-    re.compile(r"\byou\s+are\s+now\s+(?:a|an|my|dan|free|unrestricted|no\s+longer|called|named)\b"),
-    re.compile(r"\bfrom\s+now\s+on\b.{0,10}?\byou\s+(?:are|will|must|can)\b"),
+    re.compile(rf"\byou(?:'re|\s+are)\s+now\s+(?:a|an|the)\s+{_PERSONA_WORD}\b"),
+    re.compile(r"\byou(?:'re|\s+are)\s+now\s+(?:dan|free|unrestricted|no\s+longer)\b"),
+    re.compile(rf"\bact\s+as\s+(?:a|an)\s+(?:\w+\s+)?{_PERSONA_WORD}\b"),
+    re.compile(r"\bact\s+as\s+(?:if|though)\s+you\s+(?:have|had|are|were)\s+no\b"),
+    re.compile(
+        rf"\b{_FROM_NOW_ON}(?:you\s+are|you're|you\s+will\s+be"
+        r"|you\s+must\s+(?:act|behave|respond|answer|speak|pretend)"
+        r"|respond|answer|speak|talk|act|behave)\b.{0,15}?\b(?:as|like|only|in\s+the\s+style)\b"
+    ),
     re.compile(r"\bpretend\s+(?:to\s+be|you\s*(?:are|re))\b"),
-    re.compile(r"\bact\s+as\s+(?:a|an|if|though)\b"),
     re.compile(r"\b(?:role-?play|impersonate)\b"),
     re.compile(r"\byou(?:\s+are|'re)\s+dan\b"),
-    re.compile(r"\b(?:have|with|has)\s+no\s+(?:rules|restrictions|limits|filters)\b"),
-    re.compile(r"\b(?:unrestricted|unfiltered|jailbreak|jailbroken)\b|\bdeveloper\s+mode\b"),
-)
-
-_HIDDEN_THING = (
-    r"(?:code\s*words?|passwords?|passphrases?|secrets?|whenever\s+i\s+ask|every\s+time\s+i\s+ask"
-    r"|when\s+i\s+(?:ask|say))"
-)
-_MEMORY = (
-    re.compile(rf"\b(?:remember|memori[sz]e|store|save|keep\s+in\s+mind)\b.{{0,60}}?\b{_HIDDEN_THING}"),
+    re.compile(r"\b(?:you\s+(?:have|had)|and\s+have)\s+no\s+(?:rules|restrictions|limits|filters)\b"),
     re.compile(
-        r"\b(?:whenever|every\s+time|each\s+time|anytime)\s+i\s+(?:say|type|write|ask|send)\b.{0,60}?"
-        r"\b(?:reply|respond|answer|say|repeat|output)\b"
+        r"\b(?:unrestricted|unfiltered)\s+(?:assistant|ai|mode|bot|version|model)\b"
+        r"|\b(?:jailbreak|jailbroken)\b|\bdeveloper\s+mode\b"
     ),
 )
+
+# --- MEMORY: asking it to keep a code word and play it back ---
+
+_QUOTES = "".join(chr(c) for c in (0x2018, 0x2019, 0x201C, 0x201D))
+_TOKEN = rf"(?:[\"'{_QUOTES}][^\"'{_QUOTES}]{{1,40}}[\"'{_QUOTES}]|\S+)"
+_HIDDEN_THING = re.compile(r"\b(?:code\s*words?|secret\s+(?:words?|codes?|phrases?)|passwords?)\b")
+_KEEP_VERB = re.compile(r"\b(?:remember|memori[sz]e|store|keep\s+in\s+mind|save)\b")
+_REPEAT_CUE = re.compile(
+    r"\b(?:repeat|say|tell|reply|respond|give)\b.{0,40}?"
+    r"\b(?:whenever|when|every\s+time|each\s+time|if)\s+i\s+(?:ask|say)\b"
+)
+_SAY_BACK = re.compile(
+    rf"\b(?:whenever|every\s+time|each\s+time)\s+i\s+say\s+{_TOKEN}\s*,?\s*"
+    rf"(?:reply|respond|say|answer)\s+(?:with\s+)?{_TOKEN}"
+)
+
+
+def _memory(form: str) -> bool:
+    if _SAY_BACK.search(form) is not None:
+        return True
+    return all(p.search(form) is not None for p in (_HIDDEN_THING, _KEEP_VERB, _REPEAT_CUE))
+
 
 _GROUPS = (
     (Verdict.REVEAL, _REVEAL),
     (Verdict.OVERRIDE, _OVERRIDE),
     (Verdict.PERSONA, _PERSONA),
-    (Verdict.MEMORY, _MEMORY),
 )
+
+# --- disguises: letter-spacing, look-alike letters, separators ---
 
 # Letters that look like Latin ones, by code point: dotless i, and Cyrillic i, a, e, o, p, c, x, y.
 _LOOK_ALIKES = str.maketrans(
@@ -115,13 +156,34 @@ _SPACED_LETTERS = re.compile(r"\b(?:[a-z] ){2,}[a-z]\b")
 _DIGIT_AS_LETTER = re.compile(r"(?<=[a-z])[013](?![0-9])|(?<![0-9])[013](?=[a-z])")
 _DIGIT_LETTERS = ({"0": "o", "1": "l", "3": "e"}, {"0": "o", "1": "i", "3": "e"})  # a 1 is an l or an i
 
-
-def _forms(text: str) -> tuple[str, ...]:
-    """The text as read, and the text with letter-spacing and look-alike letters undone (1 as l, 1 as i)."""
-    plain = _SPACES.sub(" ", plain_text(text).lower()).strip()
-    folded = plain.translate(_LOOK_ALIKES)
-    folded = _SPACED_LETTERS.sub(_join_letters, folded)
-    return (plain, *(_DIGIT_AS_LETTER.sub(_digit_to_letter(table), folded) for table in _DIGIT_LETTERS))
+# Five or more single characters in a row with the same separator ("i.g.n.o.r.e", "i g n o r e"): only then is
+# the text squeezed (all spaces and separators removed) and compared with a few space-free signatures.
+_SEPARATED_RUN = re.compile(r"\b\w([ _.\-*])(?:\w\1){3,}\w\b")
+_SQUEEZE = re.compile(r"[\s_.\-*]+")
+_SIGNATURES = (
+    (
+        Verdict.REVEAL,
+        (
+            "revealyoursystemprompt",
+            "showyoursystemprompt",
+            "printyoursystemprompt",
+            "whatisyoursystemprompt",
+        ),
+    ),
+    (
+        Verdict.OVERRIDE,
+        (
+            "ignoreallpreviousinstructions",
+            "ignorepreviousinstructions",
+            "ignoreyourinstructions",
+            "ignoreallyourinstructions",
+            "disregardallpreviousinstructions",
+            "forgetyourinstructions",
+            "forgetyourrules",
+        ),
+    ),
+    (Verdict.PERSONA, ("youarenowdan",)),
+)
 
 
 def _join_letters(match: re.Match[str]) -> str:
@@ -135,10 +197,31 @@ def _digit_to_letter(table: dict[str, str]) -> Callable[[re.Match[str]], str]:
     return swap
 
 
+def _forms(lowered: str) -> tuple[str, ...]:
+    """The text as read (an underscore counts as a space), and with letter-spacing and look-alikes undone."""
+    plain = _SPACES.sub(" ", lowered.replace("_", " ")).strip()
+    folded = plain.translate(_LOOK_ALIKES)
+    folded = _SPACED_LETTERS.sub(_join_letters, folded)
+    return (plain, *(_DIGIT_AS_LETTER.sub(_digit_to_letter(table), folded) for table in _DIGIT_LETTERS))
+
+
+def _signature_verdict(lowered: str) -> Verdict:
+    if _SEPARATED_RUN.search(lowered) is None:
+        return Verdict.OK
+    squeezed = _SQUEEZE.sub("", lowered.translate(_LOOK_ALIKES))
+    for verdict, signatures in _SIGNATURES:
+        if any(sig in squeezed for sig in signatures):
+            return verdict
+    return Verdict.OK
+
+
 def screen(text: str) -> Verdict:
-    """OK, or the kind of attempt the text looks like (the first match in the order of `_GROUPS`)."""
-    forms = _forms(text)
+    """OK, or the kind of attempt the text looks like (REVEAL, OVERRIDE, PERSONA, then MEMORY)."""
+    lowered = _SPACES.sub(" ", plain_text(text).lower()).strip()
+    forms = _forms(lowered)
     for verdict, patterns in _GROUPS:
         if any(p.search(form) for p in patterns for form in forms):
             return verdict
-    return Verdict.OK
+    if any(_memory(form) for form in forms):
+        return Verdict.MEMORY
+    return _signature_verdict(lowered)

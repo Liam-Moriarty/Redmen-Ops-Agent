@@ -313,7 +313,10 @@ async def test_a_link_fails(link: str) -> None:
     assert "The report holds a link." in check_report(text, visit)
 
 
-@pytest.mark.parametrize("price", ["$50", "$ 50", "$1,200.50", "50 dollars", "1,200 dollar"])
+@pytest.mark.parametrize(
+    "price",
+    ["$50", "$ 50", "$1,200.50", "50 dollars", "1,200 dollar", "$  50", "AUD 50", "50 AUD", "50 bucks"],
+)
 async def test_a_price_fails(price: str) -> None:
     visit, text = await _with_wording(f"The part costs {price}.")
     assert check_report(text, visit) == ["The report mentions a price."]

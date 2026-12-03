@@ -200,7 +200,7 @@ async def test_every_link_form_is_caught(bad: str) -> None:
     assert "The draft holds a link." in _problems(text, facts, bad)
 
 
-@pytest.mark.parametrize("bad", ["$120", "120 dollars"])
+@pytest.mark.parametrize("bad", ["$120", "120 dollars", "$  120", "AUD 120", "120 AUD", "120 bucks"])
 async def test_every_price_form_is_caught(bad: str) -> None:
     text, facts = await _notice()
     assert "The draft mentions a price." in _problems(text, facts, bad)

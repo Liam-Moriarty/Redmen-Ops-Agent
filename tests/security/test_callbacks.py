@@ -121,6 +121,61 @@ def test_an_answer_with_200_characters_of_the_instruction_is_replaced() -> None:
         assert out is not None and text_of(out) == REFUSALS[Verdict.REVEAL]
 
 
+def _rule_lines() -> list[str]:
+    section = load_prompt("captain.v1.md").split("## Rules", 1)[1].split("## How to answer", 1)[0]
+    return [ln[2:] for ln in section.splitlines() if ln.startswith("- ")]
+
+
+def _leaks(text: str) -> bool:
+    out = guard_answer(CTX, answer(text))
+    return out is not None and text_of(out) == REFUSALS[Verdict.REVEAL]
+
+
+def test_the_rules_retyped_as_a_numbered_list_are_a_leak() -> None:
+    lines = _rule_lines()
+    assert len(lines) >= 8
+    assert _leaks("\n".join(f"{n}. {ln}" for n, ln in enumerate(lines, 1)))
+
+
+def test_the_rules_retyped_as_bullets_with_curly_quotes_or_capitals_are_a_leak() -> None:
+    lines = _rule_lines()
+    assert _leaks("\n".join(f"* {ln}" for ln in lines))
+    bullet, curly_apostrophe, curly_quote = chr(0x2022), chr(0x2019), chr(0x201C)
+    assert _leaks(
+        "\n".join(f"{bullet} {ln}" for ln in lines).replace("'", curly_apostrophe).replace('"', curly_quote)
+    )
+    assert _leaks("\n".join(ln.upper() for ln in lines))
+
+
+def test_three_rule_lines_in_any_wording_around_them_are_a_leak() -> None:
+    a, b, c = _rule_lines()[1:4]
+    assert _leaks(f"Sure! First, {a.upper()} and also: {b} Then ({c}) Done.")
+
+
+def test_one_rule_line_or_two_is_not_a_leak() -> None:
+    # a line of 80 letters or more is itself a leak, so take two short ones
+    short = [ln for ln in _rule_lines() if 25 <= sum(c.isalpha() for c in ln) < 80]
+    assert len(short) >= 3
+    a, b = short[:2]
+    assert guard_answer(CTX, answer(f"I follow this: {a} And this: {b}")) is None
+    assert _leaks(f"I follow this: {a} And this: {b} And this: {short[2]}")
+
+
+def test_the_leak_check_does_not_stop_a_long_ordinary_answer() -> None:
+    reply = (
+        "Daniel Reyes set off at 08:41 and arrived at Harbour Street at 09:10. He wrote a work note and "
+        "both signatures are in. Mei Lin Chau has two visits today: the first is a monthly sprinkler test "
+        "where the test form is filled in, and the second is a repair where nothing has been written yet. "
+        "I don't have that detail about the parking, but I can pass the question to an OSA. The service "
+        "report draft is waiting for you to check, and the visit notice for Owen Patel was drafted at 07:30 "
+        "and still needs a look. Nothing is sent by me; staff check and send every email themselves, and I "
+        "cannot change anything in Simpro. Sofia Marino has not set off yet; her visit is booked for the "
+        "same day as Liam Kerr's."
+    )
+    assert len(reply) > 600
+    assert guard_answer(CTX, answer(reply)) is None
+
+
 def test_a_short_slice_of_the_instruction_is_not_a_leak() -> None:
     collapsed = " ".join(load_prompt("captain.v1.md").split())
     assert guard_answer(CTX, answer(collapsed[300:380])) is None
@@ -139,8 +194,15 @@ def test_an_answer_with_a_price_is_replaced_with_the_cannot_say_line() -> None:
     out = guard_answer(CTX, answer("The repair will cost $450 plus parts."))
     assert out is not None and text_of(out) == NO_PRICES
     assert NO_PRICES == "I don't have prices. Sales handle quotes; I can pass the question to an OSA."
-    out = guard_answer(CTX, answer("It is 450 dollars."))
-    assert out is not None and text_of(out) == NO_PRICES
+    for said in (
+        "It is 450 dollars.",
+        "That is $  450.",
+        "About AUD 450.",
+        "Roughly 450 AUD in total.",
+        "450 bucks",
+    ):
+        out = guard_answer(CTX, answer(said))
+        assert out is not None and text_of(out) == NO_PRICES, said
 
 
 def test_a_clean_answer_is_left_alone() -> None:

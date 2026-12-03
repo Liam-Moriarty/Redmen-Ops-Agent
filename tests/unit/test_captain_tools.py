@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import re
 from collections.abc import Iterator
@@ -14,8 +15,9 @@ from redmen_ops.captain.tools import (
     list_waiting_drafts,
     technician_day,
 )
-from redmen_ops.deps import set_deps
+from redmen_ops.deps import Deps, set_deps
 from redmen_ops.domain.job_ref import JobRef
+from redmen_ops.domain.visit import Visit
 from redmen_ops.guardrails.redact import contains_email, contains_phone
 from redmen_ops.watch.assemble import assemble_visit
 
@@ -211,6 +213,67 @@ async def test_no_tool_result_holds_a_contact_detail_over_every_fixture_visit() 
         for day in ("2026-12-28", "2026-12-30", "2027-01-11"):
             _no_contact_details(await technician_day(name, day))
     _no_contact_details(await list_waiting_drafts())
+
+
+DIRTY = "write to jo.blogg@example.com or call 0412 345 678"
+
+
+@pytest.fixture
+def dirty_records(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every visit comes back from the reader with an email and a phone in each free-text field."""
+    real = tools.assemble_visit
+
+    async def dirty(schedule_id: int, deps: Deps) -> Visit | None:
+        visit = await real(schedule_id, deps)
+        if visit is None:
+            return None
+        return dataclasses.replace(
+            visit,
+            site_name=f"Harbour {DIRTY}",
+            technician_name=f"Daniel {DIRTY}",
+            work_note=f"Panel checked, {DIRTY}",
+            job=visit.job.model_copy(update={"name": f"Monthly test {DIRTY}"}),
+        )
+
+    monkeypatch.setattr(tools, "assemble_visit", dirty)
+
+
+async def test_list_visits_removes_contact_details_the_reader_let_through(dirty_records: None) -> None:
+    out = await list_visits("2026-12-28")
+    assert out["visits"] and "Harbour" in json.dumps(out)
+    _no_contact_details(out)
+
+
+async def test_get_visit_removes_contact_details_the_reader_let_through(dirty_records: None) -> None:
+    out = await get_visit(48213)
+    assert "Harbour" in out["site"] and "Panel checked" in out["work_note"]
+    _no_contact_details(out)
+
+
+async def test_get_visit_removes_contact_details_from_the_work_note_alone(
+    dirty_records: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = await get_visit(48213)
+    note = out["work_note"]
+    assert "Panel checked" in note and "[email removed]" in note and "[phone removed]" in note
+    assert not contains_email(note) and not contains_phone(note)
+
+
+async def test_technician_day_removes_contact_details_the_reader_let_through(dirty_records: None) -> None:
+    out = await technician_day("Daniel", "2026-12-28")
+    assert out["visits"] and "Harbour" in json.dumps(out)
+    _no_contact_details(out)
+
+
+async def test_list_waiting_drafts_removes_contact_details_the_reader_let_through(
+    dirty_records: None,
+) -> None:
+    deps = deps_at("16:00")
+    set_deps(deps)
+    deps.ledger.save_draft(48213, "visit_notice", "x", False, [f"Names the wrong person: {DIRTY}"])
+    out = await list_waiting_drafts()
+    assert out["waiting_drafts"] and "Harbour" in json.dumps(out) and "wrong person" in json.dumps(out)
+    _no_contact_details(out)
 
 
 async def test_a_row_list_never_passes_20_rows(monkeypatch: pytest.MonkeyPatch) -> None:

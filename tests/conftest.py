@@ -3,7 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-os.environ["REDMEN_OPS_GEMINI"] = "off"
+# Tests never reach a model, except the live ones: they keep "vertex" only when asked for on both counts.
+_LIVE = os.environ.get("REDMEN_OPS_LIVE") == "1" and os.environ.get("REDMEN_OPS_GEMINI") == "vertex"
+os.environ["REDMEN_OPS_GEMINI"] = "vertex" if _LIVE else "off"
 os.environ.pop("GOOGLE_API_KEY", None)
 os.environ.pop("GEMINI_API_KEY", None)
 

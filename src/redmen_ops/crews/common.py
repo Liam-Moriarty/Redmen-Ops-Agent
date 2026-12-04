@@ -83,7 +83,7 @@ def tell_staff_it_failed(visit: Visit | None, job: str, log: logging.Logger) -> 
     if visit is None:
         return
     try:
-        stopped_card(f"Could not finish: {visit.site_name}", RUN_FAILED_WHY, job)
+        stopped_card(f"Could not finish: {visit.site_name}", RUN_FAILED_WHY, job, visit.job.id)
     except Exception as error:
         log_failure(log, "telling staff about a failure", error)
 

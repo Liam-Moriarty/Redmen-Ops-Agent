@@ -157,10 +157,10 @@ async def test_the_progress_card_lists_the_steps_in_time_order_with_plain_names(
         _OUT.reset(token)
     (card,) = out.cards
     labels = [f["label"] for f in card["facts"]]
-    assert labels[:5] == ["Site", "Day", "Technician", "Job", "Rules"]
-    assert labels[5:] == ["Technician booked", "Set off", "Arrived", "Notes and signatures", "Completed"]
+    assert labels[:6] == ["Site", "Visit", "Day", "Technician", "Job", "Rules"]
+    assert labels[6:] == ["Technician booked", "Set off", "Arrived", "Notes and signatures", "Completed"]
     assert card["id"] == "visit-48213" and card["icon"] == "info" and card["actions"] == []
-    assert re.fullmatch(r"\d\d:\d\d", card["facts"][6]["value"])
+    assert re.fullmatch(r"\d\d:\d\d", card["facts"][7]["value"])
 
 
 async def test_a_moved_visit_shows_the_new_day() -> None:
@@ -325,3 +325,26 @@ async def test_the_closed_card_reuses_the_draft_card_id_and_has_no_buttons() -> 
     assert with_file["title"].startswith('Approved: "On the way" email: ')
     assert with_file["actions"] == [] and with_file["files"][0]["name"] == "on-the-way-48213.txt"
     assert without["files"] == [] and without["actions"] == []
+
+
+async def test_every_visit_card_is_labelled_with_the_job_number_and_shows_the_visit_number() -> None:
+    # the Hub prints a card's label as "Job ...": it must be the Simpro job (20423), never the visit (48220)
+    for card in await build_all(48220):
+        if card["id"].startswith("stopped-"):  # made without the visit: see the next test
+            assert card["job"] in ("", "20423")
+            continue
+        assert card["job"] == "20423", card["id"]
+        facts = {f["label"]: f["value"] for f in card["facts"]}
+        assert facts["Visit"] == "48220", card["id"]
+
+
+def test_a_stopped_card_never_shows_a_visit_number_as_a_job() -> None:
+    out, token = collect()
+    try:
+        cards.stopped_card("Could not finish: a site", "Why it stopped", "48220:visit_notice", 20423)
+        cards.stopped_card("This visit is no longer booked", "It may have been moved.", "48220:assigned")
+    finally:
+        _OUT.reset(token)
+    with_job, without = out.cards
+    assert with_job["job"] == "20423" and with_job["id"] == "stopped-48220"
+    assert without["job"] == "" and without["id"] == "stopped-48220"

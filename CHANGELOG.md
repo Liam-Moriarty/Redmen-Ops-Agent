@@ -24,6 +24,13 @@ All notable changes to this project are recorded here, following [Keep a Changel
   on, each booked visit that still has no visit notice is handed over under its own reference (`<visit>:booked_earlier`).
   A visit already under way gets none, and a notice is still never drafted twice.
 
+### Fixed
+- The Hub prints a card's label as "Job ...". Visit cards carried the visit number there, so "Job 48220" was really
+  visit 48220 of job 20423. Every visit card now carries the Simpro job number, and shows the visit number as its own
+  "Visit" line. The job board and jobs-to-schedule cards carry no job label; a "could not finish" card carries the
+  job number when the visit is known.
+- A stretched greeting such as "hiii" now counts as a greeting.
+
 ### Changed
 - The Hub only notes what a crew's first look finds. Two looks now work around that on purpose: Client notice (above) and
   Job board (its very first read gives nothing, so the two morning cards appear on the first day too). The count of

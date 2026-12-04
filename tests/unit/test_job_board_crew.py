@@ -85,7 +85,7 @@ async def test_the_day_in_the_reference_is_not_trusted() -> None:
 
 async def test_one_job_gets_its_own_card() -> None:
     result, (card,) = await run("job:20422")
-    assert result.outcome == "done" and card["id"] == "job-20422"
+    assert result.outcome == "done" and card["id"] == "job-20422" and card["job"] == "20422"
     assert card["title"].startswith("Job 20422: Ashfield Community Church")
     shown = facts(card)
     assert shown["Job"] == "Call-out - alarm panel fault"

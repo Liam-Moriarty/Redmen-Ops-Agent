@@ -106,6 +106,7 @@ def visit_facts(visit: Visit, rules: Rules) -> list[dict[str, str]]:
     technician = visit.technician_name + (" (contractor)" if visit.is_contractor else "")
     return [
         _fact("Site", visit.site_name),
+        _fact("Visit", str(visit.schedule.id)),
         _fact("Day", format_day(visit.visit_day)),
         _fact("Technician", technician),
         _fact("Job", visit.job.name),
@@ -123,7 +124,7 @@ def progress_card(visit: Visit, events: list[VisitEvent], flags: list[str]) -> N
     _post(
         title=f"{visit.technician_name}: {visit.site_name}",
         card_id=f"visit-{sid}",
-        job=str(sid),
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
         icon="info",
     )
@@ -142,7 +143,7 @@ def draft_card(
     _post(
         title=f"{_TITLES[kind]}: {visit.site_name}",
         card_id=f"{kind.value}-{sid}",
-        job=str(sid),
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
         actions=REVIEW_ACTIONS,
         note=DRAFT_NOTE,
@@ -157,7 +158,7 @@ def missing_card(visit: Visit, missing: list[str]) -> None:
     _post(
         title=f"Completed, but something is missing: {visit.site_name}",
         card_id=f"check-{sid}",
-        job=str(sid),
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
         actions=MISSING_ACTIONS,
         note=MISSING_NOTE,
@@ -171,7 +172,7 @@ def return_visit_card(visit: Visit, reason: str) -> None:
     _post(
         title=f"Return visit needed: {visit.site_name}",
         card_id=f"check-{sid}",
-        job=str(sid),
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[
             *visit_facts(visit, _rules()),
             _fact("Why", reason),
@@ -181,10 +182,13 @@ def return_visit_card(visit: Visit, reason: str) -> None:
     )
 
 
-def stopped_card(title: str, why: str, job: str) -> None:
+def stopped_card(title: str, why: str, job: str, job_number: int | None = None) -> None:
+    """`job` is the crew's reference (it gives the card its id); `job_number` is the Simpro job the Hub shows
+    as "Job ...". Without one the Hub shows no job number, never the visit's number."""
     schedule = job.split(":")[0]
     card_id = f"stopped-{schedule}" if schedule.isdigit() else ""
-    _post(title=title, card_id=card_id, job=job, facts=[_fact("Why", why)], icon="stopped")
+    label = str(job_number) if job_number is not None else ""
+    _post(title=title, card_id=card_id, job=label, facts=[_fact("Why", why)], icon="stopped")
 
 
 def info_card(visit: Visit, title: str, why: str) -> None:
@@ -193,7 +197,7 @@ def info_card(visit: Visit, title: str, why: str) -> None:
     _post(
         title=title,
         card_id=f"info-{sid}",
-        job=str(sid),
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[*visit_facts(visit, _rules()), _fact("Why", why)],
         icon="info",
     )
@@ -211,7 +215,7 @@ def closed_card(
     _post(
         title=f"{verdict}: {name}: {visit.site_name}",
         card_id=f"{kind.value}-{sid}",
-        job=str(sid),
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[*visit_facts(visit, _rules()), _fact(label, value)],
         files=files,
         icon="done",
@@ -255,7 +259,7 @@ def field_notes_card(visit: Visit, notes: FieldNotes) -> None:
     _post(
         title=f"Notes from site: {visit.site_name}",
         card_id=f"notes-{sid}",
-        job=str(sid),
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
         icon="info",
     )
@@ -306,7 +310,6 @@ def job_board_card(lines: Sequence[JobLine], day: date) -> None:
     _post(
         title=heading,
         card_id="job-board",
-        job=f"board:{day.isoformat()}",
         facts=[_fact("Jobs", f"{len(ordered)}: {counts}"), *_job_rows(ordered), _rules_fact()],
         note=BOARD_NOTE,
         files=[(f"job-board-{day.isoformat()}.txt", _jobs_text(heading, ordered))],
@@ -334,7 +337,6 @@ def jobs_to_schedule_card(lines: Sequence[JobLine], day: date) -> None:
     _post(
         title=title,
         card_id="jobs-to-schedule",
-        job=f"to_schedule:{day.isoformat()}",
         facts=[_fact("Day", format_day(day)), *facts, _rules_fact()],
         note=TO_SCHEDULE_NOTE,
         files=files,
@@ -358,7 +360,7 @@ def job_card(line: JobLine) -> None:
     _post(
         title=f"Job {line.job_id}: {line.site_name}",
         card_id=f"job-{line.job_id}",
-        job=f"job:{line.job_id}",
+        job=str(line.job_id),
         facts=[*facts, _rules_fact()],
         icon="info",
     )

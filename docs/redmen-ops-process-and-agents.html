@@ -73,7 +73,7 @@ function path(pts, dashed) {
 /* ---------- title and key ---------- */
 lines(40, 40, ['Redmen Ops: the process and its agents'], 25, 700, 'start');
 lines(40, 66, ['Each box drawn around the process shows which agent handles that part.'], 12.5, 400, 'start');
-lines(40, 83, ['Updated 3 December 2026, after the team lead’s check. The details of each agent are in a separate document.'], 12.5, 400, 'start');
+lines(40, 83, ['Updated 4 December 2026: the Job board crew added. The details of each agent are in a separate document.'], 12.5, 400, 'start');
 const key = [[40, 'agent', 'Agent that handles it'], [205, 'staff', 'Staff'], [270, 'tech', 'Technician'],
   [370, 'tl', 'Simpro timeline entry'], [535, 'plain', 'Outside our process']];
 key.forEach(k => {
@@ -88,6 +88,7 @@ lines(800, 152, ['Who handles it'], 13.5, 700);
 
 /* ---------- the Captain's frame and the agents' boxes ---------- */
 el('rect', { x: 8, y: 248, width: 970, height: 898, rx: 12, fill: 'none', stroke: DARK, 'stroke-width': 2.4 });
+band(345, 166, 232);
 band(18, 334, 410);
 band(18, 578, 742);
 band(18, 756, 920);
@@ -133,6 +134,7 @@ box(480, 878, 250, 44, 'tl', ['Signatures captured']);
 box(480, 980, 250, 44, 'tl', ['Mobile status set to Completed']);
 
 /* ---------- who handles it ---------- */
+whoBox(199, 56, 'agent', 'Job board crew', ['Shows the new job to staff, and each morning', 'the jobs still waiting for a technician.']);
 whoBox(292, 52, 'staff', 'Staff only', ['People choose the technician.']);
 whoBox(372, 60, 'agent', 'Client notice crew', ['Drafts the notice. Staff approve and send it.']);
 whoBox(452, 52, 'staff', 'Staff only', ['The OSA records the approval.']);
@@ -144,12 +146,14 @@ whoBox(1088, 72, 'agent', 'Visit watch and Client notice crews', ['Draft an emai
 
 /* ---------- the Captain's label ---------- */
 el('rect', { x: 520, y: 235, width: 440, height: 26, rx: 13, fill: DARK });
-lines(740, 248, ['Redmen Ops (the Captain) runs everything in this frame'], 12.5, 700, 'middle', '#ffffff');
+lines(740, 248, ['Redmen Ops (the Captain) runs every crew on this chart'], 12.5, 700, 'middle', '#ffffff');
 
 /* ---------- notes ---------- */
 lines(40, 1270, ['Redmen Ops is the one agent staff talk to. The crews work in the background.'], 11.5, 400, 'start');
 lines(40, 1287, ['The agents only draft. Staff approve and send every email, and staff choose the technician.'], 11.5, 400, 'start');
-lines(40, 1304, ['Phase 1: no real connection to Simpro yet, and every email goes to one test mailbox, never to a real client.'], 11.5, 400, 'start');
+lines(40, 1304, ['Phase 1: no real connection to Simpro yet, and no email is sent at all: every draft appears as a card for staff.'], 11.5, 400, 'start');
+lines(40, 1321, ['The Job board crew also keeps a job board (every job and where it is up to), which staff can ask for at any time.'], 11.5, 400, 'start');
+lines(40, 1338, ['Planned: a COPS Captain will hand new jobs to Redmen Ops. Until then, staff give Redmen Ops the job number.'], 11.5, 400, 'start');
 </script>
 </body>
 </html>

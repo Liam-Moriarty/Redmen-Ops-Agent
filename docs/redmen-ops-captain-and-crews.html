@@ -62,73 +62,82 @@ text(40, 68, 'What the Captain and each crew mainly do, and where their informat
 });
 
 /* ---------- staff and the Captain ---------- */
+const XS = [104, 302, 500, 698, 896];           // the five crews, left to right
 path([[226, 200], [290, 200]], true);
 path([[637, 270], [637, 298]]);
-el('path', { d: 'M132,298 L867,298', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.8 });
-[132, 377, 622, 867].forEach(x => path([[x, 298], [x, 322]]));
+el('path', { d: 'M104,298 L896,298', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.8 });
+XS.forEach(x => path([[x, 298], [x, 322]]));
 
 el('rect', { x: 16, y: 140, width: 210, height: 120, rx: 9, fill: COL.staff.fill, stroke: COL.staff.stroke, 'stroke-width': 1.6 });
 text(121, 168, 'Staff', 16, 700);
-['Read the updates,', 'approve and send', 'every email'].forEach((t, i) => text(121, 196 + i * 19, t, 13.5));
+['Ask questions, read', 'the cards, approve and', 'send every email'].forEach((t, i) => text(121, 196 + i * 19, t, 13.5));
 
 el('rect', { x: 290, y: 130, width: 694, height: 140, rx: 10, fill: DARK });
 text(318, 158, 'Redmen Ops (the Captain)', 18, 700, 'start', '#ffffff');
-['The one agent staff talk to.', 'Hands each job to the crew that is needed.', 'Shows staff every draft, to approve and send.',
- 'Keeps the threads: one for all jobs, and one for each technician.'].forEach((t, i) => {
+['The one agent staff talk to. It introduces itself and answers about jobs, visits and drafts.',
+ 'Hands each piece of work to the crew that is needed.',
+ 'Shows staff every card and every draft, to approve and send.',
+ 'Takes a job number from staff and shows that job (until COPS hands jobs over itself).'].forEach((t, i) => {
   el('circle', { cx: 324, cy: 190 + i * 21, r: 2.6, fill: '#ffffff' });
   text(336, 190 + i * 21, t, 13.5, 400, 'start', '#ffffff');
 });
 
 /* ---------- arrows from the systems up to the crews (drawn under the boxes) ---------- */
-path([[132, 820], [132, 590]]);
-path([[377, 820], [377, 590]]);
-path([[560, 820], [560, 590]]);
-path([[690, 820], [690, 590]]);
+path([[104, 850], [104, 618]]);
+path([[302, 850], [302, 618]]);
+path([[500, 850], [500, 618]]);
+path([[630, 850], [630, 618]]);
+path([[748, 850], [748, 618]]);
 
 /* ---------- the crews ---------- */
 function card(cx, title, job, gets) {
-  el('rect', { x: cx - 116, y: 322, width: 232, height: 268, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
-  text(cx, 350, title, 15.5, 700);
-  job.forEach((t, i) => text(cx, 390 + i * 19, t, 13.5));
-  el('path', { d: 'M' + (cx - 96) + ',496 L' + (cx + 96) + ',496', stroke: COL.agent.stroke, 'stroke-width': 1, fill: 'none' });
-  text(cx, 518, 'STAFF GET', 11, 700, 'middle', '#2f6fbd');
-  gets.forEach((t, i) => text(cx, 542 + i * 19, t, 13.5, 600));
+  el('rect', { x: cx - 94, y: 322, width: 188, height: 296, rx: 9, fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.8 });
+  text(cx, 350, title, 15, 700);
+  job.forEach((t, i) => text(cx, 386 + i * 18, t, 12.5));
+  el('path', { d: 'M' + (cx - 78) + ',512 L' + (cx + 78) + ',512', stroke: COL.agent.stroke, 'stroke-width': 1, fill: 'none' });
+  text(cx, 534, 'STAFF GET', 11, 700, 'middle', '#2f6fbd');
+  gets.forEach((t, i) => text(cx, 558 + i * 18, t, 12.5, 600));
 }
-card(132, 'Visit watch crew', ['Watches every job in Simpro,', 'all day. When something', 'changes, it tells staff and', 'starts the crew that is needed.'],
-  ['Updates in the', 'technician’s thread']);
-card(377, 'Client notice crew', ['Drafts every email to the', 'client: the visit notice,', '“on the way”, and a', 'change of plans.'],
-  ['Email drafts', 'to approve and send']);
-card(622, 'Field notes crew', ['Collects what the technician', 'recorded on site, and keeps', 'it ready for the report.'],
-  ['The note and photos in', 'the technician’s thread']);
-card(867, 'Service report crew', ['Checks the visit was really', 'finished. If it was, drafts the', 'service report. If not, tells', 'staff what is missing.'],
-  ['A report draft', 'to approve and send']);
+card(104, 'Job board crew', ['Shows every job and', 'where it is up to.', 'Each morning it lists the', 'jobs still waiting for a', 'technician, and it shows', 'a new job when it arrives.'],
+  ['The job board, and a', 'card for each new job']);
+card(302, 'Visit watch crew', ['Watches every booked', 'visit in Simpro, all day.', 'When something changes,', 'it updates the visit’s', 'progress and flags', 'anything unusual.'],
+  ['A progress card', 'for each visit']);
+card(500, 'Client notice crew', ['Drafts every email to', 'the client: the visit', 'notice, “on the way”,', 'and a change of plans.'],
+  ['Email drafts to', 'approve and send']);
+card(698, 'Field notes crew', ['Collects what the', 'technician recorded on', 'site, and keeps it ready', 'for the report.'],
+  ['The note, photos and', 'signatures on a card']);
+card(896, 'Service report crew', ['Checks the visit was', 'really finished. If it was,', 'drafts the service report.', 'If not, tells staff what', 'is missing.'],
+  ['A report draft to', 'approve and send']);
 
 /* ---------- what each crew reads ---------- */
-text(254, 616, 'WHAT EACH CREW READS', 11, 700, 'middle', '#4a525c');
-label(132, 705, ['The job timeline:', 'technician assigned,', 'Travelling, Onsite,', 'Completed, and any', 'change to the visit']);
-label(377, 705, ['The client’s contact,', 'the site, the visit date', 'and the technician’s', 'name']);
-label(560, 705, ['Work note,', 'photos,', 'signatures']);
-label(690, 705, ['Test', 'form']);
-['Works from what Visit', 'watch and Field notes', 'collected. Reading Simpro', 'itself: still to decide.'].forEach((t, i) => text(867, 678 + i * 18, t, 12.5, 400, 'middle', '#4a525c'));
+text(203, 640, 'WHAT EACH CREW READS', 11, 700, 'middle', '#4a525c');
+label(104, 740, ['Every job, its', 'visits and the', 'technician’s', 'statuses']);
+label(302, 740, ['Technician booked,', 'Travelling, Onsite,', 'Completed, and any', 'change to the visit']);
+label(500, 740, ['The client’s', 'contact, the site,', 'the visit date, the', 'technician’s name']);
+label(630, 740, ['Work note,', 'photos,', 'signatures']);
+label(748, 740, ['Test', 'form']);
+['Works from what', 'Visit watch and Field', 'notes collected.', 'Reading Simpro itself:', 'still to decide.'].forEach((t, i) => text(896, 704 + i * 18, t, 12.5, 400, 'middle', '#4a525c'));
 
 /* ---------- the systems ---------- */
-el('rect', { x: 16, y: 820, width: 594, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
-text(313, 850, 'Simpro', 18, 700);
+el('rect', { x: 16, y: 850, width: 650, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
+text(341, 880, 'Simpro', 18, 700);
 ['Jobs, schedules, technician statuses, work notes, photos and signatures.',
  'Redmen Ops asks Simpro for anything new at short intervals.',
- 'Read only: it takes only what it needs, and can never add, change or delete.'].forEach((t, i) => text(313, 890 + i * 28, t, 13.5));
+ 'Read only: it takes only what it needs, and can never add, change or delete.'].forEach((t, i) => text(341, 920 + i * 28, t, 13.5));
 
-el('rect', { x: 640, y: 820, width: 344, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
-text(812, 850, 'Redadair Forms', 18, 700);
-['The technician’s test form, which', 'becomes the AS 1851 test sheet.', 'Read only.'].forEach((t, i) => text(812, 890 + i * 28, t, 13.5));
+el('rect', { x: 690, y: 850, width: 294, height: 170, rx: 10, fill: COL.tl.fill, stroke: COL.tl.stroke, 'stroke-width': 2.2 });
+text(837, 880, 'Redadair Forms', 18, 700);
+['The technician’s test form, which', 'becomes the AS 1851 test sheet.', 'Read only.'].forEach((t, i) => text(837, 920 + i * 28, t, 13.5));
 
 /* ---------- notes ---------- */
-let ny = 1040;
+let ny = 1070;
 [
-  'The crews only draft. Staff approve and send every email, and staff choose the technician.',
+  'The crews only draft or show. Staff approve and send every email, and staff choose the technician.',
   'Phase 1: no real connection yet. Records shaped like Simpro’s and Redadair Forms’ stand in for them.',
-  'Phase 1: every email goes to one test mailbox, never to a real client.',
+  'Phase 1: no email is sent at all. Every draft appears as a card for staff to check.',
+  'Planned: a COPS Captain will hand new jobs to Redmen Ops. Until then, staff give Redmen Ops the job number.',
   'The steps of a visit, in order, are on the other chart: “Redmen Ops: the process and its agents”.',
+  'Updated 4 December 2026: the Job board crew added.',
 ].forEach(t => {
   el('circle', { cx: 22, cy: ny, r: 2.6, fill: '#3a424d' });
   text(34, ny, t, 13, 400, 'start');

@@ -11,6 +11,7 @@ Rules, all against `clock.now()`:
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -45,9 +46,15 @@ def _work_order_of(href: str) -> int:
     return _parts_of(href)[2]
 
 
+HANDED_OVER_FILE = "handed-over-jobs.json"
+
+
 class FixtureSimpro:
-    def __init__(self, directory: Path, clock: Clock, anchor: date) -> None:
+    def __init__(self, directory: Path, clock: Clock, anchor: date, handed_over: Path | None = None) -> None:
+        """`handed_over` is a file of jobs added while the service runs (the stand-in for COPS creating a
+        job in Simpro). It is read on every call, so a new job shows without a restart."""
         data = load_fixture_set(directory, anchor)
+        self._handed_over = handed_over
         self._clock = clock
         self._shift = anchor - BASE_DAY
         self._schedules = [Schedule.model_validate(r) for r in data["schedules"]]
@@ -118,11 +125,21 @@ class FixtureSimpro:
     def _issued(self, job: Job) -> bool:
         return job.date_issued is None or job.date_issued <= self._now().date()
 
+    def _all_jobs(self) -> dict[int, Job]:
+        if self._handed_over is None:
+            return self._jobs
+        try:
+            records = json.loads(self._handed_over.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):
+            return self._jobs
+        added = {r["ID"]: Job.model_validate(r) for r in records if isinstance(r, dict)}
+        return {**added, **self._jobs}  # a made-up record is never replaced by an added one
+
     async def list_jobs(self) -> list[Job]:
-        return sorted((j for j in self._jobs.values() if self._issued(j)), key=lambda j: j.id)
+        return sorted((j for j in self._all_jobs().values() if self._issued(j)), key=lambda j: j.id)
 
     async def get_job(self, job_id: int) -> Job | None:
-        return self._jobs.get(job_id)
+        return self._all_jobs().get(job_id)
 
     async def get_site(self, site_id: int) -> Site | None:
         return self._sites.get(site_id)

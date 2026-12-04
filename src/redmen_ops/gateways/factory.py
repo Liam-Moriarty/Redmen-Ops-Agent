@@ -15,7 +15,7 @@ from pathlib import Path
 
 from redmen_ops.clock import SYDNEY, Clock, OffsetClock
 from redmen_ops.gateways.fixture_forms import FixtureForms
-from redmen_ops.gateways.fixture_simpro import FixtureSimpro
+from redmen_ops.gateways.fixture_simpro import HANDED_OVER_FILE, FixtureSimpro
 from redmen_ops.gateways.ports import FormsReader, SimproReader
 from redmen_ops.settings import get_settings
 
@@ -66,7 +66,12 @@ def _build() -> tuple[SimproReader, FormsReader, Clock]:
     anchor = fixture_anchor(settings.ledger_path.parent, today_in_sydney())
     clock = OffsetClock(state_file=clock_file(), start=made_up_start(anchor))
     return (
-        FixtureSimpro(settings.fixture_dir, clock=clock, anchor=anchor),
+        FixtureSimpro(
+            settings.fixture_dir,
+            clock=clock,
+            anchor=anchor,
+            handed_over=settings.ledger_path.parent / HANDED_OVER_FILE,
+        ),
         FixtureForms(settings.fixture_dir, anchor=anchor),
         clock,
     )

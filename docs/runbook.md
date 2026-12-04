@@ -114,6 +114,18 @@ or reset its seen items there, then wait one look before moving the clock.
 - To see either again from the start in testing: `docker compose down -v` (this removes the ledger and the made-up day).
 - To change when the day starts: `day_start` in `src/redmen_ops/rules/rules.v1.toml`.
 
+## Add a new job while it runs (standing in for COPS)
+
+```
+docker exec redmen-ops-captain python -m redmen_ops.devtools.cops "Annual hydrant flow test" --site 3395
+docker exec redmen-ops-captain python -m redmen_ops.devtools.cops --clear
+```
+
+The job is issued on the made-up day with no technician booked. Redmen Ops answers about it at once ("which jobs are
+not scheduled yet?"). Its card, "New job to schedule", comes at the Hub's next look: at most 10 minutes, because the
+Hub runs a look no more often than that and Simpro does not call us when a job is created. The site must be one of
+the made-up sites (3391 to 3399); with no `--site` it is 3391.
+
 ## Test it on ADK before the Hub
 
 This tries Redmen Ops on ADK's own web screen, with no Hub. Two parts: a play tool that shows what the five crews would

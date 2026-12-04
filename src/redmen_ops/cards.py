@@ -344,8 +344,8 @@ def jobs_to_schedule_card(lines: Sequence[JobLine], day: date) -> None:
     )
 
 
-def job_card(line: JobLine) -> None:
-    """Everything Redmen Ops holds about one job."""
+def job_card(line: JobLine, new: bool = False) -> None:
+    """Everything Redmen Ops holds about one job. `new` marks a job that has just arrived."""
     facts = [
         _fact("Site", line.site_name),
         _fact("Job", line.name),
@@ -358,7 +358,7 @@ def job_card(line: JobLine) -> None:
         for visit in line.visits[:BOARD_ROWS]
     )
     _post(
-        title=f"Job {line.job_id}: {line.site_name}",
+        title=f"{'New job to schedule' if new else 'Job'} {line.job_id}: {line.site_name}",
         card_id=f"job-{line.job_id}",
         job=str(line.job_id),
         facts=[*facts, _rules_fact()],

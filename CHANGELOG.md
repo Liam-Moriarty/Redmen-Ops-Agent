@@ -24,6 +24,12 @@ All notable changes to this project are recorded here, following [Keep a Changel
   on, each booked visit that still has no visit notice is handed over under its own reference (`<visit>:booked_earlier`).
   A visit already under way gets none, and a notice is still never drafted twice.
 
+- A stand-in for COPS, for testing: `python -m redmen_ops.devtools.cops "<job name>" --site <site number>` adds a new
+  job with no technician booked while the service runs (kept in `handed-over-jobs.json` next to the ledger; `--clear`
+  removes them). The made-up reader reads that file on every call.
+- A job issued today with no technician booked gets its own card, "New job to schedule", by itself at the Hub's next
+  look, at any time of day.
+
 ### Fixed
 - The Hub prints a card's label as "Job ...". Visit cards carried the visit number there, so "Job 48220" was really
   visit 48220 of job 20423. Every visit card now carries the Simpro job number, and shows the visit number as its own

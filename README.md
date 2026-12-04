@@ -5,6 +5,9 @@ service report and prepares drafts for office staff in the company Hub. **It onl
 to Simpro or Redadair Forms; staff send everything by hand.** Phase 1 (this version, 0.1.0) reads made-up records that have
 the same shapes as Simpro's; the real systems come in Phase 2.
 
+Each draft is a text file that starts with the `To:` line, so staff can copy the whole file into Gmail. The card's own note
+says it is a draft and nothing is sent; a draft that contains the old "DRAFT - NOT SENT" line fails the checklist.
+
 Not done yet: the ten break tests have not been run against the real model, and the service has not been connected to the
 Hub; both need Fernando (see docs/test-results.md).
 

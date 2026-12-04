@@ -5,15 +5,14 @@ from helpers import visit_at
 
 from redmen_ops.domain.job_ref import DraftKind
 from redmen_ops.drafting.notice_checklist import check_notice
-from redmen_ops.drafting.notice_templates import HEADER, first_draft, format_day, notice_facts
+from redmen_ops.drafting.notice_templates import first_draft, format_day, notice_facts
 from redmen_ops.rules import load_rules
 
 RULES = load_rules()
 NEW_DAY = date(2027, 1, 12)
 OLD_DAY = date(2026, 12, 28)
 
-VISIT_NOTICE_48213 = """DRAFT - NOT SENT - STAFF SEND THIS BY HAND
-To: [Tom Whelan, Harbour Street Dental - Level 2, 14 Harbour Street]
+VISIT_NOTICE_48213 = """To: [Tom Whelan, Harbour Street Dental - Level 2, 14 Harbour Street]
 Subject: Technician visit on Monday 28 December 2026 - Harbour Street Dental - Level 2, 14 Harbour Street
 
 Hello Tom,
@@ -63,7 +62,8 @@ async def test_the_visit_notice_reads_exactly() -> None:
 async def test_each_kind_passes_its_own_checklist(kind: DraftKind, schedule_id: int) -> None:
     text, facts = await _draft(kind, schedule_id)
     assert check_notice(text, facts) == []
-    assert text.startswith(HEADER + "\nTo: [")
+    assert text.startswith("To: [")
+    assert "draft - not sent" not in text.lower()
     assert text.endswith("Regards,\n[Your name]\nRedmen Fire Protection")
 
 

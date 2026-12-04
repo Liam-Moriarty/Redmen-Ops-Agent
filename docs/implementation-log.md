@@ -534,3 +534,34 @@ Real run, model off: `clock reset`, `clock +110`, then `play` printed `2026-12-0
   ADK uses Vertex because `GOOGLE_GENAI_USE_VERTEXAI` is set and the `.gcloud` sign-in exists). "Off" only stops our own
   crews' model use. Decide whether the ADK app should refuse to answer when the setting is off.
 - The Hub-only parts (cards in the chat, buttons, who is asking) cannot be tried here by design.
+
+## Draft header line removed (4 Dec 2026)
+
+**Built:**
+- `drafting/common_rules.py`: `HEADER` is gone. New `OLD_HEADER` (the old line, kept only to recognise old drafts), `old_header_problems` (a draft that contains `DRAFT - NOT SENT`, any case, fails with "The draft still holds the 'draft, not sent' line.") and `strip_old_header` (drops one leading old line).
+- `notice_templates.py`, `report_builder.py`: the drafts start with the `To:` line. `notice_checklist.py`, `report_checklist.py`: line 1 is the `To:` line, line 2 the `Subject:` line; the "header was changed" sentence and its rule are removed; both run `old_header_problems` on the normalised text.
+- `crews/common.py` (`revise_draft`): the stored text goes through `strip_old_header` before the review, so a card saved before this change still works.
+- `prompts/notice_reviser.v1.md`, `prompts/report_reviser.v1.md`: they now say the To and Subject lines must stay untouched (same file names and versions).
+- Tests: `test_common_rules.py` (new), and changes in the notice and report checklist, template, builder, review loop, cards and client notice crew tests. Docs: architecture, security, runbook, test-results, README, CHANGELOG, CLAUDE.md.
+
+**Changed from the plan:** Nothing; this is a change asked for after the build.
+**Did not work:**
+- ruff RUF001 refused a literal full-width "DRAFT" in the tests; they build it with `chr(ord(c) + 0xFEE0)` instead.
+- ruff F841 on an unused `visit` in one new test; fixed.
+
+**Decisions taken while building:**
+- The old line stays as `OLD_HEADER` in code, because old ledger drafts and the new check need its exact text; nothing writes it.
+- The check is a content rule (normalised text), so full-width letters and hidden characters cannot hide the line.
+- Only a leading line exactly equal to the old header is stripped; anywhere else the checklist refuses it.
+- The card note was already tested for one kind; it is now tested for every kind of draft card.
+
+**Test output:**
+```
+$ docker compose run --rm tests
+1186 passed, 35 deselected
+$ docker compose run --rm tests ruff check .          -> All checks passed!
+$ docker compose run --rm tests ruff format --check . -> files already formatted
+$ docker compose run --rm tests mypy src              -> Success: no issues found in 52 source files
+```
+
+**Still open:** Drafts already posted to the Hub as cards still hold the old line in their file until staff press "Needs changes".

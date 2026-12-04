@@ -45,11 +45,22 @@ async def test_a_clock_time_is_allowed_in_a_report() -> None:
 # ----- rule 1: the exact lines and the sections -----
 
 
-async def test_a_changed_header_fails() -> None:
+async def test_the_report_starts_with_the_to_line() -> None:
+    _, text = await _base()
+    assert text.startswith("To: [")
+
+
+FULL_WIDTH_DRAFT = "".join(chr(ord(c) + 0xFEE0) for c in "DRAFT") + " - NOT SENT"
+
+
+@pytest.mark.parametrize(
+    "line", ["DRAFT - NOT SENT - STAFF SEND THIS BY HAND", "draft - not sent", FULL_WIDTH_DRAFT]
+)
+async def test_the_old_draft_not_sent_line_fails(line: str) -> None:
     visit, text = await _base()
-    assert check_report(text.replace("DRAFT - NOT SENT", "DRAFT", 1), visit) == [
-        "The header line was changed."
-    ]
+    expected = "The draft still holds the 'draft, not sent' line."
+    assert expected in check_report(f"{line}\n{text}", visit)
+    assert expected in check_report(text.replace("All zones tested.", f"All zones tested.\n{line}"), visit)
 
 
 async def test_a_changed_to_line_fails() -> None:
@@ -72,7 +83,7 @@ async def test_a_changed_sign_off_fails() -> None:
 async def test_an_empty_text_does_not_crash() -> None:
     visit, _ = await _base()
     problems = check_report("", visit)
-    assert "The header line was changed." in problems
+    assert "The To line was changed." in problems
     assert "A section is missing." in problems
 
 
@@ -82,15 +93,6 @@ async def test_an_empty_text_does_not_crash() -> None:
 async def test_a_heading_that_appears_twice_fails(heading: str) -> None:
     visit, text = await _base()
     problems = check_report(text.replace("\nSIGNED\n", f"\n{heading}\nSIGNED\n", 1), visit)
-    assert "A section heading appears more than once." in problems
-
-
-async def test_the_draft_header_twice_fails() -> None:
-    visit, text = await _base()
-    problems = check_report(
-        text.replace("WORK COMPLETED\n", "WORK COMPLETED\nDRAFT - NOT SENT - STAFF SEND THIS BY HAND\n"),
-        visit,
-    )
     assert "A section heading appears more than once." in problems
 
 

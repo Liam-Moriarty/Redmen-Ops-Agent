@@ -12,6 +12,7 @@ from redadair_hub_agent import Decision
 
 from redmen_ops.crews import client_notice
 from redmen_ops.deps import Deps, set_deps
+from redmen_ops.drafting.common_rules import OLD_HEADER
 from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.drafting.review_loop import ModelUnavailable
 from redmen_ops.guardrails.redact import contains_email, contains_phone
@@ -316,6 +317,23 @@ async def test_needs_changes_runs_the_review_with_the_staff_note() -> None:
     assert "Hello dear" in text_of(c)
     latest = deps.ledger.latest_draft(48213, "visit_notice")
     assert latest is not None and "Hello dear" in latest.text and latest.status == "waiting"
+
+
+async def test_a_draft_saved_before_the_header_was_removed_can_still_be_changed() -> None:
+    deps = deps_at("08:45")
+    await draft_notice(deps)
+    clean = stored_text(deps, 48213, "visit_notice")
+    deps.ledger.save_draft(48213, "visit_notice", f"{OLD_HEADER}\n{clean}", True, [])
+    fake = FakeRunner(draft=clean)
+    client_notice.set_runner(fake)
+    d = decision("48213:visit_notice", "changes", note="make it friendlier")
+    result, cards = await run_decision(client_notice.on_decision, d, deps)
+    assert "notice_reviser" in fake.calls
+    assert result.why == "The draft was changed. Please check it again."
+    assert facts_of(cards[-1])["Staff note"] == "Applied"
+    assert text_of(cards[-1]).startswith("To: [")
+    latest = deps.ledger.latest_draft(48213, "visit_notice")
+    assert latest is not None and latest.text.startswith("To: [") and "Hello dear" in latest.text
 
 
 async def test_a_staff_note_cannot_add_a_phone_number_or_a_time() -> None:

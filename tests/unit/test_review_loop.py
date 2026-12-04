@@ -350,7 +350,7 @@ async def test_the_revision_keeps_its_line_breaks_and_loses_hidden_characters() 
     assert out.text == "Line one\nLine two"
 
 
-async def test_a_revision_that_removes_the_header_is_thrown_away() -> None:
+async def test_a_revision_that_removes_the_to_and_subject_lines_is_thrown_away() -> None:
     visit = await visit_at(48213)
     draft = first_draft(DraftKind.VISIT_NOTICE, visit, load_rules())
     facts = notice_facts(DraftKind.VISIT_NOTICE, visit)
@@ -364,6 +364,19 @@ async def test_a_revision_that_removes_the_header_is_thrown_away() -> None:
     out = await review("visit_notice", draft, facts, check, staff_note="shorter", runner=fake)
     assert out.text == draft and out.passed is False
     assert out.staff_note_applied is False and out.problems == [NOTE_NOT_APPLIED]
+
+
+async def test_a_revision_that_brings_back_the_draft_not_sent_line_is_thrown_away() -> None:
+    visit = await visit_at(48213)
+    draft = first_draft(DraftKind.VISIT_NOTICE, visit, load_rules())
+    facts = notice_facts(DraftKind.VISIT_NOTICE, visit)
+
+    def check(t: str) -> list[str]:
+        return check_notice(t, facts)
+
+    fake = Fake(notice_checker="PASS", notice_reviser="DRAFT - NOT SENT - STAFF SEND THIS BY HAND\n" + draft)
+    out = await review("visit_notice", draft, facts, check, staff_note="shorter", runner=fake)
+    assert out.text == draft and out.passed is False and out.problems == [NOTE_NOT_APPLIED]
 
 
 async def test_three_failed_rounds_return_not_passed_with_the_problems() -> None:

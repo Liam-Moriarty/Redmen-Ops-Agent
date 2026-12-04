@@ -94,6 +94,20 @@ async def test_a_draft_card_carries_the_draft_as_a_text_file_and_three_buttons()
     assert bad["title"].startswith("Visit notice to approve: ")
 
 
+async def test_every_kind_of_draft_card_says_it_is_a_draft_and_the_file_starts_with_the_text() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        for kind in DraftKind:
+            cards.draft_card(visit, kind, "To: [x]\nSubject: y", True, [])
+    finally:
+        _OUT.reset(token)
+    assert len(out.cards) == len(DraftKind)
+    for card in out.cards:
+        assert card["note"] == "A draft only. Nothing is sent: staff send the email by hand."
+        assert base64.b64decode(card["files"][0]["b64"]).decode().startswith("To: [")
+
+
 async def test_the_file_names_and_titles_of_every_kind() -> None:
     visit = await visit_at(48213)
     out, token = collect()

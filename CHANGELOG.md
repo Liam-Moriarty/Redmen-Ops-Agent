@@ -9,6 +9,12 @@ All notable changes to this project are recorded here, following [Keep a Changel
   in the profile `adk`, port 8031 on this PC only) and a play tool (`python -m redmen_ops.devtools.play`) that plays what
   the four crews would draft and prints the cards as plain text. See "Test it on ADK before the Hub" in `docs/runbook.md`.
 
+### Changed
+- The "DRAFT - NOT SENT - STAFF SEND THIS BY HAND" line is removed from every draft file (the four notices and the service
+  report), so staff can paste the whole file into Gmail: it now starts with the `To:` line. The card's note still says it is a
+  draft. Both checklists now read line 1 as the `To:` line and line 2 as `Subject:`, and refuse any draft that contains
+  "DRAFT - NOT SENT" in any case. "Needs changes" on a draft saved before this change strips the old line first.
+
 ## [0.1.0] - 2026-12-03
 
 First version: Phase 1, on made-up records. Nothing is sent and nothing is written to Simpro or Redadair Forms.

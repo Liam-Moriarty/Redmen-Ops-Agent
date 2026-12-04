@@ -6,7 +6,7 @@ import re
 from collections.abc import Callable
 
 from redmen_ops.domain.visit import Visit
-from redmen_ops.drafting.common_rules import HEADER, LINK, PRICE, SIGN_OFF, SYSTEM
+from redmen_ops.drafting.common_rules import LINK, PRICE, SIGN_OFF, SYSTEM, old_header_problems
 from redmen_ops.drafting.report_builder import (
     H_PHOTOS,
     H_REPORT,
@@ -30,7 +30,7 @@ __all__ = ["MAX_CHARS", "check_report"]
 MAX_CHARS = 6000
 
 _ALWAYS = (H_REPORT, H_WORK, H_STILL, H_PHOTOS, H_SIGNED)
-_ALL_HEADINGS = (HEADER, H_REPORT, H_WORK, H_STILL, H_TESTS, H_PHOTOS, H_SIGNED)
+_ALL_HEADINGS = (H_REPORT, H_WORK, H_STILL, H_TESTS, H_PHOTOS, H_SIGNED)
 _RESULT_CLAIM = re.compile(r":\s*(?:pass|fail|notest|no test)\b", re.IGNORECASE)
 _LAYOUT_PROBLEM = "The report does not follow the fixed layout."
 _SIGN_OFF_LINES = SIGN_OFF.split("\n")
@@ -48,11 +48,9 @@ def _required(visit: Visit) -> list[str]:
 def _top_lines(text: str, visit: Visit) -> list[str]:
     lines = text.split("\n")
     problems = []
-    if lines[0] != HEADER:
-        problems.append("The header line was changed.")
-    if len(lines) < 2 or lines[1] != to_line(visit):
+    if lines[0] != to_line(visit):
         problems.append("The To line was changed.")
-    if len(lines) < 3 or lines[2] != subject_line(visit):
+    if len(lines) < 2 or lines[1] != subject_line(visit):
         problems.append("The subject line was changed.")
     return problems
 
@@ -233,7 +231,14 @@ LAYOUT_RULES: tuple[Callable[[list[str], Visit], list[str]], ...] = (
     _still_to_do_filled,
 )
 # Content rules see the text as a reader sees it (hidden characters gone, full-width letters made plain).
-CONTENT_RULES: tuple[Rule, ...] = (_facts_known, _contact_details, _link, _price, _system_wording)
+CONTENT_RULES: tuple[Rule, ...] = (
+    _facts_known,
+    _contact_details,
+    _link,
+    _price,
+    _system_wording,
+    lambda text, visit: old_header_problems(text),
+)
 
 
 def check_report(text: str, visit: Visit) -> list[str]:

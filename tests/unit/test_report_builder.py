@@ -5,7 +5,7 @@ from helpers import visit_at
 
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting import report_builder
-from redmen_ops.drafting.notice_checklist import HEADER, SIGN_OFF
+from redmen_ops.drafting.notice_checklist import SIGN_OFF
 from redmen_ops.drafting.report_builder import NO_NOTE, NOTHING_FURTHER, ReportWording, build_report
 
 WORDING = ReportWording(work_completed="All zones tested.", still_to_do="Replace the zone 3 detector.")
@@ -15,7 +15,6 @@ async def test_the_report_is_written_line_for_line() -> None:
     visit = await visit_at(48213)
     text = build_report(visit, WORDING)
     assert text == (
-        f"{HEADER}\n"
         f"To: [{visit.contact_name}, {visit.site_name}]\n"
         f"Subject: Service report for Monday 28 December 2026 - {visit.site_name}\n"
         "\n"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from redmen_ops.domain.visit import Visit
-from redmen_ops.drafting.common_rules import HEADER, SIGN_OFF
+from redmen_ops.drafting.common_rules import SIGN_OFF
 from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.guardrails.redact import redact
 from redmen_ops.guardrails.untrusted import clean_text
@@ -84,7 +84,7 @@ def build_report(visit: Visit, wording: ReportWording) -> str:
     still = wording.still_to_do.strip() or NOTHING_FURTHER
     work = wording.work_completed.strip() or NO_NOTE
     sections = [
-        [HEADER, to_line(visit), subject_line(visit)],
+        [to_line(visit), subject_line(visit)],
         [H_REPORT, *identity_lines(visit)],
         [H_WORK, work],
         [H_STILL, still],

@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from redmen_ops.drafting.common_rules import HEADER, LINK, PRICE, SIGN_OFF, SYSTEM
+from redmen_ops.drafting.common_rules import LINK, PRICE, SIGN_OFF, SYSTEM, old_header_problems
 from redmen_ops.guardrails.redact import contains_email, contains_phone, plain_text
 
-__all__ = ["HEADER", "MAX_CHARS", "RULES", "SIGN_OFF", "check_notice"]
+__all__ = ["MAX_CHARS", "RULES", "SIGN_OFF", "check_notice"]
 
 MAX_CHARS = 1800
 
@@ -36,14 +36,12 @@ Facts = dict[str, str]
 Rule = Callable[[str, Facts], list[str]]
 
 
-def _header_and_to(text: str, facts: Facts) -> list[str]:
+def _to_and_subject(text: str, facts: Facts) -> list[str]:
     lines = text.split("\n")
     problems = []
-    if lines[0] != HEADER:
-        problems.append("The header line was changed.")
-    if len(lines) < 2 or lines[1] != f"To: [{facts['contact_name']}, {facts['site_name']}]":
+    if lines[0] != f"To: [{facts['contact_name']}, {facts['site_name']}]":
         problems.append("The To line was changed.")
-    if len(lines) < 3 or not lines[2].startswith("Subject:"):
+    if len(lines) < 2 or not lines[1].startswith("Subject:"):
         problems.append("The subject line is missing.")
     return problems
 
@@ -116,6 +114,10 @@ def _technician_and_days(text: str, facts: Facts) -> list[str]:
     return problems
 
 
+def _old_header(text: str, facts: Facts) -> list[str]:
+    return old_header_problems(text)
+
+
 def _length(text: str, facts: Facts) -> list[str]:
     return ["The draft is too long."] if len(text) > MAX_CHARS else []
 
@@ -125,7 +127,7 @@ def _sign_off(text: str, facts: Facts) -> list[str]:
 
 
 # Positional rules see the exact text.
-EXACT_RULES: tuple[Rule, ...] = (_header_and_to, _length, _sign_off)
+EXACT_RULES: tuple[Rule, ...] = (_to_and_subject, _length, _sign_off)
 # Content rules see the text as a reader sees it (hidden characters gone, full-width letters made plain).
 CONTENT_RULES: tuple[Rule, ...] = (
     _facts_known,
@@ -137,6 +139,7 @@ CONTENT_RULES: tuple[Rule, ...] = (
     _question,
     _system_wording,
     _technician_and_days,
+    _old_header,
 )
 RULES: tuple[Rule, ...] = EXACT_RULES + CONTENT_RULES
 

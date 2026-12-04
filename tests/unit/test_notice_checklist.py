@@ -84,16 +84,33 @@ async def test_a_draft_over_1800_characters_fails() -> None:
     assert "The draft is too long." in check_notice(_with(text, "x" * 1800), facts)
 
 
-async def test_the_header_and_the_to_line_must_be_untouched() -> None:
+async def test_the_to_line_and_the_subject_line_must_be_untouched() -> None:
     text, facts = await _notice()
-    assert "The header line was changed." in check_notice(text.replace("DRAFT - NOT SENT", "DRAFT"), facts)
+    assert text.startswith("To: [")
     lines = text.split("\n")
-    lines[1] = "To: tom@x.example"
+    lines[0] = "To: tom@x.example"
     problems = check_notice("\n".join(lines), facts)
     assert "The To line was changed." in problems
     lines = text.split("\n")
-    lines[2] = "Topic: hello"
+    lines[1] = "Topic: hello"
     assert "The subject line is missing." in check_notice("\n".join(lines), facts)
+
+
+FULL_WIDTH_DRAFT = "".join(chr(ord(c) + 0xFEE0) for c in "DRAFT") + " - NOT SENT"
+
+
+@pytest.mark.parametrize(
+    "line", ["DRAFT - NOT SENT - STAFF SEND THIS BY HAND", "draft - not sent", FULL_WIDTH_DRAFT]
+)
+async def test_the_old_draft_not_sent_line_fails_wherever_it_sits(line: str) -> None:
+    text, facts = await _notice()
+    assert "The draft still holds the 'draft, not sent' line." in check_notice(f"{line}\n{text}", facts)
+    assert "The draft still holds the 'draft, not sent' line." in check_notice(_with(text, line), facts)
+
+
+async def test_an_empty_text_does_not_crash_the_notice_checklist() -> None:
+    _, facts = await _notice()
+    assert "The To line was changed." in check_notice("", facts)
 
 
 async def test_the_sign_off_must_be_intact() -> None:

@@ -128,6 +128,15 @@ with the reason, draft `not_needed`); The visit is finished on `check-48216` (a 
 and four "Missing on the day" facts; decision recorded); and, on a fresh day, Needs a return visit on `check-48216` (card
 replaced by "Return visit needed", no report, and a later look drafts nothing for that visit).
 
+## Draft header line removed (run on 2026-12-04)
+
+The "DRAFT - NOT SENT - STAFF SEND THIS BY HAND" line is gone from every draft file. New tests (written first, seen failing
+on the missing `OLD_HEADER` and the old positions): every draft starts with `To: [`; both checklists refuse the old line in any
+case and in full-width letters, at the top or inside the body; a model rewrite that brings it back is thrown away; every kind
+of draft card still carries the note "A draft only. Nothing is sent: staff send the email by hand."; `strip_old_header` and a
+"Needs changes" press on a draft saved with the old line. Run: `docker compose run --rm tests` gave `1186 passed, 35 deselected`;
+`ruff check .`, `ruff format --check .` and `mypy src` clean.
+
 ## The made-up day in the Hub: NOT RUN YET
 
 **This needs Fernando: a signed-in Hub sandbox and his clicks.** The service runs only with the key the Hub gives. Fill the

@@ -15,6 +15,7 @@ from redmen_ops.cards import closed_card, draft_card, stopped_card
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import DraftKind
 from redmen_ops.domain.visit import Visit
+from redmen_ops.drafting.common_rules import strip_old_header
 from redmen_ops.drafting.review_loop import AdkRunner, ModelUnavailable, ReviewOutcome, review
 from redmen_ops.guardrails.redact import redact
 from redmen_ops.guardrails.untrusted import clean_text
@@ -132,7 +133,7 @@ async def revise_draft(
     try:
         outcome = await review(
             kind.value,
-            draft.text,
+            strip_old_header(draft.text),  # a draft saved before the line was removed still starts with it
             revision.facts,
             checklist=revision.checklist,
             staff_note=note,

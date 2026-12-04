@@ -149,4 +149,10 @@ Other differences from the plan, from the build log:
 - **A second move of the same visit is not drafted again**: the claim is per visit and kind, and the Captain's `ask_crew` cannot
   ask for a "visit moved" email either, so staff handle a second move by hand in Phase 1.
 - **"Cancelled" is not detected** in Phase 1: the made-up records hold no deleted schedule to read.
+- **No "DRAFT - NOT SENT" line in the draft file (4 Dec 2026).** Staff copy the whole file into Gmail, so every draft (the four
+  notices and the service report) now starts with the `To:` line, then `Subject:`, then a blank line. The card's own note
+  ("A draft only. Nothing is sent: staff send the email by hand.") still says it is a draft. Both checklists check line 1 as the
+  `To:` line and line 2 as the `Subject:` line, and refuse any draft that contains `DRAFT - NOT SENT` (any case, on the
+  normalised text), so a model rewrite cannot bring the line back. A draft saved before this change still starts with the old
+  line; "Needs changes" strips it before the review (`strip_old_header`).
 - **Phase 1 sends no email at all**, which is stricter than the older "one test mailbox" rule in `CLAUDE.md`.

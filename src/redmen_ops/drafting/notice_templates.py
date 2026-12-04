@@ -6,10 +6,10 @@ from datetime import date
 
 from redmen_ops.domain.job_ref import DraftKind
 from redmen_ops.domain.visit import Visit
-from redmen_ops.drafting.notice_checklist import HEADER, SIGN_OFF
+from redmen_ops.drafting.notice_checklist import SIGN_OFF
 from redmen_ops.rules import Rules
 
-__all__ = ["HEADER", "first_draft", "format_day", "notice_facts"]
+__all__ = ["first_draft", "format_day", "notice_facts"]
 
 CONFIRM_LINE = "A reply to this email confirms the visit."
 NO_TIME_LINE = "We cannot give an arrival time yet."
@@ -60,7 +60,7 @@ def notice_facts(
 def _frame(visit: Visit, subject: str, body: str) -> str:
     to_line = f"To: [{visit.contact_name}, {visit.site_name}]"
     greeting = f"Hello {visit.contact_given_name},"
-    return f"{HEADER}\n{to_line}\nSubject: {subject}\n\n{greeting}\n\n{body}\n\n{SIGN_OFF}"
+    return f"{to_line}\nSubject: {subject}\n\n{greeting}\n\n{body}\n\n{SIGN_OFF}"
 
 
 def first_draft(

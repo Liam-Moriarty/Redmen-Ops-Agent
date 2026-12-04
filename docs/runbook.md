@@ -115,7 +115,8 @@ draft (as plain text in PowerShell), and a chat with the Captain in the browser.
 4. Play what the crews would do now:
    `docker compose --profile adk run --rm adk python -m redmen_ops.devtools.play`
    The first line is the made-up time. Each card is printed with its title, its facts, its button names and, for a draft, the
-   file with its text. The last line counts what each crew did. The tool remembers what it has played, so running it again
+   file with its text (which starts with the `To:` line: it can be pasted into an email whole; the card's note says it is a
+   draft). The last line counts what each crew did. The tool remembers what it has played, so running it again
    plays only what is new. `--crew client-notice` plays one crew (`visit-watch`, `client-notice`, `field-notes`,
    `service-report`); `--reset` forgets what was played (the drafts already made stay in the ledger).
 5. Move the clock and play again: `... clock +110`, then `... play`, and so on. The times, and what to expect, are the same

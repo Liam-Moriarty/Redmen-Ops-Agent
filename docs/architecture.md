@@ -56,12 +56,31 @@ Step by step:
 | `rules/` | The working rules in one versioned file (`rules.v1.toml`): minutes before a status is stale, job kinds and their wording, what each needs |
 | `watch/` | Reading visits: `assemble.py` builds one clean `Visit`; `events.py` finds what has happened |
 | `drafting/` | Writing and checking text: the four notice templates, the report skeleton, the two checklists, and the review loop, which is the only place a model touches a draft |
-| `crews/` | The four crews: Visit watch (progress cards), Client notice (four emails), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
+| `crews/` | The five crews: Job board (the jobs and the morning cards), Visit watch (progress cards), Client notice (four emails), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
 | `captain/` | The one chat agent, "Redmen Ops", and its five read-only tools |
 | `app.py`, `__main__.py` | Declares the Hub agent (Captain, crews, looks, `writes=[]`) and serves it over A2A; refuses to start without a key or with an API key |
 | `cards.py`, `deps.py`, `settings.py`, `clock.py`, `logging_config.py` | Cards for the Hub; the shared readers, ledger, clock and rules; settings from the environment; the clock; redacting JSON logs |
 
 `vendor/redadair_hub_agent/` is a copy of the Hub kit (version in `vendor/KIT_VERSION`). It is never edited.
+
+## Jobs, the morning cards and the introduction (added 4 Dec 2026)
+
+- **Job board crew** (`crews/job_board.py`, plain code, no model). `watch/jobs.py` builds one line per job from the list
+  of jobs, the schedules (14 days back, 28 ahead) and the mobile statuses: a job is "waiting for a technician" until a
+  real technician is booked on it, then it follows its current visit (today's, else the next, else the last).
+  The crew takes three references: `board:<day>`, `to_schedule:<day>` and `job:<number>`. The day in a reference is
+  never trusted; the card always shows the present state.
+- **The morning cards.** The crew's look gives `to_schedule:<day>` and `board:<day>` once the clock passes `day_start`
+  (07:00 Sydney, in the rules file). The Hub works each once, so each day has two cards: the jobs waiting for a
+  technician, and the job board. The job board keeps one card id (`job-board`), so a newer board replaces the older.
+- **By hand.** The Captain's `show_jobs_card` asks the crew for any of the three cards; `list_jobs` and `get_job`
+  answer in the chat. Until a COPS Captain exists, this is how a job reaches Redmen Ops: staff give it the job number.
+  Nothing records who handed a job over, and Simpro is not asked which OSA owns a job.
+- **Visits booked earlier.** `client_notice.find` adds `<visit>:booked_earlier` for booked visits with no visit notice,
+  from its second read on (see `docs/runbook.md`, "What the Hub's looks do").
+- **The introduction** (`captain/intro.py`) is fixed text returned by the callback `introduce`, which runs after the
+  screen and before the model: on a first message that is only a greeting, and on a short "who are you" or
+  "what can you do" at any time. Everything else goes to the model as before.
 
 ## The two read-only ports and how Phase 2 plugs real readers in
 

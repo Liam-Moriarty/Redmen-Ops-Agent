@@ -565,3 +565,46 @@ $ docker compose run --rm tests mypy src              -> Success: no issues foun
 ```
 
 **Still open:** Drafts already posted to the Hub as cards still hold the old line in their file until staff press "Needs changes".
+
+## Job board, morning cards, introduction, notices for visits booked earlier (4 Dec 2026)
+
+**Asked for by Fernando:** make the agent work by itself, and have it introduce itself. His answers: a separate card
+at the start of the OSA's day (07:00) with the jobs not yet scheduled; one place that shows every job's progress and
+can be called again; staff can ask for other statuses; notices for visits already booked; the introduction only on a
+greeting or when asked, never in front of a direct question. A COPS Captain will hand jobs over later; until then the
+hand-over is by hand.
+
+**Built:**
+- `watch/jobs.py`, `crews/job_board.py`, three card builders in `cards.py`, the fifth crew and look in `app.py`.
+- `SimproReader.list_jobs`, the `jobs/` route, `DateIssued` and `DueDate` on the job model and the allow-list.
+- Three made-up jobs with no schedule (20426 to 20428), at sites that already exist in the records.
+- Captain tools `list_jobs`, `get_job`, `show_jobs_card`; the prompt names jobs.
+- `captain/intro.py` and the callback `introduce` (after the screen, before the model).
+- `client_notice.find` adds `<visit>:booked_earlier`; `Ledger.earlier_finds` counts reads per look.
+- The play tool plays the morning cards on its first run and skips `booked_earlier` items.
+
+**Decisions taken while building (to confirm with Fernando):**
+- The job board is also the "daily brief": there are two morning cards, not three.
+- "Not scheduled" means no real technician is booked on the job (a stand-in does not count). Simpro's own job status
+  is not read (it stays refused on the allow-list).
+- The board shows every job Redmen Ops can see, not one OSA's jobs: nothing in the records says which OSA holds a job,
+  and a hand-over is not recorded yet.
+- The morning cards are made every day of the week, weekends included.
+- The job board keeps one card id. Whether the Hub shows the replacing card at the bottom of the chat has not been
+  seen yet; the Captain's own answer (`list_jobs`) always lands at the bottom.
+- The first-look rule of the Hub is worked around in two looks, on Fernando's choice for the notices. It is written
+  up in `docs/security.md`.
+
+**Not done:**
+- Not seen in the Hub yet: the new crew needs IT's "Check for changes" and a trust level first.
+- No live test of the Captain using the three new tools against the model.
+- The job lines are built from all jobs on every call; fine for the made-up records, to be narrowed for real Simpro.
+- A visit under way never gets a late notice, so it stays in the look's list as `booked_earlier` until the day ends
+  (the Hub works it once only).
+
+**Test output:**
+```
+$ docker compose run --rm tests                       -> 1281 passed, 35 deselected
+$ ruff check . / ruff format --check . / mypy src     -> clean (55 source files)
+$ python -m redadair_hub_agent.check redmen_ops.app:build --finders -> READY TO DEPLOY
+```

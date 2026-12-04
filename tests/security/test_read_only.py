@@ -183,8 +183,17 @@ def test_the_customer_route_is_refused(path: str) -> None:
 
 
 def test_every_route_has_one_pattern() -> None:
-    assert len(READ_ROUTES) == 10
-    assert len({p.pattern for p in READ_ROUTES}) == 10
+    assert len(READ_ROUTES) == 11
+    assert len({p.pattern for p in READ_ROUTES}) == 11
+
+
+def test_the_list_of_jobs_may_be_read_with_its_listed_columns_only() -> None:
+    check_request("GET", BASE + "jobs/", "ID,Name,Site,DateIssued,DueDate")
+    for column in ("Notes", "Total", "Customer", "Status"):
+        with pytest.raises(WriteRefused):
+            check_request("GET", BASE + "jobs/", f"ID,{column}")
+    with pytest.raises(WriteRefused):
+        check_request("POST", BASE + "jobs/", "ID")
 
 
 class Recorder(httpx.AsyncBaseTransport):

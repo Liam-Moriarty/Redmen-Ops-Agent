@@ -23,7 +23,7 @@ from redmen_ops.crews.common import (
     tell_staff_it_failed,
 )
 from redmen_ops.deps import Deps, get_deps
-from redmen_ops.domain.job_ref import BadJobRef, DraftKind, EventKind, JobRef
+from redmen_ops.domain.job_ref import BOOKED_EARLIER, BadJobRef, DraftKind, EventKind, JobRef
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_checklist import check_notice
 from redmen_ops.drafting.notice_templates import first_draft, notice_facts
@@ -43,6 +43,8 @@ KINDS = frozenset(
 )
 _CARD = re.compile(r"(visit_notice|on_the_way|no_longer_on_the_way|visit_moved)-(\d{1,10})")
 _FAILED = "Something went wrong drafting this email. Nothing was changed."
+_EARLIER_WHY = "Booked before Redmen Ops was connected"
+KEY = "client-notice"
 
 _runner = RunnerHolder()
 set_runner = _runner.set  # replace the model runner (tests); None puts the real one back
@@ -58,9 +60,24 @@ def _ref_text(event_kind: EventKind, schedule_id: int, day: date | None) -> str:
     return f"{schedule_id}:visit_moved:{day.isoformat() if day else ''}"
 
 
+async def _booked_earlier(deps: Deps) -> list[dict[str, str]]:
+    """Booked visits that still have no visit notice, under their own reference. The Hub only notes what its
+    first look finds, so a visit booked before Redmen Ops was connected would never get its notice."""
+    return [
+        {"job": f"{e.schedule_id}:{BOOKED_EARLIER}", "why": _EARLIER_WHY}
+        for e in await detect_events(deps)
+        if e.kind is EventKind.ASSIGNED
+        and not deps.ledger.is_claimed(e.schedule_id, DraftKind.VISIT_NOTICE.value)
+    ]
+
+
 async def find() -> list[dict[str, str]]:
     kinds = {EventKind.ASSIGNED, EventKind.TRAVELLING, EventKind.STOPPED, EventKind.MOVED}
-    return await find_for(kinds, lambda e: _ref_text(e.kind, e.schedule_id, e.day))
+    items = await find_for(kinds, lambda e: _ref_text(e.kind, e.schedule_id, e.day))
+    deps = get_deps()
+    if deps.ledger.earlier_finds(KEY) > 0:  # never on the first read: see _booked_earlier
+        items.extend(await _booked_earlier(deps))
+    return items
 
 
 def _extra_facts(visit: Visit) -> list[dict[str, str]]:
@@ -86,11 +103,12 @@ async def _draft_and_post(
 async def run(job: CrewJob) -> CrewResult:
     try:
         ref = JobRef.parse(job.job)
-        if ref.what not in KINDS:
+        if ref.what not in KINDS and ref.what != BOOKED_EARLIER:
             raise BadJobRef("not a notice")
     except BadJobRef:
         return CrewResult("failed", "That is not a visit this crew knows.")
-    kind = DraftKind(ref.what)
+    earlier = ref.what == BOOKED_EARLIER
+    kind = DraftKind.VISIT_NOTICE if earlier else DraftKind(ref.what)
     claimed: tuple[Deps, int, str] | None = None
     visit: Visit | None = None
     try:
@@ -106,6 +124,8 @@ async def run(job: CrewJob) -> CrewResult:
         new_day: date | None = None
         old_day: date | None = None
 
+        if earlier and visit.statuses:  # the technician has already set off: a notice would be too late
+            return CrewResult("done", "The visit is already under way, so no visit notice was drafted.")
         if kind is DraftKind.VISIT_NOTICE:
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", "The visit notice for this visit was already drafted.")

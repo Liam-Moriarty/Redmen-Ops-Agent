@@ -30,7 +30,7 @@ def test_the_root_agent_is_the_captain(monkeypatch: pytest.MonkeyPatch) -> None:
     module = importlib.import_module("adk_apps.redmen_ops.agent")
     agent = module.root_agent
     assert agent.name == "redmen_ops"
-    assert list(agent.tools) == list(READ_TOOLS) and len(agent.tools) == 5
+    assert list(agent.tools) == list(READ_TOOLS) and len(agent.tools) == 8
     assert agent.before_model_callback[0] is screen_person_text
     assert agent.before_tool_callback is guard_tool_call
     assert agent.after_model_callback is guard_answer
@@ -86,7 +86,7 @@ def test_the_app_loads_the_way_adk_web_loads_it() -> None:
     out = subprocess.run(  # noqa: S603
         [sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT, check=True
     ).stdout
-    assert out.strip() == "redmen_ops 5"
+    assert out.strip() == "redmen_ops 8"
 
 
 def _adk_service() -> str:

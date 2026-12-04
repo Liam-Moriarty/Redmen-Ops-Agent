@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tomllib
 from dataclasses import dataclass
+from datetime import time
 from pathlib import Path
 
 from redmen_ops.domain.simpro_models import Job
@@ -26,6 +27,8 @@ class Rules:
     no_arrival_minutes: int
     look_minutes: int
     watch_days_ahead: int
+    jobs_days_back: int
+    day_start: time
     sick_activity_names: tuple[str, ...]
     job_kinds: dict[str, JobKind]
 
@@ -71,6 +74,8 @@ def load_rules() -> Rules:
         no_arrival_minutes=int(data["no_arrival_minutes"]),
         look_minutes=int(data["look_minutes"]),
         watch_days_ahead=int(data["watch_days_ahead"]),
+        jobs_days_back=int(data["jobs_days_back"]),
+        day_start=time.fromisoformat(str(data["day_start"])),
         sick_activity_names=tuple(str(n) for n in data["sick_activity_names"]),
         job_kinds=kinds,
     )

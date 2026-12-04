@@ -194,3 +194,13 @@ def test_claimed_at_is_aware_utc(tmp_path):
     ledger.claim(1, "visit_notice")
     row = ledger._conn.execute("SELECT claimed_at FROM claims").fetchone()
     assert datetime.fromisoformat(row[0]).utcoffset() == timedelta(0)
+
+
+def test_earlier_finds_counts_the_reads_of_each_look(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "finds.sqlite3")
+    assert [ledger.earlier_finds("job-board") for _ in range(3)] == [0, 1, 2]
+    assert ledger.earlier_finds("client-notice") == 0
+    again = Ledger(tmp_path / "finds.sqlite3")  # kept across restarts
+    assert again.earlier_finds("job-board") == 3
+    with pytest.raises(ValueError, match="crew key"):
+        ledger.earlier_finds("x; DROP TABLE claims")

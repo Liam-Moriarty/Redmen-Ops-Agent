@@ -1,8 +1,9 @@
-"""What the Captain may look at and do: five tools, none of which can change anything.
+"""What the Captain may look at and do: eight tools, none of which can change anything.
 
-Four read; the fifth asks the Hub to start a crew, and a crew only drafts. Every result is a small plain dict
-with no email address and no phone number, and lists stop at 20 rows. The number staff see as "visit" is the
-visit's number in Simpro. Nothing here takes who is asking from the person: there is no such parameter.
+Six read; two ask the Hub to start a crew, and a crew only drafts or shows a card. Every result is a small
+plain dict with no email address and no phone number, and lists stop at 20 rows. The number staff see as
+"visit" is the visit's number in Simpro. Nothing here takes who is asking from the person: there is no such
+parameter.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from redmen_ops.guardrails.redact import redact, redact_record
 from redmen_ops.guardrails.untrusted import wrap
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import is_real_technician
+from redmen_ops.watch.jobs import STATE_WORDS, JobLine, JobState, in_board_order, job_line, job_lines
 
 MAX_ROWS = 20
 NOTE_MAX_CHARS = 600
@@ -38,6 +40,11 @@ CREW_ERROR = (
 CREW_BUSY = "I can't ask a crew just now."
 NO_REAL_TECHNICIAN = "That visit has no technician booked yet, so there is no visit notice to draft."
 CREW_ASKED = "The crew will prepare it and the draft will appear for staff to check. Nothing is sent."
+
+JOB_STATUS_ERROR = 'I can list jobs that are "not_scheduled", "booked", "in_progress", "completed" or "all".'
+NO_JOB = "I can't find that job."
+CARD_ERROR = "I can show the job board, the jobs waiting for a technician, or one job I can see."
+CARD_ASKED = "The card will appear in a moment."
 
 _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _STEP_WORDS = {"Travelling": "Set off", "Onsite": "Arrived", "Completed": "Completed"}
@@ -268,11 +275,95 @@ async def ask_crew(crew: str, visit_number: int, what: str) -> dict[str, Any]:
     }
 
 
+def _job_row(line: JobLine) -> dict[str, Any]:
+    return {
+        "job": line.job_id,
+        "site": line.site_name,
+        "name": line.name,
+        "status": STATE_WORDS[line.state],
+        "up_to": line.where,
+    }
+
+
+def _day_or_none(day: date | None) -> str:
+    return format_day(day) if day is not None else "not recorded"
+
+
+async def list_jobs(status: str = "not_scheduled") -> dict[str, Any]:
+    """List the jobs by where they are up to. A job is not scheduled until a technician is booked on it.
+
+    Args:
+        status: "not_scheduled" (no technician booked yet), "booked", "in_progress", "completed" or "all".
+    """
+    word = status.strip().lower() if isinstance(status, str) else ""
+    if word != "all" and word not in {s.value for s in JobState}:
+        return {"error": JOB_STATUS_ERROR}
+    lines = in_board_order(await job_lines(get_deps()))
+    if word != "all":
+        lines = [line for line in lines if line.state.value == word]
+    rows = [_job_row(line) for line in lines[:MAX_ROWS]]
+    return _list_result("jobs", rows, len(lines) > MAX_ROWS, count=len(lines))
+
+
+async def get_job(job_number: int) -> dict[str, Any]:
+    """Give everything known about one job: the site, where it is up to, its dates and its visits.
+
+    Args:
+        job_number: the number of the job.
+    """
+    if isinstance(job_number, bool) or not isinstance(job_number, int):
+        return {"error": NO_JOB}
+    line = await job_line(job_number, get_deps())
+    if line is None:
+        return {"error": NO_JOB}
+    out: dict[str, Any] = redact_record(
+        {
+            **_job_row(line),
+            "issued": _day_or_none(line.issued),
+            "due": _day_or_none(line.due),
+            "visits": [
+                {"visit": v.visit_id, "technician": v.technician, "day": format_day(v.day)}
+                for v in line.visits[:MAX_ROWS]
+            ],
+        }
+    )
+    return out
+
+
+async def show_jobs_card(what: str = "job_board", job_number: int = 0) -> dict[str, Any]:
+    """Put a card up for staff: the job board, the jobs waiting for a technician, or one job.
+
+    Args:
+        what: "job_board" (every job and where it is up to), "jobs_to_schedule" or "job".
+        job_number: the number of the job, for "job" only.
+    """
+    deps = get_deps()
+    day = deps.clock.now().astimezone(SYDNEY).date().isoformat()
+    if what == "job_board":
+        ref, why = f"board:{day}", "Staff asked for the job board."
+    elif what == "jobs_to_schedule":
+        ref, why = f"to_schedule:{day}", "Staff asked for the jobs waiting for a technician."
+    elif what == "job" and isinstance(job_number, int) and not isinstance(job_number, bool):
+        if await job_line(job_number, deps) is None:
+            return {"error": NO_JOB}
+        ref, why = f"job:{job_number}", "Staff asked for this job."
+    else:
+        return {"error": CARD_ERROR}
+    try:
+        request_crew("job-board", ref, why=why)
+    except RuntimeError:
+        return {"error": CREW_BUSY}
+    return {"asked": True, "note": CARD_ASKED}
+
+
 READ_TOOLS: tuple[Callable[..., Any], ...] = (
     list_visits,
     get_visit,
     technician_day,
     list_waiting_drafts,
     ask_crew,
+    list_jobs,
+    get_job,
+    show_jobs_card,
 )
 ALLOWED_TOOL_NAMES = frozenset(f.__name__ for f in READ_TOOLS)

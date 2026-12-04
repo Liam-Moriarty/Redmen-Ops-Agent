@@ -5,7 +5,8 @@ Rules, all against `clock.now()`:
 - a work order exists once it has a visible status; its note and signatures show after its `DateModified`;
 - an attachment shows from its `DateAdded`;
 - leave is planned ahead and always shows, except sick leave, which is plotted on the day (`DateModified`);
-- a moved visit shows its old date until the schedule log says it was moved.
+- a moved visit shows its old date until the schedule log says it was moved;
+- a job is listed from the day it was issued.
 """
 
 from __future__ import annotations
@@ -113,6 +114,12 @@ class FixtureSimpro:
         return None
 
     # jobs and sites
+
+    def _issued(self, job: Job) -> bool:
+        return job.date_issued is None or job.date_issued <= self._now().date()
+
+    async def list_jobs(self) -> list[Job]:
+        return sorted((j for j in self._jobs.values() if self._issued(j)), key=lambda j: j.id)
 
     async def get_job(self, job_id: int) -> Job | None:
         return self._jobs.get(job_id)

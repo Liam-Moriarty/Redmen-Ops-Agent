@@ -91,6 +91,8 @@ class Job(_Record):
     site: SiteRef = Field(alias="Site")
     site_contact: Contact | None = Field(default=None, alias="SiteContact")
     tags: list[Tag] = Field(default_factory=list, alias="Tags")
+    date_issued: dt.date | None = Field(default=None, alias="DateIssued")
+    due_date: dt.date | None = Field(default=None, alias="DueDate")
 
 
 class Site(_Record):

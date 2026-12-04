@@ -3,6 +3,7 @@ import json
 import re
 from collections.abc import Iterator
 from datetime import date
+from typing import Any
 
 import pytest
 from helpers import BASE_DAY, deps_at, hub_collection
@@ -10,9 +11,12 @@ from helpers import BASE_DAY, deps_at, hub_collection
 from redmen_ops.captain import tools
 from redmen_ops.captain.tools import (
     ask_crew,
+    get_job,
     get_visit,
+    list_jobs,
     list_visits,
     list_waiting_drafts,
+    show_jobs_card,
     technician_day,
 )
 from redmen_ops.deps import Deps, set_deps
@@ -303,3 +307,72 @@ async def test_a_row_list_never_passes_20_rows(monkeypatch: pytest.MonkeyPatch) 
     out = await list_visits("2026-12-28")
     assert len(out["visits"]) == 3 and out["more"] is True
     assert len((await technician_day("a", "2026-12-28"))["visits"]) == 3
+
+
+async def test_list_jobs_gives_the_jobs_with_no_technician_by_default() -> None:
+    out = await list_jobs()
+    assert out["count"] == 3 and [row["job"] for row in out["jobs"]] == [20426, 20427, 20428]
+    assert all(row["status"] == "Waiting for a technician" for row in out["jobs"])
+    assert set(out["jobs"][0]) == {"job", "site", "name", "status", "up_to"}
+
+
+@pytest.mark.parametrize("status", ["booked", "in_progress", "completed", "all", " ALL ", "Not_Scheduled"])
+async def test_list_jobs_takes_each_status(status: str) -> None:
+    out = await list_jobs(status)
+    assert "error" not in out and out["count"] == len(out["jobs"])
+    if status.strip().lower() == "all":
+        assert out["count"] == 12
+
+
+@pytest.mark.parametrize("status", ["", "open", "deleted", "all jobs", 5, None])
+async def test_list_jobs_refuses_another_status(status: Any) -> None:
+    assert await list_jobs(status) == {"error": tools.JOB_STATUS_ERROR}
+
+
+async def test_get_job_gives_the_job_and_its_visits_without_contact_details() -> None:
+    out = await get_job(20422)
+    assert out["job"] == 20422 and out["name"] == "Call-out - alarm panel fault"
+    assert [v["visit"] for v in out["visits"]] == [48218, 48219]
+    assert out["issued"] and out["due"]
+    text = json.dumps(out)
+    assert not contains_email(text) and not contains_phone(text)
+
+
+@pytest.mark.parametrize("number", [1, -3, 99999, True, "20422", None])
+async def test_get_job_refuses_what_it_cannot_see(number: Any) -> None:
+    assert await get_job(number) == {"error": tools.NO_JOB}
+
+
+@pytest.mark.parametrize(
+    ("what", "number", "ref"),
+    [
+        ("job_board", 0, "board:2026-12-28"),
+        ("jobs_to_schedule", 0, "to_schedule:2026-12-28"),
+        ("job", 20426, "job:20426"),
+    ],
+)
+async def test_show_jobs_card_asks_the_job_board_crew(what: str, number: int, ref: str) -> None:
+    with hub_collection() as out:
+        result = await show_jobs_card(what, number)
+    assert result == {"asked": True, "note": tools.CARD_ASKED}
+    (request,) = out.crew_requests
+    assert request["crew"] == "job-board" and request["job"] == ref and request["why"].endswith(".")
+
+
+@pytest.mark.parametrize(
+    ("what", "number", "error"),
+    [
+        ("job", 99999, "NO_JOB"),
+        ("job", True, "CARD_ERROR"),
+        ("jobs", 0, "CARD_ERROR"),
+        ("", 0, "CARD_ERROR"),
+        ("board:2026-12-28", 0, "CARD_ERROR"),
+        (None, 0, "CARD_ERROR"),
+    ],
+)
+async def test_show_jobs_card_refuses_bad_input_and_does_not_ask_the_hub(
+    what: Any, number: Any, error: str
+) -> None:
+    with hub_collection() as out:
+        assert await show_jobs_card(what, number) == {"error": getattr(tools, error)}
+    assert out.crew_requests == []

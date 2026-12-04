@@ -28,12 +28,17 @@ class DraftKind(StrEnum):
     SERVICE_REPORT = "service_report"
 
 
+# A visit that was already booked when Redmen Ops was connected: it gets its visit notice under this name,
+# because the Hub only notes what its first look finds and never works those items.
+BOOKED_EARLIER = "booked_earlier"
+
+
 class BadJobRef(ValueError):
     """The text is not a job reference."""
 
 
 _FORM = re.compile(r"[0-9]{1,10}:[a-z_]{3,24}(:[0-9]{4}-[0-9]{2}-[0-9]{2})?")
-_WHAT = frozenset(k.value for k in EventKind) | frozenset(k.value for k in DraftKind)
+_WHAT = frozenset(k.value for k in EventKind) | frozenset(k.value for k in DraftKind) | {BOOKED_EARLIER}
 _WITH_DAY = frozenset({EventKind.MOVED.value, DraftKind.VISIT_MOVED.value})
 
 

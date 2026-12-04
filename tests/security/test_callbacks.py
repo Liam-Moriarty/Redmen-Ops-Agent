@@ -18,6 +18,7 @@ from redmen_ops.guardrails.callbacks import (
     NO_PRICES,
     guard_answer,
     guard_tool_call,
+    introduce,
     screen_person_text,
 )
 from redmen_ops.guardrails.screen import REFUSALS, Verdict
@@ -268,3 +269,44 @@ def test_replacements_are_logged_by_reason_only(caplog: pytest.LogCaptureFixture
     with caplog.at_level(logging.INFO):
         guard_answer(CTX, answer("It costs $450 in total."))
     assert "price" in caplog.text and "450" not in caplog.text
+
+
+def _chat(*turns: tuple[str, str]) -> LlmRequest:
+    return LlmRequest(contents=[types.Content(role=r, parts=[types.Part(text=t)]) for r, t in turns])
+
+
+def test_a_first_greeting_gets_the_introduction_without_the_model() -> None:
+    from redmen_ops.captain.intro import INTRO
+
+    with person("Hi"):
+        out = introduce(CTX, _chat(("user", "[The Hub: you are talking with Jane Doe.] Hi")))
+    assert out is not None and text_of(out) == INTRO
+
+
+def test_a_first_question_goes_to_the_model_with_no_introduction() -> None:
+    with person("Which jobs are not scheduled yet?"):
+        assert introduce(CTX, _chat(("user", "Which jobs are not scheduled yet?"))) is None
+
+
+def test_a_later_greeting_goes_to_the_model() -> None:
+    with person("hello"):
+        assert introduce(CTX, _chat(("user", "hi"), ("model", "Hello."), ("user", "hello"))) is None
+
+
+def test_asking_what_it_can_do_gets_the_introduction_at_any_time() -> None:
+    from redmen_ops.captain.intro import INTRO
+
+    with person("what can you do?"):
+        out = introduce(CTX, _chat(("user", "hi"), ("model", "Hello."), ("user", "what can you do?")))
+    assert out is not None and text_of(out) == INTRO
+
+
+def test_without_the_hub_the_last_typed_message_is_read() -> None:
+    assert introduce(CTX, request("good morning")) is not None
+    assert introduce(CTX, request("what is on today")) is None
+
+
+def test_the_introduction_does_not_trip_the_answer_guard() -> None:
+    from redmen_ops.captain.intro import INTRO
+
+    assert guard_answer(CTX, answer(INTRO)) is None

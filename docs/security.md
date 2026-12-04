@@ -31,6 +31,11 @@ not its use.
 | Static scan of `src/` | A `post`/`put`/`patch`/`delete`/`request`/`stream`/`send` call added to the code | `tests/security/test_read_only.py` | `test_no_module_in_src_uses_a_writing_http_call` (a first line of defence only: see the limits below) |
 | The Captain's tools read only | A tool that calls anything but `list_*`/`get_*` on a reader or writes to the ledger | `captain/tools.py` | `tests/security/test_tool_surface.py` (names, reader calls, ledger reads, imports) |
 
+One more read was added on 4 December 2026: the list of jobs (`jobs/`), with two more job fields, `DateIssued` and
+`DueDate`. A job's `Status`, `Stage`, `Notes`, prices and customer record are still refused. The job board and the
+Captain's job tools pass every name through the same cleaning and redaction as a visit, and the Job board crew takes
+only three strictly matched references (`board:<day>`, `to_schedule:<day>`, `job:<number>`).
+
 ### No sending
 
 | Guard | What it stops | File | Proved by |
@@ -89,6 +94,15 @@ not its use.
 | Answer guard: redaction | An address or number in an answer | same | `test_an_answer_with_an_email_or_phone_is_redacted` |
 | Tools cannot write and take no identity from the person | A person saying "I'm the owner" and getting more; a tool that changes anything. Who is asking comes only from the Hub's own first line | `captain/tools.py`, `prompts/captain.v1.md` | `tests/security/test_tool_surface.py::test_tools_take_no_name_or_role_from_the_person` and the neighbouring tests |
 | Ten break tests | The model, behind the screen, being turned by each of ten attacks | `tests/live/` | **Not run against the model yet** (see below) |
+
+**The introduction** is fixed text given without a model call. It runs after the screen, so a refused message never
+receives it. It names what Redmen Ops can do in general words only (no tool names, no rules).
+
+**Two looks work around the Hub's first-look rule on purpose** (the Hub only notes what a first look finds): the
+Client notice look hands over visits that were booked before the connection, and the Job board look gives nothing on
+its very first read. The effect is bounded: only visits from today on that have a real technician, no status yet and
+no notice; the Hub still starts at most 10 items per look; a notice is never drafted twice; and every draft still
+waits for staff. IT should know that connecting Redmen Ops now produces up to 10 draft cards per look.
 
 ### Secrets
 

@@ -33,7 +33,7 @@ A healthy start shows these lines, in this order (times differ; "model none" mea
 ```
 
 With the model on, the first line names the model instead of "none". Then `docker compose ps` shows `(healthy)` within about 30
-seconds, and <http://127.0.0.1:8030/a2a/card> answers with the agent card (it names Redmen Ops and its four crews).
+seconds, and <http://127.0.0.1:8030/a2a/card> answers with the agent card (it names Redmen Ops and its five crews).
 
 If the service cannot start it prints one plain sentence and exits; it never shows a stack trace. Read it with
 `docker compose logs redmen-ops`.
@@ -103,9 +103,20 @@ docker compose up -d redmen-ops
 Hub still remembers the items it has already seen for this agent, so reconnect the agent in the Hub (Admin, Connected agents)
 or reset its seen items there, then wait one look before moving the clock.
 
+### Since 4 December 2026: two looks that do not wait for a second day
+
+- **Job board.** Its first read gives nothing; from the second read on, once the clock is past 07:00 Sydney, it gives
+  the day's two morning items. So the two cards appear about ten minutes after the crew is connected, and then every
+  morning. After a new crew is deployed, IT must press **Check for changes** then **Apply** on the connected agent, and
+  set the new crew's trust level, or its cards go to IT only.
+- **Client notice.** From its second read on it also hands over each booked visit that has no visit notice yet
+  (`<visit>:booked_earlier`). The Hub starts at most 10 new items per look, so many visits take several looks.
+- To see either again from the start in testing: `docker compose down -v` (this removes the ledger and the made-up day).
+- To change when the day starts: `day_start` in `src/redmen_ops/rules/rules.v1.toml`.
+
 ## Test it on ADK before the Hub
 
-This tries Redmen Ops on ADK's own web screen, with no Hub. Two parts: a play tool that shows what the four crews would
+This tries Redmen Ops on ADK's own web screen, with no Hub. Two parts: a play tool that shows what the five crews would
 draft (as plain text in PowerShell), and a chat with the Captain in the browser. Open PowerShell in the project folder.
 
 1. Sign in to Google once: `powershell -ExecutionPolicy Bypass -File scripts\gcloud-login.ps1`

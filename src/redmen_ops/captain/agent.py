@@ -1,8 +1,8 @@
 """Redmen Ops, the one chat agent office staff talk to.
 
-It answers from five read-only tools and can ask a crew to draft something; it can send nothing and write
-nothing. In front of the model the message is screened; a tool off the list is blocked; the model's answer is
-checked before a person sees it (see `redmen_ops.guardrails.callbacks`).
+It answers from its read-only tools and can ask a crew to draft something or show a card; it can send
+nothing and write nothing. In front of the model the message is screened; a tool off the list is blocked;
+the model's answer is checked before a person sees it (see `redmen_ops.guardrails.callbacks`).
 """
 
 from __future__ import annotations
@@ -23,10 +23,13 @@ from redmen_ops.guardrails.callbacks import (
     PROMPT_NAME,
     guard_answer,
     guard_tool_call,
+    introduce,
     screen_person_text,
 )
 
-DESCRIPTION = "Answers staff questions about site visits and drafts, and asks a crew to prepare a draft."
+DESCRIPTION = (
+    "Answers staff questions about jobs, site visits and drafts, and asks a crew to prepare a draft."
+)
 
 
 def instruction(readonly_context: Any) -> str:
@@ -46,7 +49,7 @@ def build_captain() -> LlmAgent:
             thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
             temperature=0.2,
         ),
-        before_model_callback=[screen_person_text, turn_context_callback],
+        before_model_callback=[screen_person_text, introduce, turn_context_callback],
         before_tool_callback=guard_tool_call,
         after_model_callback=guard_answer,
     )

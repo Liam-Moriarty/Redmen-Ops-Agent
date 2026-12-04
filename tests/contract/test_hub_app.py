@@ -47,12 +47,19 @@ def test_the_hub_agent_declares_what_it_is() -> None:
     app = build(captain_agent=stub_agent())
     assert isinstance(app, HubAgent)
     assert app.captain.key == "redmen-ops" and app.captain.name == "Redmen Ops"
-    assert [c.key for c in app.crews] == ["visit-watch", "client-notice", "field-notes", "service-report"]
+    assert [c.key for c in app.crews] == [
+        "visit-watch",
+        "client-notice",
+        "field-notes",
+        "service-report",
+        "job-board",
+    ]
     assert [(lk.crew, lk.every_minutes) for lk in app.looks] == [
         ("visit-watch", 10),
         ("client-notice", 10),
         ("field-notes", 10),
         ("service-report", 10),
+        ("job-board", 10),
     ]
     assert app.version == "0.1.0"
 
@@ -77,12 +84,13 @@ def test_only_two_crews_take_decisions() -> None:
         "client-notice": True,
         "field-notes": False,
         "service-report": True,
+        "job-board": False,
     }
 
 
 def test_every_look_has_a_finder() -> None:
     app = build(captain_agent=stub_agent())
-    assert len(LOOKS) == 4
+    assert len(LOOKS) == 5
     for lk in app.looks:
         assert callable(lk.find), lk.crew
     assert all(entry["finds"] for entry in app.extension()["looks"])

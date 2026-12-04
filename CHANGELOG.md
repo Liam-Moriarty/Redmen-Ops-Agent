@@ -9,7 +9,25 @@ All notable changes to this project are recorded here, following [Keep a Changel
   in the profile `adk`, port 8031 on this PC only) and a play tool (`python -m redmen_ops.devtools.play`) that plays what
   the four crews would draft and prints the cards as plain text. See "Test it on ADK before the Hub" in `docs/runbook.md`.
 
+- **A fifth crew, Job board**, and its look. It makes two cards by itself at the start of the day (07:00 Sydney,
+  `day_start` in the rules file), as two separate cards: "N jobs waiting for a technician" (jobs with no technician
+  booked) and the job board (every job and where it is up to, on one card that is replaced each time, with the full list
+  as a text file). Staff can ask Redmen Ops for either card again, or for the card of one job.
+- Three Captain tools: `list_jobs` (not scheduled, booked, under way, completed or all), `get_job` (one job and its
+  visits) and `show_jobs_card` (asks the Job board crew for a card). This is the hand-over by hand for now: staff give
+  Redmen Ops a job number and get the job's details and its card.
+- A read of the list of jobs: `SimproReader.list_jobs`, the route `jobs/` and two more job fields (`DateIssued`,
+  `DueDate`) on the allow-list. Three made-up jobs with no technician booked (20426 to 20428).
+- **An introduction**, in fixed words and with no model call: given when a person opens a chat with only a greeting, and
+  whenever a person asks who Redmen Ops is or what it can do. A person who opens with a question gets the answer only.
+- **Visit notices for visits that were already booked** when Redmen Ops was connected. From the second read of the look
+  on, each booked visit that still has no visit notice is handed over under its own reference (`<visit>:booked_earlier`).
+  A visit already under way gets none, and a notice is still never drafted twice.
+
 ### Changed
+- The Hub only notes what a crew's first look finds. Two looks now work around that on purpose: Client notice (above) and
+  Job board (its very first read gives nothing, so the two morning cards appear on the first day too). The count of
+  reads is kept in the ledger (`find_calls`).
 - The "DRAFT - NOT SENT - STAFF SEND THIS BY HAND" line is removed from every draft file (the four notices and the service
   report), so staff can paste the whole file into Gmail: it now starts with the `To:` line. The card's note still says it is a
   draft. Both checklists now read line 1 as the `To:` line and line 2 as `Subject:`, and refuse any draft that contains

@@ -23,10 +23,11 @@ class WriteRefused(Exception):
 _PREFIX = r"/api/v1\.0/companies/\d+/"
 _WORK_ORDER = r"jobs/\d+/sections/\d+/costCenters/\d+/workOrders/\d+"
 
-# (route name, pattern). One pattern per reader method. There is no customer route: nothing reads a customer.
+# (route name, pattern). One pattern per kind of read. There is no customer route: nothing reads a customer.
 _ROUTES: tuple[tuple[str, str], ...] = (
     ("schedules", _PREFIX + r"schedules/"),
     ("schedules", _PREFIX + r"schedules/\d+"),
+    ("jobs", _PREFIX + r"jobs/"),
     ("jobs", _PREFIX + r"jobs/\d+"),
     ("sites", _PREFIX + r"sites/\d+"),
     ("mobile_status", _PREFIX + r"logs/mobileStatus/"),
@@ -48,7 +49,9 @@ _WORK_ORDER_COLUMNS = frozenset(
 # models). Never the site's PrivateNotes, a job's Notes, prices, banking or custom fields.
 ALLOWED_COLUMNS: dict[str, frozenset[str]] = {
     "schedules": frozenset({"ID", "Type", "Reference", "Staff", "Date", "Blocks", "DateModified"}),
-    "jobs": frozenset({"ID", "Name", "CustomerContact", "Site", "SiteContact", "Tags"}),
+    "jobs": frozenset(
+        {"ID", "Name", "CustomerContact", "Site", "SiteContact", "Tags", "DateIssued", "DueDate"}
+    ),
     "sites": frozenset({"ID", "Name", "PublicNotes"}),
     "mobile_status": frozenset({"ID", "Staff", "WorkOrder", "Status", "DateLogged", "DateSynced"}),
     "work_orders": _WORK_ORDER_COLUMNS,

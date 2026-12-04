@@ -118,6 +118,17 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
    place a quote becomes a job and where a DARN goes.
 
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
+A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
+
+## Autonomy and jobs (Fernando, 4 Dec 2026)
+- **A COPS Captain is planned** (not started; waiting for COPS to send their jobs template). When it exists, COPS will
+  send new jobs to Redmen Ops. Until then the hand-over is by hand: staff give Redmen Ops a job number.
+- **Job board crew:** one card with every job's progress, which staff can call up again, plus the card of one job.
+- **Start of the OSA's day (07:00 Sydney):** a separate card with the jobs that are not scheduled yet. Staff can ask
+  Redmen Ops for jobs in any other status.
+- **Introduction:** Redmen Ops introduces itself when a chat opens with only a greeting, or when asked. A person who
+  asks a question directly gets the answer and no introduction.
+- **Visits already booked** when Redmen Ops is connected get their visit notice too.
 
 ## The fully agentic process (Fernando, 2 Dec 2026) - earlier version, partly replaced by the decisions above
 Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).
@@ -393,8 +404,11 @@ Product decisions taken while building Phase 1 that Fernando should see (the ful
   `docker compose down -v` starts a fresh day.
 - R25: when a crew run or a staff answer fails, staff get one "Could not finish" card and ask Redmen Ops again, because the
   Hub never retries a failed item by itself.
-- The Hub's first look after the agent is connected only notes what is there: visits already booked at that moment get no
-  visit notice by themselves (staff can ask Redmen Ops for one).
+- The Hub's first look after the agent is connected only notes what is there. Since 4 Dec this is worked around on
+  Fernando's choice: visits already booked get their visit notice from the second look on (`<visit>:booked_earlier`).
+- 4 Dec, built to Fernando's answers, details to confirm: the job board is also the daily brief (two morning cards);
+  "not scheduled" means no real technician booked (Simpro's job status is not read); the board shows every job, not one
+  OSA's; morning cards are made every day including weekends; a hand-over by staff is not recorded anywhere yet.
 
 Answered on 1 Dec: see "Answers from the meeting with Chris" above. What is still open:
 
@@ -489,3 +503,4 @@ Approval
 | 4 Dec | Fernando's decisions: (1) the two screenshots were removed from git history (the commit on `main` that added them was dropped, the build branch rebuilt on the commit before it, old objects purged; the files stay on disk, ignored); (2) the CI audit ignores the two `opentelemetry-api` advisories by name "for now"; (3) the live break tests wait for his Google sign-in; (4) the Hub connection comes after the agent is tested on ADK; (5) the GitHub remote and the pull request come later, when the organisation allows a repository. Simpro UAT access through the Hub's Simpro connector has been granted (the five read tools recommended on 3 Dec); how this project reaches it is still to settle. |
 | 4 Dec | **Chris on Row 77 (Google Chat, 4 Dec):** Brett confirmed Redmen does not send test sheets to clients today. The project was put on hold, then set back to **Scoping**: Kristie asked for it because some aged care facilities request the monthly test sheets and doing it by hand is laborious, about 20 sites a month (6%). So the service report is for the sites that ask, not every client. **To work out (ours):** how to tell that a site needs a test sheet; Chris suggests a custom field in Simpro, or a list of sites kept by the agent that staff add to by hand. Not designed yet. |
 | 4 Dec | Fernando: the "DRAFT - NOT SENT" line is removed from every draft file so staff can paste it into Gmail whole; the card's own note still says it is a draft; a draft that contains the line again fails the checklist. |
+| 4 Dec | **Autonomy and jobs built** to Fernando's answers: a fifth crew (Job board) with two morning cards at 07:00 (jobs waiting for a technician; the job board), three Captain tools for jobs, a fixed introduction (greeting or when asked), and visit notices for visits booked before the connection. 1281 tests pass; kit check READY TO DEPLOY. To do in the Hub by Fernando: Check for changes and Apply, then the new crew's trust level. A COPS Captain is planned for later. |

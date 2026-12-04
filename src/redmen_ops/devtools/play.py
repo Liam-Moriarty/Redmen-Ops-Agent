@@ -1,6 +1,6 @@
 """Play what the Hub's looks would do, once, and print the cards as plain text.
 
-Run it as `python -m redmen_ops.devtools.play`. For each of the four crews it reads the crew's look
+Run it as `python -m redmen_ops.devtools.play`. For each of the five crews it reads the crew's look
 (`find()`), then runs the crew for every job reference not played before, as the Hub does. What was played is
 kept in `played.json` next to the ledger, so a second run plays only what is new. `--reset` forgets what was
 played (the ledger is not touched); `--crew <key>` plays one crew.
@@ -23,9 +23,10 @@ from typing import Any
 from redadair_hub_agent import CrewJob
 
 from redmen_ops.clock import SYDNEY
-from redmen_ops.crews import client_notice, field_notes, service_report, visit_watch
+from redmen_ops.crews import client_notice, field_notes, job_board, service_report, visit_watch
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.devtools.collect import collect_cards
+from redmen_ops.domain.job_ref import BOOKED_EARLIER
 from redmen_ops.drafting.review_loop import AdkRunner
 from redmen_ops.logging_config import configure_logging
 from redmen_ops.settings import configure_model_access, get_settings
@@ -35,6 +36,7 @@ CREWS: dict[str, Any] = {
     "client-notice": client_notice,
     "field-notes": field_notes,
     "service-report": service_report,
+    "job-board": job_board,
 }
 PLAYED_FILE = "played.json"
 INDENT = "    "
@@ -81,9 +83,11 @@ async def _play_crew(key: str, deps: Deps, played: dict[str, list[str]]) -> tupl
     crew = CREWS[key]
     seen = set(played.get(key, []))
     jobs = cards_made = 0
+    if key == job_board.KEY:
+        deps.ledger.earlier_finds(key)  # this tool is never the Hub's first look: play the morning cards
     for item in await crew.find():
         ref = item["job"]
-        if ref in seen:
+        if ref in seen or ref.endswith(f":{BOOKED_EARLIER}"):  # the tool has no first look to make up for
             continue
         seen.add(ref)
         played[key] = sorted(seen)

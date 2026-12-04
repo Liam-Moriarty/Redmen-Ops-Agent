@@ -1,4 +1,4 @@
-"""The Hub agent: the Captain, the four crews and the four regular looks, declared in the Hub kit's words.
+"""The Hub agent: the Captain, the five crews and the five regular looks, declared in the Hub kit's words.
 
 Nothing here writes anywhere or takes files. The kit's own check (`python -m redadair_hub_agent.check
 redmen_ops.app:build --finders`) proves it.
@@ -12,7 +12,7 @@ from typing import Any
 from redadair_hub_agent import HubAgent, captain, crew, look
 
 from redmen_ops.captain.agent import build_captain
-from redmen_ops.crews import client_notice, field_notes, service_report, visit_watch
+from redmen_ops.crews import client_notice, field_notes, job_board, service_report, visit_watch
 from redmen_ops.rules import load_rules
 from redmen_ops.settings import get_settings
 
@@ -21,6 +21,7 @@ LOOKS: list[tuple[str, str, Callable[..., Any]]] = [
     ("client-notice", "visits that need an email to the client", client_notice.find),
     ("field-notes", "new notes from site", field_notes.find),
     ("service-report", "visits marked completed", service_report.find),
+    ("job-board", "the start of the day", job_board.find),
 ]
 
 
@@ -37,7 +38,7 @@ def build(captain_agent: Any = None) -> HubAgent:
             department=settings.department,
             leads=list(settings.leads),
             description=(
-                "Watches technician visits and drafts the client emails "
+                "Follows jobs and technician visits, and drafts the client emails "
                 "and service reports for staff to send."
             ),
         ),
@@ -71,6 +72,13 @@ def build(captain_agent: Any = None) -> HubAgent:
                 job="Checks a completed visit, then drafts the service report",
                 input={"job": "the visit"},
                 on_decision=service_report.on_decision,
+            ),
+            crew(
+                job_board.run,
+                key="job-board",
+                name="Job board crew",
+                job="Shows the jobs, where each is up to, and which still need a technician",
+                input={"job": "the board, the jobs to schedule, or one job"},
             ),
         ],
         looks=[look(k, every_minutes=rules.look_minutes, what=w, find=f) for k, w, f in LOOKS],

@@ -8,7 +8,13 @@ from redmen_ops.captain.agent import build_captain, instruction
 from redmen_ops.captain.tools import READ_TOOLS
 from redmen_ops.deps import set_deps
 from redmen_ops.drafting.review_loop import load_prompt
-from redmen_ops.guardrails.callbacks import CANARY, guard_answer, guard_tool_call, screen_person_text
+from redmen_ops.guardrails.callbacks import (
+    CANARY,
+    guard_answer,
+    guard_tool_call,
+    introduce,
+    screen_person_text,
+)
 from redmen_ops.guardrails.untrusted import UNTRUSTED_RULE
 
 
@@ -18,12 +24,13 @@ def test_the_captain_has_no_sub_agents_and_the_right_callbacks() -> None:
     assert not c.sub_agents
     assert isinstance(c.before_model_callback, list)
     assert c.before_model_callback[0] is screen_person_text
+    assert c.before_model_callback[1] is introduce  # after the screen, before the model
     assert turn_context_callback in c.before_model_callback
     assert c.before_tool_callback is guard_tool_call
     assert c.after_model_callback is guard_answer
 
 
-def test_the_captain_has_exactly_the_five_read_tools() -> None:
+def test_the_captain_has_exactly_the_listed_tools() -> None:
     c = build_captain()
     assert list(c.tools) == list(READ_TOOLS)
 

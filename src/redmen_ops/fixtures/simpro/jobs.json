@@ -781,5 +781,245 @@
     ],
     "CompletedDate": null,
     "DateModified": "2026-11-27T14:12:05+11:00"
+  },
+  {
+    "ID": 20426,
+    "Type": "Service",
+    "Name": "Replacement of emergency exit light fittings",
+    "Description": "<p>Six exit light fittings on the ground floor are at end of life.</p>",
+    "Notes": "",
+    "Customer": {
+      "ID": 520,
+      "Type": "Company",
+      "CompanyName": "Northgate Aged Care Ltd",
+      "GivenName": "",
+      "FamilyName": ""
+    },
+    "CustomerContact": {
+      "ID": 905,
+      "GivenName": "Fiona",
+      "FamilyName": "Leach",
+      "Email": "fiona.leach@northgatecare.example",
+      "CellPhone": "0400 555 016"
+    },
+    "AdditionalContacts": [],
+    "Site": {
+      "ID": 3393,
+      "Name": "Northgate Aged Care - 5 Northgate Avenue"
+    },
+    "SiteContact": {
+      "ID": 1279,
+      "GivenName": "Samir",
+      "FamilyName": "Haddad",
+      "Email": "samir.haddad@northgatecare.example",
+      "CellPhone": "0400 555 029"
+    },
+    "OrderNo": "",
+    "DateIssued": "2026-12-23",
+    "DueDate": "2027-01-15",
+    "DueTime": null,
+    "Tags": [],
+    "Technicians": [],
+    "ProjectManager": {
+      "ID": 12,
+      "Name": "Marisol Tan",
+      "Type": "employee",
+      "TypeId": 12
+    },
+    "Stage": "Pending",
+    "Status": {
+      "ID": 5,
+      "Name": "Pending",
+      "Color": "#999999"
+    },
+    "CustomFields": [
+      {
+        "CustomField": {
+          "ID": 15,
+          "Name": "Site visit notices",
+          "Type": "List",
+          "ListItems": [
+            "Send",
+            "Do not send"
+          ],
+          "IsMandatory": false
+        },
+        "Value": "Send"
+      }
+    ],
+    "CompletedDate": null,
+    "DateModified": "2026-12-23T15:20:00+11:00",
+    "CustomerContract": {
+      "ID": 62,
+      "Name": "Fire services 2026",
+      "StartDate": "2026-01-01",
+      "EndDate": "2026-12-31",
+      "ContractNo": "C-0062"
+    },
+    "ConvertedFrom": {
+      "ID": 146,
+      "Type": "Recurring",
+      "Date": "2026-11-23T08:00:00+11:00"
+    }
+  },
+  {
+    "ID": 20427,
+    "Type": "Service",
+    "Name": "Annual fire extinguisher service",
+    "Description": "<p>Annual service of all portable fire extinguishers.</p>",
+    "Notes": "",
+    "Customer": {
+      "ID": 522,
+      "Type": "Company",
+      "CompanyName": "Bayview Medical Centre Pty Ltd",
+      "GivenName": "",
+      "FamilyName": ""
+    },
+    "CustomerContact": {
+      "ID": 907,
+      "GivenName": "Nadia",
+      "FamilyName": "Rahman",
+      "Email": "nadia.rahman@bayviewmedical.example",
+      "CellPhone": "0400 555 018"
+    },
+    "AdditionalContacts": [],
+    "Site": {
+      "ID": 3395,
+      "Name": "Bayview Medical Centre - 2 Bayview Terrace"
+    },
+    "SiteContact": {
+      "ID": 1281,
+      "GivenName": "Peter",
+      "FamilyName": "Voss",
+      "Email": "peter.voss@bayviewmedical.example",
+      "CellPhone": "0400 555 031"
+    },
+    "OrderNo": "",
+    "DateIssued": "2026-12-24",
+    "DueDate": "2027-01-22",
+    "DueTime": null,
+    "Tags": [],
+    "Technicians": [],
+    "ProjectManager": {
+      "ID": 12,
+      "Name": "Marisol Tan",
+      "Type": "employee",
+      "TypeId": 12
+    },
+    "Stage": "Pending",
+    "Status": {
+      "ID": 5,
+      "Name": "Pending",
+      "Color": "#999999"
+    },
+    "CustomFields": [
+      {
+        "CustomField": {
+          "ID": 15,
+          "Name": "Site visit notices",
+          "Type": "List",
+          "ListItems": [
+            "Send",
+            "Do not send"
+          ],
+          "IsMandatory": false
+        },
+        "Value": "Send"
+      }
+    ],
+    "CompletedDate": null,
+    "DateModified": "2026-12-24T15:20:00+11:00",
+    "CustomerContract": {
+      "ID": 64,
+      "Name": "Fire services 2026",
+      "StartDate": "2026-01-01",
+      "EndDate": "2026-12-31",
+      "ContractNo": "C-0064"
+    },
+    "ConvertedFrom": {
+      "ID": 148,
+      "Type": "Recurring",
+      "Date": "2026-11-20T08:00:00+11:00"
+    }
+  },
+  {
+    "ID": 20428,
+    "Type": "Service",
+    "Name": "Installation of additional smoke detectors",
+    "Description": "<p>Two additional smoke detectors for the new meeting rooms.</p>",
+    "Notes": "",
+    "Customer": {
+      "ID": 521,
+      "Type": "Company",
+      "CompanyName": "Pyrmont Law Chambers Pty Ltd",
+      "GivenName": "",
+      "FamilyName": ""
+    },
+    "CustomerContact": {
+      "ID": 906,
+      "GivenName": "Oliver",
+      "FamilyName": "Grant",
+      "Email": "oliver.grant@pyrmontchambers.example",
+      "CellPhone": "0400 555 017"
+    },
+    "AdditionalContacts": [],
+    "Site": {
+      "ID": 3394,
+      "Name": "Pyrmont Law Chambers - Level 5, 31 Union Street"
+    },
+    "SiteContact": {
+      "ID": 1280,
+      "GivenName": "Beth",
+      "FamilyName": "Calloway",
+      "Email": "beth.calloway@pyrmontchambers.example",
+      "CellPhone": "0400 555 030"
+    },
+    "OrderNo": "",
+    "DateIssued": "2026-12-27",
+    "DueDate": "2027-01-29",
+    "DueTime": null,
+    "Tags": [],
+    "Technicians": [],
+    "ProjectManager": {
+      "ID": 12,
+      "Name": "Marisol Tan",
+      "Type": "employee",
+      "TypeId": 12
+    },
+    "Stage": "Pending",
+    "Status": {
+      "ID": 5,
+      "Name": "Pending",
+      "Color": "#999999"
+    },
+    "CustomFields": [
+      {
+        "CustomField": {
+          "ID": 15,
+          "Name": "Site visit notices",
+          "Type": "List",
+          "ListItems": [
+            "Send",
+            "Do not send"
+          ],
+          "IsMandatory": false
+        },
+        "Value": "Send"
+      }
+    ],
+    "CompletedDate": null,
+    "DateModified": "2026-12-27T15:20:00+11:00",
+    "CustomerContract": {
+      "ID": 63,
+      "Name": "Fire services 2026",
+      "StartDate": "2026-01-01",
+      "EndDate": "2026-12-31",
+      "ContractNo": "C-0063"
+    },
+    "ConvertedFrom": {
+      "ID": 147,
+      "Type": "Recurring",
+      "Date": "2026-11-20T08:00:00+11:00"
+    }
   }
 ]

@@ -3,6 +3,8 @@ stale_status_minutes = 20
 no_arrival_minutes = 90
 look_minutes = 10
 watch_days_ahead = 28
+jobs_days_back = 14   # how far back the job board looks for a job's last visit
+day_start = "07:00"   # Sydney time: when the morning cards are made
 sick_activity_names = ["Sick Leave", "Off Sick"]
 
 # Kinds are checked in this order; the first whose keywords match the job name or a tag wins.

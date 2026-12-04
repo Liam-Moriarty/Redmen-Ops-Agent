@@ -28,7 +28,7 @@ exactly like Simpro's, so it can be tried safely. Connecting the real systems is
 
 - One chat assistant, "Redmen Ops", that staff can ask about today's visits, a technician's day, one visit, or the drafts waiting
   for them, and that can ask a crew to prepare a draft.
-- Four crews working in the background:
+- Five crews working in the background (the fifth, **Job board**, shows every job, the jobs still waiting for a technician each morning, and one job on request):
   - **Visit watch** keeps one progress card per visit up to date.
   - **Client notice** drafts the visit notice, the "on the way" email, the "no longer on the way" email and the "visit moved" email.
   - **Field notes** gathers the technician's note, photos, signatures and test form.
@@ -50,7 +50,7 @@ screen that refused ordinary work questions); each is recorded in `docs/implemen
 
 ## How to test
 
-1. Run all the checks: `docker compose run --rm tests` (1159 tests), then `ruff check .`, `ruff format --check .` and
+1. Run all the checks: `docker compose run --rm tests` (1281 tests), then `ruff check .`, `ruff format --check .` and
    `mypy src` the same way.
 2. Replay the made-up day without a model: `docker compose run --rm tests pytest tests/e2e -q`.
 3. Start it: copy `.env.example` to `.env`, set `HUB_AGENT_KEY` (or use `REDMEN_OPS_GEMINI=off` to run without a model), then

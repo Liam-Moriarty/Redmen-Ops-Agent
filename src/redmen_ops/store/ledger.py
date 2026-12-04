@@ -58,6 +58,10 @@ CREATE TABLE IF NOT EXISTS field_notes (
     form TEXT,
     collected_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS find_calls (
+    look TEXT PRIMARY KEY,
+    calls INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS visit_decisions (
     schedule_id INTEGER PRIMARY KEY,
     decision TEXT NOT NULL,
@@ -188,6 +192,19 @@ class Ledger:
     def release(self, schedule_id: int, kind: str) -> None:
         _check_kind(kind)
         self._run("DELETE FROM claims WHERE schedule_id = ? AND kind = ?", (schedule_id, kind))
+
+    def earlier_finds(self, look: str) -> int:
+        """How many times this look was read before now; this read is then counted."""
+        if not isinstance(look, str) or not re.fullmatch(r"[a-z0-9-]{3,40}", look):
+            raise ValueError("look must be a crew key")
+        with self._lock:
+            row = self._conn.execute("SELECT calls FROM find_calls WHERE look = ?", (look,)).fetchone()
+            self._conn.execute(
+                "INSERT INTO find_calls (look, calls) VALUES (?, 1)"
+                " ON CONFLICT (look) DO UPDATE SET calls = calls + 1",
+                (look,),
+            )
+        return int(row[0]) if row is not None else 0
 
     def first_seen_day(self, schedule_id: int, day: date) -> date:
         self._run(

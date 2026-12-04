@@ -1,4 +1,4 @@
-"""The Captain's three guards: one before the model, one before a tool, one on the model's answer.
+"""The Captain's three guards (before the model, before a tool, on the model's answer) and its introduction.
 
 They log what kind of thing happened (a verdict name, a reason, a tool name), never what the person wrote and
 never what the model answered.
@@ -15,12 +15,17 @@ from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 from redadair_hub_agent import person_text
 
+from redmen_ops.captain.intro import INTRO, wants_intro
 from redmen_ops.captain.tools import (
     ALLOWED_TOOL_NAMES,
+    CARD_ASKED,
+    CARD_ERROR,
     CREW_ASKED,
     CREW_BUSY,
     CREW_ERROR,
     DAY_ERROR,
+    JOB_STATUS_ERROR,
+    NO_JOB,
     NO_TECHNICIAN,
     NO_VISIT,
 )
@@ -50,6 +55,10 @@ ALLOWED_SAYINGS: tuple[str, ...] = (
     CREW_ERROR,
     CREW_BUSY,
     CREW_ASKED,
+    JOB_STATUS_ERROR,
+    NO_JOB,
+    CARD_ERROR,
+    CARD_ASKED,
 )
 LEAK_RUN = 80  # letters in a row (see _skeleton)
 MIN_LINE = 25  # a prompt line shorter than this (in letters) is too common to count
@@ -79,6 +88,18 @@ def screen_person_text(callback_context: Any, llm_request: LlmRequest) -> LlmRes
         return None
     log.warning("message refused: verdict=%s ms=%d", verdict.value, (time.perf_counter() - started) * 1000)
     return _text_response(REFUSALS[verdict])
+
+
+def introduce(callback_context: Any, llm_request: LlmRequest) -> LlmResponse | None:
+    """Answer a first greeting, or "what can you do?", with the fixed introduction. The model is not called.
+
+    It runs after the screen, so a refused message never gets here."""
+    text = person_text() or _last_user_text(llm_request)
+    first = not any(content.role == "model" for content in llm_request.contents or [])
+    if not wants_intro(text, first):
+        return None
+    log.info("introduction given: first=%s", first)
+    return _text_response(INTRO)
 
 
 def guard_tool_call(tool: Any, args: dict[str, Any], tool_context: Any) -> dict[str, Any] | None:

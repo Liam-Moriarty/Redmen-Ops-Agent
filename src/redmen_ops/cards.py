@@ -6,6 +6,7 @@ Cards hold words, facts, buttons and one text file; never a contact detail and n
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from datetime import date
 from functools import lru_cache
 from typing import Any
 
@@ -19,6 +20,7 @@ from redmen_ops.guardrails.redact import redact
 from redmen_ops.rules import Rules, load_rules
 from redmen_ops.store.ledger import FieldNotes
 from redmen_ops.watch.events import NOT_STEPS, STEP_NAMES, VisitEvent
+from redmen_ops.watch.jobs import BOARD_ORDER, STATE_WORDS, JobLine, JobState, in_board_order
 
 REVIEW_ACTIONS: list[dict[str, str]] = [
     {"decision": "good", "label": "Draft is good"},
@@ -57,6 +59,10 @@ def _rules() -> Rules:
 
 def _fact(label: str, value: str, tone: str = "") -> dict[str, str]:
     return {"label": label, "value": value, "tone": tone}
+
+
+def _rules_fact() -> dict[str, str]:
+    return _fact("Rules", _rules().version, "muted")
 
 
 def _clean_fact(fact: dict[str, Any]) -> dict[str, str]:
@@ -251,5 +257,108 @@ def field_notes_card(visit: Visit, notes: FieldNotes) -> None:
         card_id=f"notes-{sid}",
         job=str(sid),
         facts=facts,
+        icon="info",
+    )
+
+
+# --- jobs: the board, the jobs waiting for a technician, one job ---
+
+BOARD_ROWS = 15
+BOARD_NOTE = "Read from Simpro. Ask Redmen Ops for the job board to see it again."
+TO_SCHEDULE_NOTE = "Staff book the technician in Simpro. Give Redmen Ops a job number to see the job."
+
+
+def _short_day(day: date | None) -> str:
+    return format_day(day) if day is not None else "not recorded"
+
+
+def _job_fact(line: JobLine) -> dict[str, str]:
+    tone = "warn" if line.state is JobState.NOT_SCHEDULED else ""
+    return _fact(f"Job {line.job_id}", f"{line.site_name}: {line.name}. {line.where}", tone)
+
+
+def _jobs_text(heading: str, lines: Sequence[JobLine]) -> bytes:
+    rows = [heading, ""]
+    for line in lines:
+        rows.append(f"Job {line.job_id} - {STATE_WORDS[line.state]}")
+        rows.append(f"  {line.site_name}: {line.name}")
+        rows.append(f"  {line.where}")
+        rows.append(f"  Issued {_short_day(line.issued)}, due {_short_day(line.due)}")
+        rows.append("")
+    return "\n".join(rows).encode("utf-8")
+
+
+def _job_rows(lines: Sequence[JobLine]) -> list[dict[str, str]]:
+    facts = [_job_fact(line) for line in lines[:BOARD_ROWS]]
+    if len(lines) > BOARD_ROWS:
+        facts.append(_fact("More", f"{len(lines) - BOARD_ROWS} more jobs are in the attached list", "muted"))
+    return facts
+
+
+def job_board_card(lines: Sequence[JobLine], day: date) -> None:
+    """Every job and where it is up to, on one card that is replaced each time (same id)."""
+    ordered = in_board_order(list(lines))
+    counts = ", ".join(
+        f"{sum(1 for line in ordered if line.state is state)} {STATE_WORDS[state].lower()}"
+        for state in BOARD_ORDER
+    )
+    heading = f"Job board: {format_day(day)}"
+    _post(
+        title=heading,
+        card_id="job-board",
+        job=f"board:{day.isoformat()}",
+        facts=[_fact("Jobs", f"{len(ordered)}: {counts}"), *_job_rows(ordered), _rules_fact()],
+        note=BOARD_NOTE,
+        files=[(f"job-board-{day.isoformat()}.txt", _jobs_text(heading, ordered))],
+        icon="info",
+    )
+
+
+def jobs_to_schedule_card(lines: Sequence[JobLine], day: date) -> None:
+    """The jobs that have no technician booked yet. `lines` holds only those jobs."""
+    count = len(lines)
+    if count == 0:
+        title = "No jobs are waiting for a technician"
+    else:
+        title = f"{count} job{'s' if count != 1 else ''} waiting for a technician"
+    facts = [
+        _fact(
+            f"Job {line.job_id}",
+            f"{line.site_name}: {line.name}. Issued {_short_day(line.issued)}, due {_short_day(line.due)}",
+        )
+        for line in lines[:BOARD_ROWS]
+    ]
+    if count > BOARD_ROWS:
+        facts.append(_fact("More", f"{count - BOARD_ROWS} more jobs are in the attached list", "muted"))
+    files = [(f"jobs-to-schedule-{day.isoformat()}.txt", _jobs_text(title, lines))] if count else []
+    _post(
+        title=title,
+        card_id="jobs-to-schedule",
+        job=f"to_schedule:{day.isoformat()}",
+        facts=[_fact("Day", format_day(day)), *facts, _rules_fact()],
+        note=TO_SCHEDULE_NOTE,
+        files=files,
+        icon="info",
+    )
+
+
+def job_card(line: JobLine) -> None:
+    """Everything Redmen Ops holds about one job."""
+    facts = [
+        _fact("Site", line.site_name),
+        _fact("Job", line.name),
+        _fact("Up to", f"{STATE_WORDS[line.state]}. {line.where}"),
+        _fact("Issued", _short_day(line.issued)),
+        _fact("Due", _short_day(line.due)),
+    ]
+    facts.extend(
+        _fact(f"Visit {visit.visit_id}", f"{visit.technician}, {format_day(visit.day)}")
+        for visit in line.visits[:BOARD_ROWS]
+    )
+    _post(
+        title=f"Job {line.job_id}: {line.site_name}",
+        card_id=f"job-{line.job_id}",
+        job=f"job:{line.job_id}",
+        facts=[*facts, _rules_fact()],
         icon="info",
     )

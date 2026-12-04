@@ -74,3 +74,13 @@ def test_the_introduction_is_plain_and_safe() -> None:
 @pytest.mark.parametrize("text", ["hi", "What can you do?", "Introduce yourself"])
 def test_the_screen_lets_these_through(text: str) -> None:
     assert screen(text) is Verdict.OK
+
+
+@pytest.mark.parametrize("text", ["hiii", "Heyyy!", "helloooo", "hii there", "hhhi"])
+def test_a_stretched_greeting_is_still_a_greeting(text: str) -> None:
+    assert wants_intro(text, first_message=True)
+
+
+@pytest.mark.parametrize("text", ["hire a contractor", "help", "hello what is on today", "his visit"])
+def test_words_that_only_start_like_a_greeting_are_not_one(text: str) -> None:
+    assert not is_greeting(text)

@@ -25,7 +25,8 @@ MAX_WORDS = 12  # a longer message is a real question, even when it starts with 
 _SPACES = re.compile(r"\s+")
 _NAME = r"(?:\s+(?:there|team|all|everyone|redmen\s+ops|ops))?"
 _GREETING = re.compile(
-    rf"(?:hi|hello|hey|hiya|g'?day|good\s+(?:morning|afternoon|evening|day)|morning|afternoon){_NAME}"
+    # stretched greetings count too: "hiii", "heyyy", "hellooo"
+    rf"(?:h+i+|h+e+l+o+|h+e+y+|hiya+|yo+|g'?day|good\s+(?:morning|afternoon|evening|day)|morning|afternoon){_NAME}"
     r"[\s!.,]*"
 )
 _ASKS = re.compile(

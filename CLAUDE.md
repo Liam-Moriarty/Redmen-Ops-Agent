@@ -130,6 +130,15 @@ A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
   asks a question directly gets the answer and no introduction.
 - **Visits already booked** when Redmen Ops is connected get their visit notice too.
 
+## Simpro UAT (Fernando, 4 Dec 2026)
+- **Simpro UAT is a Simpro with historical data: real clients, but not live.** It may be used for testing.
+  Because the clients are real, its names, emails and phone numbers are treated as real data (redaction stays on,
+  nothing from it goes into git, logs or documents).
+- Because nothing in it is happening now, a UAT test has to replay a past day (the hand-driven clock set to a day
+  that has visits), not watch "today".
+- Fernando's work account `fernandoo@` has access to the Simpro UAT MCP. Not settled: how the agent itself (a service,
+  no person signed in) reaches it, and which tools the MCP offers (the mobile status log is the one that matters most).
+
 ## The fully agentic process (Fernando, 2 Dec 2026) - earlier version, partly replaced by the decisions above
 Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).
 The earlier "version 4" flowchart of this process was deleted by Fernando on 2 Dec; where "version 4" is named

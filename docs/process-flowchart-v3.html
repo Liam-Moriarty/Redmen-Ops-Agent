@@ -78,7 +78,7 @@ lines(300, 150, ['What happens'], 13.5, 700);
 lines(740, 150, ['What Simpro records on the job timeline'], 13.5, 700);
 
 /* ---------- frame: the OSA and technician part ---------- */
-el('rect', { x: 60, y: 312, width: 890, height: 846, rx: 10, fill: '#f7f8fa', stroke: '#6b7480',
+el('rect', { x: 60, y: 312, width: 890, height: 862, rx: 10, fill: '#f7f8fa', stroke: '#6b7480',
   'stroke-width': 1.3, 'stroke-dasharray': '6 5' });
 
 /* ---------- arrows (drawn first, under the boxes) ---------- */
@@ -92,7 +92,7 @@ path([[300, 739], [300, 774]]);
 path([[300, 850], [300, 887]]);
 path([[300, 943], [300, 986]]);
 path([[300, 1034], [300, 1069]]);
-path([[300, 1145], [300, 1178]]);
+path([[300, 1161], [300, 1194]]);
 [270, 630, 715, 812, 915, 1010].forEach(y => path([[465, y], [570, y]], true, true));
 
 /* ---------- what happens ---------- */
@@ -106,9 +106,9 @@ box(300, 715, 330, 48, 'tech', ['The technician arrives on site']);
 box(300, 812, 330, 76, 'tech', ['The technician writes the work note: what', 'was done, what was fixed, anything left to', 'do, with photos. A DARN if there are defects.']);
 box(300, 915, 330, 56, 'tech', ['The technician and the customer sign', 'on the technician’s device']);
 box(300, 1010, 330, 48, 'tech', ['The technician marks the visit completed']);
-box(300, 1107, 330, 76, 'staff', ['Sites that ask for one get the monthly test', 'sheet, done by hand. Other clients receive', 'no report. (About 20 sites a month: a partial', 'figure, as a benchmark only.)']);
-box(300, 1200, 330, 44, 'plain', ['Another department sends the invoice, or', 'sales sends a quote for repairs.']);
-box(740, 1200, 340, 44, 'plain', ['A DARN passes to COPS']);
+box(300, 1115, 330, 92, 'staff', ['For sites that ask for it, staff prepare the', 'AS 1851 monthly test sheet by hand and send', 'it to the client. Other clients receive no', 'report. (About 20 sites a month: a partial', 'figure, as a benchmark only.)']);
+box(300, 1216, 330, 44, 'plain', ['Another department sends the invoice, or', 'sales sends a quote for repairs.']);
+box(740, 1216, 340, 44, 'plain', ['A DARN passes to COPS']);
 
 /* ---------- a call before the visit ---------- */
 box(740, 400, 340, 76, 'staff', ['If the client asked to be called before the', 'visit: the technician calls, or asks the OSA', 'to call. The request is noted in the job scope.']);
@@ -125,8 +125,8 @@ box(740, 1010, 340, 44, 'tl', ['Mobile status set to Completed (time logged)']);
 label(340, 312, ['The OSA and technician part: from the job arriving to the test sheet'], 'start');
 
 /* ---------- notes ---------- */
-lines(40, 1255, ['Also worth knowing'], 13, 700, 'start');
-let ny = 1278;
+lines(40, 1271, ['Also worth knowing'], 13, 700, 'start');
+let ny = 1294;
 [
   'A technician who cannot continue or leaves early still presses Completed on the current job and tells the OSA.',
   'The OSA then plots "off sick" in Simpro, and the technician presses end of day.',
@@ -137,7 +137,7 @@ let ny = 1278;
   lines(54, ny, [t], 11.5, 400, 'start');
   ny += 19;
 });
-lines(40, 1368, ['Sales, COPS and invoicing are shown for context only.'], 11.5, 400, 'start');
+lines(40, 1384, ['Sales, COPS and invoicing are shown for context only.'], 11.5, 400, 'start');
 </script>
 </body>
 </html>

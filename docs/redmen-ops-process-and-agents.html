@@ -73,7 +73,7 @@ function path(pts, dashed) {
 /* ---------- title and key ---------- */
 lines(40, 40, ['Redmen Ops: the process and its agents'], 25, 700, 'start');
 lines(40, 66, ['Each box drawn around the process shows which agent handles that part.'], 12.5, 400, 'start');
-lines(40, 83, ['Updated 4 December 2026: the Job board crew added. The details of each agent are in a separate document.'], 12.5, 400, 'start');
+lines(40, 83, ['Updated 7 December 2026 to follow the chart of how a job runs today. The details of each agent are in a separate document.'], 12.5, 400, 'start');
 const key = [[40, 'agent', 'Agent that handles it'], [205, 'staff', 'Staff'], [270, 'tech', 'Technician'],
   [370, 'tl', 'Simpro timeline entry'], [535, 'plain', 'Outside our process']];
 key.forEach(k => {
@@ -87,13 +87,13 @@ lines(480, 152, ['What Simpro records'], 13.5, 700);
 lines(800, 152, ['Who handles it'], 13.5, 700);
 
 /* ---------- the Captain's frame and the agents' boxes ---------- */
-el('rect', { x: 8, y: 248, width: 970, height: 898, rx: 12, fill: 'none', stroke: DARK, 'stroke-width': 2.4 });
+el('rect', { x: 8, y: 248, width: 970, height: 962, rx: 12, fill: 'none', stroke: DARK, 'stroke-width': 2.4 });
 band(345, 166, 232);
 band(18, 334, 410);
 band(18, 578, 742);
 band(18, 756, 920);
-band(18, 934, 1026);
-band(345, 1046, 1130);
+band(18, 934, 1090);
+band(345, 1110, 1194);
 
 /* ---------- arrows ---------- */
 path([[180, 226], [180, 266]]);
@@ -104,13 +104,14 @@ path([[180, 562], [180, 596]]);
 path([[180, 644], [180, 674]]);
 path([[180, 722], [180, 774]]);
 path([[180, 826], [180, 854]]);
-path([[180, 902], [180, 954]]);
-path([[180, 1006], [180, 1177]]);
-[200, 292, 452, 620, 698, 800, 878, 980].forEach(y => path([[330, y], [355, y]], true));
+path([[180, 902], [180, 945]]);
+path([[180, 994], [180, 1021]]);
+path([[180, 1074], [180, 1229]]);
+[200, 292, 620, 698, 800, 878, 970].forEach(y => path([[330, y], [355, y]], true));
 
 /* ---------- what happens ---------- */
 box(180, 200, 300, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job']);
-box(180, 292, 300, 52, 'staff', ['The OSA checks the schedule and the', 'gear, and assigns a technician']);
+box(180, 292, 300, 52, 'staff', ['The OSA gets the job number and checks', 'the schedule and the gear']);
 box(180, 372, 300, 48, 'step', ['A notice is emailed to the client']);
 box(180, 452, 300, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']);
 box(180, 536, 300, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']);
@@ -118,20 +119,20 @@ box(180, 620, 300, 48, 'tech', ['The technician sets off for the site']);
 box(180, 698, 300, 48, 'tech', ['The technician arrives on site']);
 box(180, 800, 300, 52, 'tech', ['The technician writes the work note with', 'photos, and a DARN if there are defects']);
 box(180, 878, 300, 48, 'tech', ['The technician and the customer sign']);
-box(180, 980, 300, 52, 'tech', ['The technician marks', 'the visit completed']);
-box(180, 1200, 300, 46, 'plain', ['Another department sends the invoice']);
-box(660, 1200, 560, 46, 'plain', ['A DARN for defects passes to COPS (outside our process)']);
-box(480, 1088, 250, 64, 'step', ['At any time: the technician', 'stops on the way, or the visit', 'is cancelled or moved']);
+box(180, 970, 300, 48, 'tech', ['The technician marks the visit completed']);
+box(180, 1048, 300, 52, 'step', ['For sites that ask for it, the AS 1851', 'monthly test sheet is sent to the client']);
+box(180, 1252, 300, 44, 'plain', ['Another department sends the invoice']);
+box(660, 1252, 560, 44, 'plain', ['A DARN for defects passes to COPS (outside our process)']);
+box(480, 1152, 250, 64, 'step', ['At any time: the technician', 'stops on the way, or the visit', 'is cancelled or moved']);
 
 /* ---------- what Simpro records ---------- */
 box(480, 200, 250, 44, 'tl', ['Job created']);
 box(480, 292, 250, 44, 'tl', ['Technician assigned to the job']);
-box(480, 452, 250, 44, 'tl', ['Job locked']);
 box(480, 620, 250, 44, 'tl', ['Mobile status set to Travelling']);
 box(480, 698, 250, 44, 'tl', ['Mobile status set to Onsite']);
 box(480, 800, 250, 44, 'tl', ['Work Note, photos attached']);
 box(480, 878, 250, 44, 'tl', ['Signatures captured']);
-box(480, 980, 250, 44, 'tl', ['Mobile status set to Completed']);
+box(480, 970, 250, 44, 'tl', ['Mobile status set to Completed']);
 
 /* ---------- who handles it ---------- */
 whoBox(199, 56, 'agent', 'Job board crew', ['Shows the new job to staff, and each morning', 'the jobs still waiting for a technician.']);
@@ -141,19 +142,19 @@ whoBox(452, 52, 'staff', 'Staff only', ['The OSA records the approval.']);
 whoBox(536, 52, 'staff', 'People only', ['The call stays. No agent is involved.']);
 whoBox(660, 100, 'agent', 'Visit watch crew', ['Sees Travelling and Onsite. On Travelling,', 'the Client notice crew drafts the "on the', 'way" email. Staff approve and send it.']);
 whoBox(838, 76, 'agent', 'Field notes crew', ['Collects the note, photos and', 'signatures for the report.']);
-whoBox(980, 80, 'agent', 'Service report crew', ['Checks the visit was really finished. If not,', 'tells staff. If so, drafts the report;', 'staff approve and send it.']);
-whoBox(1088, 72, 'agent', 'Visit watch and Client notice crews', ['Draft an email about the change.', 'Staff approve and send it.']);
+whoBox(1012, 100, 'agent', 'Service report crew', ['Checks the visit was really finished. If not,', 'tells staff. If so, drafts the report with the', 'AS 1851 test sheet for the sites that ask', 'for it. Staff approve and send it.']);
+whoBox(1152, 72, 'agent', 'Visit watch and Client notice crews', ['Draft an email about the change.', 'Staff approve and send it.']);
 
 /* ---------- the Captain's label ---------- */
 el('rect', { x: 520, y: 235, width: 440, height: 26, rx: 13, fill: DARK });
 lines(740, 248, ['Redmen Ops (the Captain) runs every crew on this chart'], 12.5, 700, 'middle', '#ffffff');
 
 /* ---------- notes ---------- */
-lines(40, 1270, ['Redmen Ops is the one agent staff talk to. The crews work in the background.'], 11.5, 400, 'start');
-lines(40, 1287, ['The agents only draft. Staff approve and send every email, and staff choose the technician.'], 11.5, 400, 'start');
-lines(40, 1304, ['Phase 1: no real connection to Simpro yet, and no email is sent at all: every draft appears as a card for staff.'], 11.5, 400, 'start');
-lines(40, 1321, ['The Job board crew also keeps a job board (every job and where it is up to), which staff can ask for at any time.'], 11.5, 400, 'start');
-lines(40, 1338, ['Planned: a COPS Captain will hand new jobs to Redmen Ops. Until then, staff give Redmen Ops the job number.'], 11.5, 400, 'start');
+lines(40, 1302, ['Redmen Ops is the one agent staff talk to. The crews work in the background.'], 11.5, 400, 'start');
+lines(40, 1319, ['The agents only draft. Staff approve and send every email, and staff choose the technician.'], 11.5, 400, 'start');
+lines(40, 1336, ['Phase 1: no real connection to Simpro yet, and no email is sent at all: every draft appears as a card for staff.'], 11.5, 400, 'start');
+lines(40, 1353, ['The Job board crew also keeps a job board (every job and where it is up to), which staff can ask for at any time.'], 11.5, 400, 'start');
+lines(40, 1370, ['Planned: a COPS Captain will hand new jobs to Redmen Ops. Until then, staff give Redmen Ops the job number.'], 11.5, 400, 'start');
 </script>
 </body>
 </html>

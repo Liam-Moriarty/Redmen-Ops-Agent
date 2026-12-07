@@ -106,7 +106,7 @@ card(500, 'Client notice crew', ['Drafts every email to', 'the client: the visit
   ['Email drafts to', 'approve and send']);
 card(698, 'Field notes crew', ['Collects what the', 'technician recorded on', 'site, and keeps it ready', 'for the report.'],
   ['The note, photos and', 'signatures on a card']);
-card(896, 'Service report crew', ['Checks the visit was', 'really finished. If it was,', 'drafts the service report.', 'If not, tells staff what', 'is missing.'],
+card(896, 'Service report crew', ['Checks the visit was', 'really finished. If it was,', 'drafts the service report', 'for sites that ask for it.', 'If not, tells staff what', 'is missing.'],
   ['A report draft to', 'approve and send']);
 
 /* ---------- what each crew reads ---------- */
@@ -137,7 +137,7 @@ let ny = 1070;
   'Phase 1: no email is sent at all. Every draft appears as a card for staff to check.',
   'Planned: a COPS Captain will hand new jobs to Redmen Ops. Until then, staff give Redmen Ops the job number.',
   'The steps of a visit, in order, are on the other chart: “Redmen Ops: the process and its agents”.',
-  'Updated 4 December 2026: the Job board crew added.',
+  'Updated 7 December 2026: the service report is for sites that ask for it.',
 ].forEach(t => {
   el('circle', { cx: 22, cy: ny, r: 2.6, fill: '#3a424d' });
   text(34, ny, t, 13, 400, 'start');

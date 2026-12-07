@@ -140,6 +140,28 @@ A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
 - Fernando's work account `fernandoo@` has access to the Simpro UAT MCP. Not settled: how the agent itself (a service,
   no person signed in) reaches it, and which tools the MCP offers (the mobile status log is the one that matters most).
 
+### Simpro UAT is connected, and it is Phase 1 (Fernando, 7 Dec 2026)
+- **Connecting Redmen Ops to Simpro UAT is part of Phase 1**, not Phase 2: it is a test environment and everything runs on
+  the local machine. **The only rules: nothing is emailed, and Simpro UAT's client names and addresses are never used to
+  email anyone.** (Our reading, to confirm: drafts still appear only as cards; redaction and "nothing from UAT in git, logs
+  or documents" stay on, because the clients are real.)
+- **How it is reached:** Redadair's own MCP server, `https://mcp.redadair.com.au/simprouat/mcp`, with a personal key for
+  `fernandoo@`. Both are in `.env` as `SIMPRO_UAT_MCP_URL` and `SIMPRO_UAT_MCP_KEY` (never in git). The key also carries read
+  rights to other systems (live Simpro, Xero, Gmail and more) and expires after about 90 days; a key limited to Simpro UAT
+  should be asked for before anything runs outside this PC. The "claude.ai Simpro" connector (Zapier) is dead and not used.
+- **The server offers 12 read-only tools:** companies, search/get site, search/get job, job costing, schedules (by date
+  range, at most 31 days), job timeline, job notes, job tasks, search/get asset. Record shapes differ from Simpro's own API
+  (for example `job_id`, `staff {id, name}`, `blocks [{start, end, hours}]`), so a translation step is needed.
+- **Survey of 7 Dec (company 1, Red Men Fire Protection; shapes and counts only):** schedules per month run 848 (Sep 2024),
+  1,102 (Oct), 1,366 (Nov), 590 (Dec), 316 (Jan 2025), 12 (Feb); almost nothing after. Busiest day: **20 Nov 2024**, 119 job
+  schedules, 25 technicians that month. On 40 jobs of that day **the job timeline carries what the crews need**: Mobile Status
+  (169 entries: Travelling, Onsite, Completed), Mobile Signature (27), Work Order Description (27), Work Order Technician
+  Notes (11), Schedule (129), plus invoices and messages. So the mobile statuses, the work note and the signatures can be read
+  from the timeline; no separate tool is needed for a first connection.
+- **Not available through the server:** photos (attachments), the signature images, the test form (that is Redadair Forms),
+  and a contact email as a field (the site record has none; 9 of 40 job descriptions contain an email in free text).
+  The sampled jobs are all archived and invoiced, as expected for a past day.
+
 ## The fully agentic process (Fernando, 2 Dec 2026) - earlier version, partly replaced by the decisions above
 Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).
 The earlier "version 4" flowchart of this process was deleted by Fernando on 2 Dec; where "version 4" is named

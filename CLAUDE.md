@@ -56,8 +56,9 @@ Where anything further down this file conflicts with this section, this section 
 
 ### The team lead's check of this process (reply to Fernando's email, 2 Dec 2026)
 Fernando treats the team lead's reply as the most reliable account. **The v3 flowchart was redrawn to it on 2 Dec**
-(it carries no agent wording, so it can be shown to Redmen staff). "Job locked" is drawn as a Simpro timeline entry,
-which is our guess: whether locking a job writes a timeline entry is not confirmed.
+(it carries no agent wording, so it can be shown to Redmen staff). "Job locked" was drawn as a Simpro timeline entry,
+which was our guess; Fernando had that box removed on 7 Dec before sending the chart for approval. Whether locking a
+job writes a timeline entry is still not confirmed.
 The process as the team lead wrote it:
 1. Sales creates a quote and the client accepts it. Sales sends the approval to **COPS**, and COPS converts the
    quote to a job. (Outside our scope. What COPS stands for is not known yet.)

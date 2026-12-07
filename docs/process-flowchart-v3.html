@@ -92,7 +92,7 @@ path([[300, 739], [300, 774]]);
 path([[300, 850], [300, 887]]);
 path([[300, 943], [300, 986]]);
 path([[300, 1034], [300, 1085]]);
-[270, 530, 630, 715, 812, 915, 1010].forEach(y => path([[465, y], [570, y]], true, true));
+[270, 630, 715, 812, 915, 1010].forEach(y => path([[465, y], [570, y]], true, true));
 
 /* ---------- what happens ---------- */
 box(300, 195, 330, 50, 'plain', ['Sales creates a quote and the client accepts it']);
@@ -113,7 +113,6 @@ box(740, 400, 340, 76, 'staff', ['If the client asked to be called before the', 
 
 /* ---------- what Simpro records ---------- */
 box(740, 270, 340, 44, 'tl', ['System: Job created.']);
-box(740, 530, 340, 44, 'tl', ['Job locked']);
 box(740, 630, 340, 44, 'tl', ['Mobile status set to Travelling (time logged)']);
 box(740, 715, 340, 44, 'tl', ['Mobile status set to Onsite (time logged)']);
 box(740, 812, 340, 56, 'tl', ['Work Note: the technician’s own words,', 'photos attached']);

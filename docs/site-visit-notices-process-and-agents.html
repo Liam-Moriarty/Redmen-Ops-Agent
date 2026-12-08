@@ -21,10 +21,12 @@
 <script>
 const svg = document.getElementById('c');
 const NS = 'http://www.w3.org/2000/svg';
+const DARK = '#22303f';
 const COL = {
   agent: { fill: '#dbe9fb', stroke: '#2f6fbd', sw: 2 },
   staff: { fill: '#fde9c4', stroke: '#b9770e' },
   tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
+  tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
   step:  { fill: '#ffffff', stroke: '#6b7480' },
   plain: { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
   same:  { fill: '#f4f5f7', stroke: '#b4bac2' },
@@ -47,144 +49,81 @@ function lines(x, y, arr, size, weight, anchor, color) {
 }
 function rect(x, y, w, h, kind) {
   const c = COL[kind];
-  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 7,
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: kind === 'tl' ? Math.min(h / 2, 18) : 7,
     fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
 }
-function box(x, y, w, h, kind, arr, size) { rect(x, y, w, h, kind); lines(x, y, arr, size || 12); }
-function diamond(x, y, w, h, kind, arr, size) {
-  const c = COL[kind];
-  el('path', { d: `M${x},${y - h / 2} L${x + w / 2},${y} L${x},${y + h / 2} L${x - w / 2},${y} z`,
-    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6 });
-  lines(x, y, arr, size || 11.5, 600);
-}
-function path(pts, dashed, noHead) {
+function box(x, y, w, h, kind, arr) { rect(x, y, w, h, kind); lines(x, y, arr, 12.5); }
+function path(pts, dashed) {
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
   const a = { d, fill: 'none', stroke: dashed ? '#6b7480' : '#3a424d', 'stroke-width': dashed ? 1.5 : 1.7,
     'stroke-dasharray': dashed ? '3 4' : 'none' };
-  if (!dashed && !noHead) a['marker-end'] = 'url(#arrow)';
+  if (!dashed) a['marker-end'] = 'url(#arrow)';
   el('path', a);
 }
-function tag(x, y, t) { lines(x, y, [t], 11, 700, 'middle', '#3a424d'); }
-// An agent box beside the staff box that follows it.
-function pair(y, h, agentTxt, staffTxt) {
-  box(640, y, 230, h, 'agent', agentTxt);
-  path([[755, y], [783, y]]);
-  box(872, y, 170, h, 'staff', staffTxt);
-}
-function frame(x, y, w, h, kind, title) {
-  const c = COL[kind];
-  el('rect', { x, y, width: w, height: h, rx: 10, fill: 'none', stroke: c.stroke, 'stroke-width': 1.3,
-    'stroke-dasharray': '6 4' });
-  lines(x + 12, y + 15, [title], 12, 700, 'start', c.stroke);
-}
 
-// ---- Header ----------------------------------------------------------------------------------------------
-lines(40, 36, ['Site visit notices: the process today and our proposal'], 25, 700, 'start');
-lines(40, 62, ['From the new job to the technician arriving on site. Left: how it runs today, with how the OSA schedules the technician.'], 12, 400, 'start');
-lines(40, 78, ['Right: what an agent takes over, the checks it makes (diamonds), and where staff stay in the loop. The agents only read from Simpro'], 12, 400, 'start');
-lines(40, 94, ['and only draft; staff approve and send every email. Updated 9 December 2026. Master List row 75.'], 12, 400, 'start');
-[[40, 'agent', 'Agent (drafts or checks)'], [235, 'staff', 'Staff'], [300, 'tech', 'Technician'],
- [400, 'plain', 'Outside this part']].forEach(k => {
-  const c = COL[k[1]];
-  el('rect', { x: k[0], y: 108, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
-    'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
-  lines(k[0] + 27, 115, [k[2]], 12, 400, 'start');
-});
-el('path', { d: 'M555,115 L567,106 L579,115 L567,124 z', fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 1.6 });
-lines(586, 115, ['A check the agent makes'], 12, 400, 'start');
-lines(250, 150, ['The process today'], 14, 700);
-lines(740, 150, ['Our proposal'], 14, 700);
-el('line', { x1: 490, y1: 140, x2: 490, y2: 1385, stroke: '#c9ced4', 'stroke-width': 1.2 });
+
 
 const L = 250, LW = 380;
+function draw(rows, spans) {
+  rows.forEach((r, i) => {
+    const [y, h, kind, txt, prop, noIn] = r;
+    box(L, y, LW, h, kind, txt);
+    const n = rows[i + 1];
+    if (n && !n[5]) path([[L, y + h / 2], [L, n[0] - n[1] / 2]]);
+    if (!prop) return;
+    path([[L + LW / 2, y], [520, y]], true);
+    if (prop[0] === 'agent') box(740, y, 430, h, 'agent', prop[1]);
+    else if (prop[0] === 'same') { rect(740, y, 430, h, 'same'); lines(740, y, prop[1], 12.5, 400, 'middle', '#5b636d'); }
+    else if (prop[0] === 'staff') box(740, y, 430, h, 'staff', prop[1]);
+    else if (prop[0] === 'plain') box(740, y, 430, h, 'plain', prop[1]);
+    else {
+      box(640, y, 230, h, 'agent', prop[1]);
+      path([[755, y], [783, y]]);
+      box(872, y, 170, h, 'staff', prop[2]);
+    }
+  });
+  (spans || []).forEach(s => {
+    s.rows.forEach(y => path([[L + LW / 2, y], [520, y]], true));
+    box(740, (s.top + s.bottom) / 2, 430, s.bottom - s.top, 'agent', s.text);
+  });
+}
+function header(title, sub1, sub2) {
+  lines(40, 40, [title], 25, 700, 'start');
+  lines(40, 66, [sub1], 12.5, 400, 'start');
+  lines(40, 83, [sub2], 12.5, 400, 'start');
+  const key = [[40, 'agent', 'Agent (drafts or checks)'], [235, 'staff', 'Staff'], [300, 'tech', 'Technician'],
+    [400, 'plain', 'Outside this part']];
+  key.forEach(k => {
+    const c = COL[k[1]];
+    el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
+      'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
+    lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
+  });
+  lines(250, 150, ['The process today'], 14, 700);
+  lines(740, 150, ['Our proposal'], 14, 700);
+}
+function notes(y, arr) { arr.forEach((t, i) => lines(40, y + i * 18, [t], 12, 400, 'start')); }
 
-// ---- 1. The new job -----------------------------------------------------------------------------------
-box(L, 185, LW, 40, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job']);
-path([[L + LW / 2, 185], [525, 185]], true);
-box(740, 185, 430, 40, 'agent', ['An agent shows the new job to staff']);
-path([[L, 205], [L, 222]]);
-
-// ---- 2. How the OSA schedules the technician (stays with staff) -------------------------------------------
-frame(50, 222, 400, 418, 'staff', 'How the OSA schedules the technician');
-box(L, 270, LW, 38, 'staff', ['The OSA finds the job in Simpro Pending Jobs', '(jobs still unassigned)']);
-path([[L, 289], [L, 302]]);
-box(L, 322, LW, 40, 'staff', ['The job goes to the OSA who handles that', 'job type (noted in the Simpro job notes)']);
-path([[L, 342], [L, 355]]);
-box(L, 382, LW, 54, 'staff', ['The OSA reads the job notes for supplies and', 'gear, and secures the gear first:', '"secure the gear, then schedule"']);
-path([[L, 409], [L, 430]]);
-diamond(L, 460, 250, 60, 'staff', ['Plumbing, waterworks', 'or Mechair work?']);
-path([[L - 125, 460], [153, 460], [153, 506]]);
-path([[L + 125, 460], [347, 460], [347, 506]]);
-tag(108, 450, 'Yes');
-tag(392, 450, 'No');
-box(153, 525, 186, 38, 'staff', ['A subcontractor, compared', 'on cost and quality'], 11.5);
-box(347, 525, 186, 38, 'staff', ['An internal specialist', 'technician'], 11.5);
-path([[153, 544], [153, 566]]);
-path([[347, 544], [347, 566]]);
-box(L, 593, LW, 54, 'staff', ['The OSA plans the travel (drive time between', 'sites plus a 15 to 20 minute buffer) and books', 'the technician in Simpro Dayview']);
-path([[L + LW / 2 + 10, 431], [525, 431]], true);
-box(740, 431, 430, 92, 'same', [], 12);
-lines(740, 400, ['Stays with staff, as today'], 12, 700, 'middle', '#3a424d');
-lines(740, 439, ['The OSA chooses and books the technician. The agent', 'does not schedule: the choice depends on the job type,', 'skills, gear, subcontractors and travel.'], 12, 400, 'middle', '#3a424d');
-path([[L, 620], [L, 662]]);
-
-// ---- 3. The notice --------------------------------------------------------------------------------------
-box(L, 684, LW, 40, 'staff', ['The OSA sends a notice to the client']);
-path([[L + LW / 2, 684], [532, 684]], true);
-diamond(650, 684, 236, 60, 'agent', ['Does the job', 'get a notice?']);
-path([[768, 684], [788, 684]]);
-tag(778, 672 - 4, "No");
-box(872, 684, 168, 58, 'agent', ['No draft: a sales quote,', 'or the client asked', 'for no notices'], 11.5);
-path([[650, 714], [650, 738]]);
-tag(664, 726, 'Yes');
-diamond(650, 772, 236, 66, 'agent', ['How far away is', 'the visit when the job', 'reaches us?'], 11);
-path([[768, 772], [788, 772]]);
-box(872, 772, 168, 66, 'agent', ['Too close for a notice', 'by then: no notice email.', 'The technician tells', 'the client before going'], 11.5);
-path([[650, 805], [650, 818]], false, true);
-path([[598, 818], [745, 818]], false, true);
-path([[598, 818], [598, 832]]);
-path([[745, 818], [745, 832]]);
-box(598, 858, 146, 52, 'agent', ['2 to 4 weeks away:', 'drafts it 2 to 4', 'weeks before the visit'], 11.5);
-box(745, 858, 140, 52, 'agent', ['Under 2 weeks away:', 'drafts it 2 days after', 'the job reaches us'], 11.5);
-path([[598, 884], [598, 908]]);
-path([[745, 884], [745, 908]]);
-pair(932, 48, ['An agent drafts the notice,', 'worded for the job type'], ['Staff approve', 'and send it']);
-
-box(L, 768, LW, 54, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']);
-path([[L, 704], [L, 741]]);
-path([[L, 795], [L, 829]]);
-box(L, 850, LW, 40, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']);
-path([[L, 870], [L, 912]]);
-box(L, 932, LW, 40, 'staff', ['The afternoon before, the OSA reads each', 'technician their next-day schedule (ARVOCALL)']);
-path([[L, 952], [L, 1000]]);
-
-// ---- 4. On the way ---------------------------------------------------------------------------------------
-box(L, 1020, LW, 40, 'tech', ['The technician sets off for the site', '(mobile status Travelling)']);
-path([[L + LW / 2, 1020], [532, 1020]], true);
-diamond(650, 1020, 236, 66, 'agent', ['First Travelling for', 'this visit, set less than', '20 minutes ago?'], 11);
-path([[768, 1020], [788, 1020]]);
-tag(778, 1008 - 4, "No");
-box(872, 1020, 168, 58, 'agent', ['No draft. Staff see', 'the status on the', "visit's progress card"], 11.5);
-path([[650, 1053], [650, 1076]]);
-tag(664, 1064, 'Yes');
-pair(1100, 48, ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']);
-path([[L, 1040], [L, 1080]]);
-box(L, 1100, LW, 40, 'tech', ['The technician arrives on site', '(mobile status Onsite)']);
-path([[L, 1120], [L, 1146]]);
-box(L, 1163, LW, 34, 'plain', ['The visit carries on: see the service report chart']);
-
-// ---- 5. Changes at any time -------------------------------------------------------------------------------
-box(L, 1250, LW, 60, 'step', ['At any time: the technician stops on', 'the way, or the visit is cancelled', 'or moved']);
-path([[L + LW / 2, 1250], [525, 1250]], true);
-diamond(650, 1250, 250, 60, 'agent', ['What changed', 'in Simpro?']);
-path([[650, 1280], [650, 1292]], false, true);
-path([[598, 1292], [884, 1292]], false, true);
-[598, 740, 884].forEach(x => path([[x, 1292], [x, 1306]]));
-box(598, 1332, 140, 52, 'agent', ['Stopped on the way:', 'drafts a "no longer', 'on the way" email'], 11.5);
-box(740, 1332, 136, 52, 'agent', ['Visit moved:', 'drafts a "visit', 'moved" email'], 11.5);
-box(884, 1332, 140, 52, 'agent', ['Visit cancelled:', 'no draft; staff are', 'told on the card'], 11.5);
-lines(669, 1377, ['Staff approve and send each drafted email.'], 11.5, 700, 'middle', COL.staff.stroke);
-lines(40, 1398, ['Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.'], 12, 400, 'start');
+header('Site visit notices: the process today and our proposal',
+  'From the new job to the technician arriving on site. Left: how it runs today. Right: what an agent takes over, and where staff stay in the loop.',
+  'Updated 8 December 2026. Master List row 75. What happens after arrival is on the service report chart; the whole process is on one combined chart.');
+el('line', { x1: 490, y1: 140, x2: 490, y2: 1000, stroke: '#c9ced4', 'stroke-width': 1.2 });
+draw([
+  [200, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job'], ['agent', ['An agent shows the new job to staff']]],
+  [290, 60, 'staff', ['The OSA gets the job number, checks', 'the schedule and the gear, and books', 'a technician'], ['staff', ['Staff choose the technician']]],
+  [380, 48, 'staff', ['The OSA sends a notice to the client'], ['pair', ['An agent drafts the notice'], ['Staff approve', 'and send it']]],
+  [470, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']],
+  [560, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']],
+  [650, 48, 'tech', ['The technician sets off for the site'], ['pair', ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']]],
+  [740, 48, 'tech', ['The technician arrives on site']],
+  [830, 44, 'plain', ['The visit carries on: see the service report chart']],
+  [940, 64, 'step', ['At any time: the technician stops on', 'the way, or the visit is cancelled', 'or moved'], ['pair', ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']], true],
+]);
+notes(1050, [
+  'In our proposal the agents only read from Simpro and only draft. Staff approve and send every email,',
+  'and staff still choose the technician and lock the job.',
+  'Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.',
+]);
 </script>
 </body>
 </html>

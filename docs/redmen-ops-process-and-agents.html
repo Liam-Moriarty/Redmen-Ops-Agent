@@ -70,9 +70,16 @@ function path(pts, dashed) {
   el('path', a);
 }
 
-function pill(x, y, label) {
-  el('rect', { x: x - 47, y: y - 9, width: 94, height: 18, rx: 9, fill: '#b9770e' });
-  lines(x, y, [label], 10.5, 700, 'middle', '#ffffff');
+/* An agent's job (blue) and the staff step that follows it (orange), side by side. */
+function splitWho(y, h, titles, desc, staffLines) {
+  rect(743, y, 196, h, 'agent');
+  const lh = 15.2, n = titles.length + desc.length, y0 = y - ((n - 1) * lh) / 2;
+  titles.forEach((t, i) => lines(743, y0 + i * lh, [t], 13, 700));
+  desc.forEach((t, i) => lines(743, y0 + (titles.length + i) * lh, [t], 11.5));
+  path([[841, y], [862, y]]);
+  rect(911, y, 98, h, 'staff');
+  const sy0 = y - ((staffLines.length - 1) * 14.5) / 2;
+  staffLines.forEach((t, i) => lines(911, sy0 + i * 14.5, [t], 11.5, i === 0 ? 700 : 400));
 }
 
 /* ---------- title and key ---------- */
@@ -87,8 +94,7 @@ key.forEach(k => {
     'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
   lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
 });
-pill(731, 111, 'Staff decide');
-lines(784, 111, ['A person decides first'], 12, 400, 'start');
+
 lines(180, 152, ['What happens'], 13.5, 700);
 lines(480, 152, ['What Simpro records'], 13.5, 700);
 lines(800, 152, ['Who handles it'], 13.5, 700);
@@ -144,19 +150,14 @@ box(480, 970, 250, 44, 'tl', ['Mobile status set to Completed']);
 /* ---------- who handles it ---------- */
 whoBox(199, 56, 'agent', 'Job board crew', ['Shows the new job to staff, and each morning', 'the jobs still waiting for a technician.']);
 whoBox(292, 52, 'staff', 'Staff only', ['People choose the technician.']);
-whoBox(372, 60, 'agent', 'Client notice crew', ['Drafts the notice. Staff approve and send it.']);
+splitWho(372, 60, ['Client notice crew'], ['Drafts the notice email.'], ['Staff', 'approve and', 'send it']);
 whoBox(452, 52, 'staff', 'Staff only', ['The OSA records the approval.']);
 whoBox(536, 52, 'staff', 'People only', ['The call stays. No agent is involved.']);
-whoBox(660, 100, 'agent', 'Visit watch crew', ['Sees Travelling and Onsite. On Travelling,', 'the Client notice crew drafts the "on the', 'way" email. Staff approve and send it.']);
+splitWho(660, 100, ['Visit watch crew'], ['Sees Travelling and Onsite.', 'On Travelling, the Client', 'notice crew drafts the', '"on the way" email.'], ['Staff', 'approve and', 'send it']);
 whoBox(838, 76, 'agent', 'Field notes crew', ['Collects the note, photos and', 'signatures for the report.']);
-whoBox(1012, 100, 'agent', 'Service report crew', ['Checks the visit was really finished. If not,', 'tells staff. If so, drafts the report with the', 'AS 1851 test sheet for the sites that ask', 'for it. Staff approve and send it.']);
-whoBox(1152, 72, 'agent', 'Visit watch and Client notice crews', ['Draft an email about the change.', 'Staff approve and send it.']);
+splitWho(1012, 100, ['Service report crew'], ['Checks the visit was really', 'finished; if not, tells staff.', 'If so, drafts the report with', 'the AS 1851 test sheet', '(sites that ask for it).'], ['Staff', 'decide on an', 'unfinished', 'visit; approve', 'and send', 'the report']);
+splitWho(1152, 72, ['Visit watch and', 'Client notice crews'], ['Draft an email', 'about the change.'], ['Staff', 'approve and', 'send it']);
 
-/* ---------- where a person decides ---------- */
-pill(895, 344, 'Staff approve');
-pill(895, 612, 'Staff approve');
-pill(895, 964, 'Staff decide');
-pill(895, 1118, 'Staff approve');
 
 /* ---------- the Captain's label ---------- */
 el('rect', { x: 520, y: 235, width: 440, height: 26, rx: 13, fill: DARK });

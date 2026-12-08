@@ -169,6 +169,12 @@ A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
 - **Not available through the server:** photos (attachments), the signature images, the test form (that is Redadair Forms),
   and a contact email as a field (the site record has none; 9 of 40 job descriptions contain an email in free text).
   The sampled jobs are all archived and invoiced, as expected for a past day.
+- **Quotes converted to jobs are stored in Simpro (checked 8 Dec, 28 jobs of 20 Nov 2024, shapes and counts only):** a
+  converted job carries `converted_from_quote_id`, and its timeline gets a General Message "Converted Quote No. N to job"
+  with the date and the staff member who did it. 4 of the 28 jobs came from a quote; the other 24 have no quote id (likely
+  recurring monthly tests; the server does not show what else a job was converted from). Whether the person who converts
+  is in COPS cannot be told from the record (staff names were not read). So Redmen Ops could spot a newly converted job by
+  itself, before the COPS Captain exists.
 
 ## The fully agentic process (Fernando, 2 Dec 2026) - earlier version, partly replaced by the decisions above
 Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).

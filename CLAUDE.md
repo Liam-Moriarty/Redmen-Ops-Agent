@@ -413,6 +413,12 @@ Edge cases settled with Fernando (1 Dec 2026):
 - **The Service report crew's connection is not decided yet.** It may also read Simpro itself for more detail than
   the technician's notes. Wait for more information from Fernando before designing it.
 
+## Git and GitHub (Fernando, 8 Dec 2026) - hard rule
+- The repository is on GitHub: `Liam-Moriarty/Redmen-Ops-Agent`, remote `origin`. Keep it private: `CLAUDE.md` and `docs/` name Redmen staff.
+- **Claude may push branches in this repository, but never to `main`, `staging` or `prod`, and never merges**
+  (no `git merge` into those branches, no `gh pr merge`, no auto-merge). No force-push. Fernando reviews and merges.
+- This widens the global rule (only a new branch made for a PR) for this repository only.
+
 ## Rules carried over
 - No secrets in code or git. No Gemini API keys (company policy): Vertex AI with ADC, project `gemini-api-keys-1`.
 - Never change the Hub's UI; use its own cards (draft as a file on an `approve` card, facts, links, buttons).

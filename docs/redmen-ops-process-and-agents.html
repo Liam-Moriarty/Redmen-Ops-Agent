@@ -29,6 +29,7 @@ const COL = {
   tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
   step:  { fill: '#ffffff', stroke: '#6b7480' },
   plain: { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
+  same:  { fill: '#f4f5f7', stroke: '#b4bac2' },
 };
 function el(name, attrs, parent) {
   const e = document.createElementNS(NS, name);
@@ -52,16 +53,6 @@ function rect(x, y, w, h, kind) {
     fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
 }
 function box(x, y, w, h, kind, arr) { rect(x, y, w, h, kind); lines(x, y, arr, 12.5); }
-function whoBox(y, h, kind, title, desc) {
-  rect(800, y, 300, h, kind);
-  const lh = 15.6, y0 = y - (desc.length * lh) / 2;
-  lines(800, y0, [title], 13.5, 700);
-  desc.forEach((t, i) => lines(800, y0 + (i + 1) * lh + 1, [t], 12));
-}
-function band(x, y1, y2) {
-  el('rect', { x, y: y1, width: 968 - x, height: y2 - y1, rx: 10, fill: '#f1f6fd', stroke: '#2f6fbd',
-    'stroke-width': 1.4, 'stroke-dasharray': '6 4' });
-}
 function path(pts, dashed) {
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
   const a = { d, fill: 'none', stroke: dashed ? '#6b7480' : '#3a424d', 'stroke-width': dashed ? 1.5 : 1.7,
@@ -70,86 +61,69 @@ function path(pts, dashed) {
   el('path', a);
 }
 
+
 /* ---------- title and key ---------- */
-lines(40, 40, ['Redmen Ops: the process and its agents'], 25, 700, 'start');
-lines(40, 66, ['Each box drawn around the process shows which agent handles that part.'], 12.5, 400, 'start');
-lines(40, 83, ['Updated 3 December 2026, after the team lead’s check. The details of each agent are in a separate document.'], 12.5, 400, 'start');
-const key = [[40, 'agent', 'Agent that handles it'], [205, 'staff', 'Staff'], [270, 'tech', 'Technician'],
-  [370, 'tl', 'Simpro timeline entry'], [535, 'plain', 'Outside our process']];
+lines(40, 40, ['Redmen Ops: the process today and our proposal'], 25, 700, 'start');
+lines(40, 66, ['Left: how a job runs today. Right: what an agent takes over, and where staff stay in the loop.'], 12.5, 400, 'start');
+lines(40, 83, ['Updated 8 December 2026. Which agent does each part is in a separate document (Redmen Ops: the Captain and its crews).'], 12.5, 400, 'start');
+const key = [[40, 'agent', 'Agent (drafts or checks)'], [235, 'staff', 'Staff'], [300, 'tech', 'Technician'],
+  [400, 'same', 'Stays as today'], [535, 'plain', 'Outside our process']];
 key.forEach(k => {
   const c = COL[k[1]];
   el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
     'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
   lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
 });
-lines(180, 152, ['What happens'], 13.5, 700);
-lines(480, 152, ['What Simpro records'], 13.5, 700);
-lines(800, 152, ['Who handles it'], 13.5, 700);
+lines(250, 150, ['The process today'], 14, 700);
+lines(740, 150, ['Our proposal'], 14, 700);
+el('line', { x1: 490, y1: 140, x2: 490, y2: 1180, stroke: '#c9ced4', 'stroke-width': 1.2 });
 
-/* ---------- the Captain's frame and the agents' boxes ---------- */
-el('rect', { x: 8, y: 248, width: 970, height: 898, rx: 12, fill: 'none', stroke: DARK, 'stroke-width': 2.4 });
-band(18, 334, 410);
-band(18, 578, 742);
-band(18, 756, 920);
-band(18, 934, 1026);
-band(345, 1046, 1130);
+/* ---------- the rows ---------- */
+const L = 250, LW = 380;
+const rows = [
+  // [y, h, left kind, left lines, proposal]
+  [200, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job'], ['agent', ['An agent shows the new job to staff']]],
+  [285, 60, 'staff', ['The OSA gets the job number, checks', 'the schedule and the gear, and books', 'a technician'], ['same', ['Staff choose the technician']]],
+  [370, 48, 'staff', ['The OSA sends a notice to the client'], ['pair', ['An agent drafts the notice'], ['Staff approve', 'and send it']]],
+  [455, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details'], ['same', ['Stays as today']]],
+  [540, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls'], ['same', ['Stays as today']]],
+  [625, 48, 'tech', ['The technician sets off for the site'], ['pair', ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']]],
+  [705, 48, 'tech', ['The technician arrives on site'], ['same', ['Stays as today']]],
+  [785, 52, 'tech', ['The technician writes the work note with', 'photos, and a DARN if there are defects'], null],
+  [865, 48, 'tech', ['The technician and the customer sign'], null],
+  [945, 58, 'tech', ['The technician marks the visit completed'], ['pair', ['An agent checks the visit', 'was really finished'], ['If not, staff', 'decide what', 'happens next']]],
+  [1030, 60, 'staff', ['For sites that ask for it, staff send the', 'AS 1851 monthly test sheet to the', 'client by hand'], ['pair', ['An agent drafts the report', 'with the test sheet'], ['Staff approve', 'and send it']]],
+  [1125, 64, 'step', ['At any time: the technician stops on', 'the way, or the visit is cancelled', 'or moved'], ['pair', ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']]],
+];
+rows.forEach((r, i) => {
+  const [y, h, kind, txt, prop] = r;
+  box(L, y, LW, h, kind, txt);
+  if (i < rows.length - 1 && i !== 10) path([[L, y + h / 2], [L, rows[i + 1][0] - rows[i + 1][1] / 2]]);
+  if (!prop) return;
+  path([[L + LW / 2, y], [520, y]], true);
+  if (prop[0] === 'agent') box(740, y, 430, h, 'agent', prop[1]);
+  else if (prop[0] === 'same') { rect(740, y, 430, h, 'same'); lines(740, y, prop[1], 12.5, 400, 'middle', '#5b636d'); }
+  else {
+    box(640, y, 230, h, 'agent', prop[1]);
+    path([[755, y], [783, y]]);
+    box(872, y, 170, h, 'staff', prop[2]);
+  }
+});
+/* the work note and the signatures share one proposal box */
+path([[L + LW / 2, 785], [520, 785]], true);
+path([[L + LW / 2, 865], [520, 865]], true);
+box(740, 825, 430, 132, 'agent', ['An agent collects the work note, the photos', 'and the signatures for the report']);
+/* the test sheet leads on to the invoice, past the "at any time" row */
+path([[L - LW / 2, 1030], [38, 1030], [38, 1230], [L - LW / 2, 1230]]);
 
-/* ---------- arrows ---------- */
-path([[180, 226], [180, 266]]);
-path([[180, 318], [180, 348]]);
-path([[180, 396], [180, 422]]);
-path([[180, 482], [180, 510]]);
-path([[180, 562], [180, 596]]);
-path([[180, 644], [180, 674]]);
-path([[180, 722], [180, 774]]);
-path([[180, 826], [180, 854]]);
-path([[180, 902], [180, 954]]);
-path([[180, 1006], [180, 1177]]);
-[200, 292, 452, 620, 698, 800, 878, 980].forEach(y => path([[330, y], [355, y]], true));
-
-/* ---------- what happens ---------- */
-box(180, 200, 300, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job']);
-box(180, 292, 300, 52, 'staff', ['The OSA checks the schedule and the', 'gear, and assigns a technician']);
-box(180, 372, 300, 48, 'step', ['A notice is emailed to the client']);
-box(180, 452, 300, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']);
-box(180, 536, 300, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']);
-box(180, 620, 300, 48, 'tech', ['The technician sets off for the site']);
-box(180, 698, 300, 48, 'tech', ['The technician arrives on site']);
-box(180, 800, 300, 52, 'tech', ['The technician writes the work note with', 'photos, and a DARN if there are defects']);
-box(180, 878, 300, 48, 'tech', ['The technician and the customer sign']);
-box(180, 980, 300, 52, 'tech', ['The technician marks', 'the visit completed']);
-box(180, 1200, 300, 46, 'plain', ['Another department sends the invoice']);
-box(660, 1200, 560, 46, 'plain', ['A DARN for defects passes to COPS (outside our process)']);
-box(480, 1088, 250, 64, 'step', ['At any time: the technician', 'stops on the way, or the visit', 'is cancelled or moved']);
-
-/* ---------- what Simpro records ---------- */
-box(480, 200, 250, 44, 'tl', ['Job created']);
-box(480, 292, 250, 44, 'tl', ['Technician assigned to the job']);
-box(480, 452, 250, 44, 'tl', ['Job locked']);
-box(480, 620, 250, 44, 'tl', ['Mobile status set to Travelling']);
-box(480, 698, 250, 44, 'tl', ['Mobile status set to Onsite']);
-box(480, 800, 250, 44, 'tl', ['Work Note, photos attached']);
-box(480, 878, 250, 44, 'tl', ['Signatures captured']);
-box(480, 980, 250, 44, 'tl', ['Mobile status set to Completed']);
-
-/* ---------- who handles it ---------- */
-whoBox(292, 52, 'staff', 'Staff only', ['People choose the technician.']);
-whoBox(372, 60, 'agent', 'Client notice crew', ['Drafts the notice. Staff approve and send it.']);
-whoBox(452, 52, 'staff', 'Staff only', ['The OSA records the approval.']);
-whoBox(536, 52, 'staff', 'People only', ['The call stays. No agent is involved.']);
-whoBox(660, 100, 'agent', 'Visit watch crew', ['Sees Travelling and Onsite. On Travelling,', 'the Client notice crew drafts the "on the', 'way" email. Staff approve and send it.']);
-whoBox(838, 76, 'agent', 'Field notes crew', ['Collects the note, photos and', 'signatures for the report.']);
-whoBox(980, 80, 'agent', 'Service report crew', ['Checks the visit was really finished. If not,', 'tells staff. If so, drafts the report;', 'staff approve and send it.']);
-whoBox(1088, 72, 'agent', 'Visit watch and Client notice crews', ['Draft an email about the change.', 'Staff approve and send it.']);
-
-/* ---------- the Captain's label ---------- */
-el('rect', { x: 520, y: 235, width: 440, height: 26, rx: 13, fill: DARK });
-lines(740, 248, ['Redmen Ops (the Captain) runs everything in this frame'], 12.5, 700, 'middle', '#ffffff');
+/* ---------- outside our process ---------- */
+box(L, 1230, LW, 44, 'plain', ['Another department sends the invoice']);
+box(740, 1230, 430, 44, 'plain', ['A DARN for defects passes to COPS']);
 
 /* ---------- notes ---------- */
-lines(40, 1270, ['Redmen Ops is the one agent staff talk to. The crews work in the background.'], 11.5, 400, 'start');
-lines(40, 1287, ['The agents only draft. Staff approve and send every email, and staff choose the technician.'], 11.5, 400, 'start');
-lines(40, 1304, ['Phase 1: no real connection to Simpro yet, and every email goes to one test mailbox, never to a real client.'], 11.5, 400, 'start');
+lines(40, 1300, ['In our proposal the agents only read from Simpro and only draft. Staff approve and send every email,'], 12, 400, 'start');
+lines(40, 1318, ['and staff still choose the technician. Technicians still do the work and mark it completed.'], 12, 400, 'start');
+lines(40, 1342, ['Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.'], 12, 400, 'start');
 </script>
 </body>
 </html>

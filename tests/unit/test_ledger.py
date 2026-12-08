@@ -1,0 +1,206 @@
+import sqlite3
+import threading
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from redmen_ops.domain.forms_models import TestForm, TestItem
+from redmen_ops.store.ledger import Draft, FieldNotes, Ledger
+
+
+def make(tmp_path: Path) -> Ledger:
+    return Ledger(tmp_path / "l.sqlite3")
+
+
+def test_a_claim_succeeds_once(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.claim(48213, "on_the_way") is True
+    assert ledger.claim(48213, "on_the_way") is False
+
+
+def test_is_claimed_only_reads(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.is_claimed(48213, "service_report") is False
+    assert ledger.is_claimed(48213, "service_report") is False  # asking claims nothing
+    assert ledger.claim(48213, "service_report") is True
+    assert ledger.is_claimed(48213, "service_report") is True
+    assert ledger.is_claimed(48214, "service_report") is False
+    ledger.release(48213, "service_report")
+    assert ledger.is_claimed(48213, "service_report") is False
+
+
+def test_claims_are_per_visit_and_per_kind(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.claim(48213, "visit_notice") is True
+    assert ledger.claim(48214, "on_the_way") is True
+    assert ledger.claim(48213, "on_the_way") is True
+
+
+def test_two_connections_cannot_both_claim(tmp_path):
+    path = tmp_path / "l.sqlite3"
+    first, second = Ledger(path), Ledger(path)
+    results: list[bool] = []
+    barrier = threading.Barrier(2)
+
+    def go(ledger: Ledger) -> None:
+        barrier.wait()
+        results.append(ledger.claim(1, "visit_notice"))
+
+    threads = [threading.Thread(target=go, args=(x,)) for x in (first, second)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(results) == [False, True]
+
+
+def test_two_connections_agree_on_the_first_day(tmp_path):
+    path = tmp_path / "l.sqlite3"
+    d = date(2026, 12, 10)
+    assert Ledger(path).first_seen_day(5, d) == d
+    assert Ledger(path).first_seen_day(5, d + timedelta(days=3)) == d
+
+
+def test_a_released_claim_can_be_claimed_again(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.claim(1, "service_report") is True
+    ledger.release(1, "service_report")
+    assert ledger.claim(1, "service_report") is True
+    ledger.release(9, "service_report")  # nothing to release: no error
+
+
+def test_first_seen_day_keeps_the_first_day(tmp_path):
+    ledger = make(tmp_path)
+    d = date(2026, 12, 10)
+    assert ledger.first_seen_day(48217, d) == d
+    assert ledger.first_seen_day(48217, d + timedelta(days=14)) == d
+
+
+def test_a_newer_draft_is_the_latest(tmp_path):
+    ledger = make(tmp_path)
+    first = ledger.save_draft(1, "visit_notice", "one", True, [])
+    second = ledger.save_draft(1, "visit_notice", "two", False, ["too long", "no date"])
+    latest = ledger.latest_draft(1, "visit_notice")
+    assert isinstance(latest, Draft)
+    assert latest.id == second > first
+    assert latest.text == "two" and latest.passed is False
+    assert latest.problems == ("too long", "no date")
+    assert latest.status == "waiting"
+    assert latest.created_at.tzinfo is not None
+    assert ledger.get_draft(first) is not None and ledger.get_draft(first).text == "one"  # type: ignore[union-attr]
+    assert ledger.get_draft(999) is None
+    assert ledger.latest_draft(2, "visit_notice") is None
+
+
+def test_field_notes_round_trip_with_a_form(tmp_path):
+    ledger = make(tmp_path)
+    form = TestForm(
+        job_id=20417,
+        visit_date=date(2026, 12, 10),
+        technician_name="A Tech",
+        standard="AS 1851",
+        items=[TestItem(asset_name="Panel", location="Lobby", service_level="Monthly", result="Pass")],
+    )
+    when = datetime(2026, 12, 10, 4, 30, tzinfo=UTC)
+    notes = FieldNotes("Tested all heads", True, ("a.jpg", "b.jpg"), True, False, form, when)
+    assert ledger.get_field_notes(7) is None
+    ledger.save_field_notes(7, notes)
+    assert ledger.get_field_notes(7) == notes
+    again = FieldNotes("Second", False, (), False, False, None, when)
+    ledger.save_field_notes(7, again)
+    assert ledger.get_field_notes(7) == again
+
+
+def test_waiting_drafts_leave_out_decided_ones(tmp_path):
+    ledger = make(tmp_path)
+    a = ledger.save_draft(1, "visit_notice", "a", True, [])
+    b = ledger.save_draft(2, "visit_notice", "b", True, [])
+    c = ledger.save_draft(3, "service_report", "c", True, [])
+    ledger.set_draft_status(b, "good", "Sam")
+    assert [d.id for d in ledger.waiting_drafts()] == [c, a]
+    assert [d.id for d in ledger.waiting_drafts(limit=1)] == [c]
+
+
+def test_waiting_drafts_use_only_the_latest_draft_of_each_kind(tmp_path):
+    ledger = make(tmp_path)
+    old = ledger.save_draft(1, "visit_notice", "old", True, [])
+    new = ledger.save_draft(1, "visit_notice", "new", True, [])
+    assert [d.id for d in ledger.waiting_drafts()] == [new]
+    ledger.set_draft_status(new, "not_needed", "Sam")
+    assert ledger.waiting_drafts() == []
+    assert ledger.get_draft(old).status == "waiting"  # type: ignore[union-attr]
+
+
+def test_text_with_quotes_and_sql_is_stored_as_text(tmp_path):
+    ledger = make(tmp_path)
+    nasty = "'); DROP TABLE drafts;--"
+    i = ledger.save_draft(1, "visit_notice", nasty, True, [nasty])
+    d = ledger.get_draft(i)
+    assert d is not None and d.text == nasty and d.problems == (nasty,)
+    assert ledger.latest_draft(1, "visit_notice") is not None
+
+
+def test_visit_decisions(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.get_visit_decision(1) is None
+    ledger.set_visit_decision(1, "return_visit", "Sam")
+    assert ledger.get_visit_decision(1) == "return_visit"
+    ledger.set_visit_decision(1, "finished", "Sam")
+    assert ledger.get_visit_decision(1) == "finished"
+
+
+@pytest.mark.parametrize("kind", ["", "ab", "Visit", "visit-notice", "x" * 25, "a'; --"])
+def test_bad_kinds_are_refused(tmp_path, kind):
+    ledger = make(tmp_path)
+    with pytest.raises(ValueError):
+        ledger.claim(1, kind)
+    with pytest.raises(ValueError):
+        ledger.release(1, kind)
+    with pytest.raises(ValueError):
+        ledger.save_draft(1, kind, "t", True, [])
+    with pytest.raises(ValueError):
+        ledger.latest_draft(1, kind)
+
+
+def test_bad_status_decision_by_and_limit_are_refused(tmp_path):
+    ledger = make(tmp_path)
+    i = ledger.save_draft(1, "visit_notice", "t", True, [])
+    with pytest.raises(ValueError):
+        ledger.set_draft_status(i, "sent", "Sam")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ledger.set_draft_status(i, "good", "x" * 81)
+    with pytest.raises(ValueError):
+        ledger.set_visit_decision(1, "done", "Sam")  # type: ignore[arg-type]
+    for limit in (0, 101, -1):
+        with pytest.raises(ValueError):
+            ledger.waiting_drafts(limit)
+    assert ledger.get_draft(i).status == "waiting"  # type: ignore[union-attr]
+
+
+def test_the_parent_folder_is_created_and_the_schema_is_versioned(tmp_path):
+    path = tmp_path / "deep" / "er" / "l.sqlite3"
+    with Ledger(path) as ledger:
+        ledger.claim(1, "visit_notice")
+    raw = sqlite3.connect(path)
+    assert raw.execute("SELECT version FROM schema_version").fetchone() == (1,)
+    assert raw.execute("PRAGMA journal_mode").fetchone() == ("wal",)
+    raw.close()
+    Ledger(path).close()  # opening an existing file again is fine
+
+
+def test_claimed_at_is_aware_utc(tmp_path):
+    ledger = make(tmp_path)
+    ledger.claim(1, "visit_notice")
+    row = ledger._conn.execute("SELECT claimed_at FROM claims").fetchone()
+    assert datetime.fromisoformat(row[0]).utcoffset() == timedelta(0)
+
+
+def test_earlier_finds_counts_the_reads_of_each_look(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "finds.sqlite3")
+    assert [ledger.earlier_finds("job-board") for _ in range(3)] == [0, 1, 2]
+    assert ledger.earlier_finds("client-notice") == 0
+    again = Ledger(tmp_path / "finds.sqlite3")  # kept across restarts
+    assert again.earlier_finds("job-board") == 3
+    with pytest.raises(ValueError, match="crew key"):
+        ledger.earlier_finds("x; DROP TABLE claims")

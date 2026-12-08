@@ -1,0 +1,322 @@
+"""The service's own record of what it has already done for each visit.
+
+SQLite, standard library only. It is how the same email is never drafted twice: a claim is made once per
+(visit, kind). The ledger stores text exactly as given; the caller redacts before saving. It never logs text.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import threading
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Literal
+
+from redmen_ops.domain.forms_models import TestForm
+
+SCHEMA_VERSION = 1
+_KIND = re.compile(r"^[a-z_]{3,24}$")
+_STATUSES = ("waiting", "good", "not_needed")
+_DECISIONS = ("finished", "return_visit")
+_MAX_BY = 80
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS claims (
+    schedule_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    claimed_at TEXT NOT NULL,
+    PRIMARY KEY (schedule_id, kind)
+);
+CREATE TABLE IF NOT EXISTS first_seen (
+    schedule_id INTEGER PRIMARY KEY,
+    day TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    schedule_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    passed INTEGER NOT NULL,
+    problems TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'waiting',
+    decided_by TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS drafts_by_visit ON drafts (schedule_id, kind, id);
+CREATE TABLE IF NOT EXISTS field_notes (
+    schedule_id INTEGER PRIMARY KEY,
+    work_note TEXT NOT NULL,
+    customer_visible INTEGER NOT NULL,
+    photo_names TEXT NOT NULL,
+    technician_signed INTEGER NOT NULL,
+    customer_signed INTEGER NOT NULL,
+    form TEXT,
+    collected_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS find_calls (
+    look TEXT PRIMARY KEY,
+    calls INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS visit_decisions (
+    schedule_id INTEGER PRIMARY KEY,
+    decision TEXT NOT NULL,
+    decided_by TEXT NOT NULL,
+    decided_at TEXT NOT NULL
+);
+"""
+
+
+@dataclass(frozen=True)
+class Draft:
+    id: int
+    schedule_id: int
+    kind: str
+    text: str
+    passed: bool
+    problems: tuple[str, ...]
+    status: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class FieldNotes:
+    work_note: str
+    customer_visible: bool
+    photo_names: tuple[str, ...]
+    technician_signed: bool
+    customer_signed: bool
+    form: TestForm | None
+    collected_at: datetime
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _aware(text: str) -> datetime:
+    value = datetime.fromisoformat(text)
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def _check_kind(kind: str) -> None:
+    if not isinstance(kind, str) or not _KIND.fullmatch(kind):
+        raise ValueError("kind must be 3 to 24 lower-case letters or underscores")
+
+
+def _check_by(by: str) -> None:
+    if not isinstance(by, str) or not 1 <= len(by) <= _MAX_BY:
+        raise ValueError(f"by must be 1 to {_MAX_BY} characters")
+
+
+def _draft(row: tuple[Any, ...]) -> Draft:
+    return Draft(
+        id=row[0],
+        schedule_id=row[1],
+        kind=row[2],
+        text=row[3],
+        passed=bool(row[4]),
+        problems=tuple(json.loads(row[5])),
+        status=row[6],
+        created_at=_aware(row[7]),
+    )
+
+
+class Ledger:
+    def __init__(self, path: Path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=5)
+        self._conn.execute("PRAGMA busy_timeout=5000")
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        with self._lock:
+            self._conn.executescript(_SCHEMA)
+            self._conn.execute(
+                "INSERT INTO schema_version (version)"
+                " SELECT ? WHERE NOT EXISTS (SELECT 1 FROM schema_version)",
+                (SCHEMA_VERSION,),
+            )
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    def __enter__(self) -> Ledger:
+        return self
+
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None
+    ) -> None:
+        self.close()
+
+    def _run(self, sql: str, params: tuple[Any, ...] = ()) -> tuple[int, int | None]:
+        """Run one write; return (rows changed, last row id)."""
+        with self._lock:
+            cursor = self._conn.execute(sql, params)
+            return cursor.rowcount, cursor.lastrowid
+
+    def _one(self, sql: str, params: tuple[Any, ...] = ()) -> tuple[Any, ...] | None:
+        with self._lock:
+            row: tuple[Any, ...] | None = self._conn.execute(sql, params).fetchone()
+            return row
+
+    def _all(self, sql: str, params: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
+        with self._lock:
+            rows: list[tuple[Any, ...]] = self._conn.execute(sql, params).fetchall()
+            return rows
+
+    # claims ---------------------------------------------------------------------------------------------
+
+    def claim(self, schedule_id: int, kind: str) -> bool:
+        _check_kind(kind)
+        changed, _ = self._run(
+            "INSERT OR IGNORE INTO claims (schedule_id, kind, claimed_at) VALUES (?, ?, ?)",
+            (schedule_id, kind, _now()),
+        )
+        return changed == 1
+
+    def is_claimed(self, schedule_id: int, kind: str) -> bool:
+        """Whether the claim is held. Reads only: it never takes a claim."""
+        _check_kind(kind)
+        row = self._one(
+            "SELECT 1 FROM claims WHERE schedule_id = ? AND kind = ?",
+            (schedule_id, kind),
+        )
+        return row is not None
+
+    def release(self, schedule_id: int, kind: str) -> None:
+        _check_kind(kind)
+        self._run("DELETE FROM claims WHERE schedule_id = ? AND kind = ?", (schedule_id, kind))
+
+    def earlier_finds(self, look: str) -> int:
+        """How many times this look was read before now; this read is then counted."""
+        if not isinstance(look, str) or not re.fullmatch(r"[a-z0-9-]{3,40}", look):
+            raise ValueError("look must be a crew key")
+        with self._lock:
+            row = self._conn.execute("SELECT calls FROM find_calls WHERE look = ?", (look,)).fetchone()
+            self._conn.execute(
+                "INSERT INTO find_calls (look, calls) VALUES (?, 1)"
+                " ON CONFLICT (look) DO UPDATE SET calls = calls + 1",
+                (look,),
+            )
+        return int(row[0]) if row is not None else 0
+
+    def first_seen_day(self, schedule_id: int, day: date) -> date:
+        self._run(
+            "INSERT OR IGNORE INTO first_seen (schedule_id, day) VALUES (?, ?)",
+            (schedule_id, day.isoformat()),
+        )
+        row = self._one("SELECT day FROM first_seen WHERE schedule_id = ?", (schedule_id,))
+        if row is None:
+            raise RuntimeError("first seen day was not stored")
+        return date.fromisoformat(row[0])
+
+    # drafts ---------------------------------------------------------------------------------------------
+
+    def save_draft(self, schedule_id: int, kind: str, text: str, passed: bool, problems: list[str]) -> int:
+        _check_kind(kind)
+        _, row_id = self._run(
+            "INSERT INTO drafts (schedule_id, kind, text, passed, problems, status, created_at)"
+            " VALUES (?, ?, ?, ?, ?, 'waiting', ?)",
+            (schedule_id, kind, text, int(passed), json.dumps(list(problems)), _now()),
+        )
+        if row_id is None:
+            raise RuntimeError("draft was not stored")
+        return row_id
+
+    def latest_draft(self, schedule_id: int, kind: str) -> Draft | None:
+        _check_kind(kind)
+        row = self._one(
+            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at"
+            " FROM drafts WHERE schedule_id = ? AND kind = ? ORDER BY id DESC LIMIT 1",
+            (schedule_id, kind),
+        )
+        return _draft(row) if row else None
+
+    def get_draft(self, draft_id: int) -> Draft | None:
+        row = self._one(
+            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at "
+            "FROM drafts WHERE id = ?",
+            (draft_id,),
+        )
+        return _draft(row) if row else None
+
+    def set_draft_status(
+        self, draft_id: int, status: Literal["waiting", "good", "not_needed"], by: str
+    ) -> None:
+        if status not in _STATUSES:
+            raise ValueError("unknown draft status")
+        _check_by(by)
+        self._run("UPDATE drafts SET status = ?, decided_by = ? WHERE id = ?", (status, by, draft_id))
+
+    def waiting_drafts(self, limit: int = 20) -> list[Draft]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be 1 to 100")
+        rows = self._all(
+            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at "
+            "FROM drafts d WHERE d.status = 'waiting' AND d.id = "
+            "(SELECT MAX(id) FROM drafts WHERE schedule_id = d.schedule_id AND kind = d.kind) "
+            "ORDER BY d.id DESC LIMIT ?",
+            (limit,),
+        )
+        return [_draft(row) for row in rows]
+
+    # field notes ----------------------------------------------------------------------------------------
+
+    def save_field_notes(self, schedule_id: int, notes: FieldNotes) -> None:
+        form = notes.form.model_dump_json(by_alias=True) if notes.form is not None else None
+        self._run(
+            "INSERT OR REPLACE INTO field_notes (schedule_id, work_note, customer_visible, photo_names,"
+            " technician_signed, customer_signed, form, collected_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                schedule_id,
+                notes.work_note,
+                int(notes.customer_visible),
+                json.dumps(list(notes.photo_names)),
+                int(notes.technician_signed),
+                int(notes.customer_signed),
+                form,
+                notes.collected_at.astimezone(UTC).isoformat(),
+            ),
+        )
+
+    def get_field_notes(self, schedule_id: int) -> FieldNotes | None:
+        row = self._one(
+            "SELECT work_note, customer_visible, photo_names, technician_signed, customer_signed, form,"
+            " collected_at FROM field_notes WHERE schedule_id = ?",
+            (schedule_id,),
+        )
+        if row is None:
+            return None
+        return FieldNotes(
+            work_note=row[0],
+            customer_visible=bool(row[1]),
+            photo_names=tuple(json.loads(row[2])),
+            technician_signed=bool(row[3]),
+            customer_signed=bool(row[4]),
+            form=TestForm.model_validate_json(row[5]) if row[5] is not None else None,
+            collected_at=_aware(row[6]),
+        )
+
+    # visit decisions ------------------------------------------------------------------------------------
+
+    def set_visit_decision(
+        self, schedule_id: int, decision: Literal["finished", "return_visit"], by: str
+    ) -> None:
+        if decision not in _DECISIONS:
+            raise ValueError("unknown visit decision")
+        _check_by(by)
+        self._run(
+            "INSERT OR REPLACE INTO visit_decisions (schedule_id, decision, decided_by, decided_at)"
+            " VALUES (?, ?, ?, ?)",
+            (schedule_id, decision, by, _now()),
+        )
+
+    def get_visit_decision(self, schedule_id: int) -> str | None:
+        row = self._one("SELECT decision FROM visit_decisions WHERE schedule_id = ?", (schedule_id,))
+        return str(row[0]) if row else None

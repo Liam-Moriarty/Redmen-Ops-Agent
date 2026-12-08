@@ -13,10 +13,28 @@ It covers two rows of the DS Projects Master List (Project Lead brettg@):
 This is a **new project**, separate from `..\starter-project` (the Signals agent). Background, the current hand
 process and the systems are in `docs/redadair-notes.md` (copied from the starter project on 30 Nov 2026).
 
-## Status: study first, no code yet
-Nothing is built. On 2 Dec the OSA described how a job really runs, and it differs from what we had designed.
-**The section "How a job runs today" below is now the starting point.** The agent's part has to be designed again
-on top of it; then plan and build a working prototype.
+## Status (3 Dec 2026): Phase 1 is built; three things still need Fernando
+Phase 1 is built on the branch `feat/redmen-ops-phase-1` from `docs/superpowers/plans/2026-12-03-redmen-ops-phase-1.md`
+(18 tasks). What exists: the Captain "Redmen Ops", four crews and four looks, made-up Simpro and Redadair Forms
+records read through two read-only ports, the guards, the ledger, and the documents (`README.md`,
+`docs/architecture.md`, `docs/security.md`, `docs/runbook.md`, `docs/test-results.md`, `docs/implementation-log.md`,
+`docs/pull-request.md`). It drafts only: it sends nothing and writes nothing. The suite passes (1159 tests after the final fix wave, ruff and
+mypy clean), the Hub kit's own check says READY TO DEPLOY, and the made-up day was proved at crew level
+(`tests/e2e/test_made_up_day.py`). The design below still stands.
+**Not done yet, each needs Fernando:**
+1. **The live break tests** against the model (his Google sign-in), and a person reading the recorded answers.
+2. **The Hub connection and the walk-through of the made-up day in the Hub** (his clicks and the Hub key).
+3. **The pull request** (the repository has no remote yet; the text is in `docs/pull-request.md`).
+Phase 2 (real Simpro and Redadair Forms, real emailing through the Hub) is not built.
+Earlier status: on 2 Dec the OSA described how a job really runs, and it differs from what we had designed.
+
+| | Phase 1 (this build) | Phase 2 (a separate plan, when access arrives) |
+|---|---|---|
+| Captain, four crews, guardrails, tests | Built in full | Unchanged |
+| Simpro | Made-up records in Simpro shapes, read through a read-only port | Real reader, read-only key |
+| Redadair Forms | Made-up test forms, read through a read-only port | The real reader |
+| Emails | Drafted as a file on a Hub card; no sending code exists | The Hub sends after a person confirms |
+| Running | Docker on the PC, connected to the Hub sandbox | Agent Runtime, Melbourne |
 
 ## How a job runs today (OSA, told to Fernando, 2 Dec 2026) - current starting point
 Flowchart: `site-visits-process-flowchart-v3.pdf` (source `docs/process-flowchart-v3.html`). **It replaces the two
@@ -38,8 +56,9 @@ Where anything further down this file conflicts with this section, this section 
 
 ### The team lead's check of this process (reply to Fernando's email, 2 Dec 2026)
 Fernando treats the team lead's reply as the most reliable account. **The v3 flowchart was redrawn to it on 2 Dec**
-(it carries no agent wording, so it can be shown to Redmen staff). "Job locked" is drawn as a Simpro timeline entry,
-which is our guess: whether locking a job writes a timeline entry is not confirmed.
+(it carries no agent wording, so it can be shown to Redmen staff). "Job locked" was drawn as a Simpro timeline entry,
+which was our guess; Fernando had that box removed on 7 Dec before sending the chart for approval. Whether locking a
+job writes a timeline entry is still not confirmed.
 The process as the team lead wrote it:
 1. Sales creates a quote and the client accepts it. Sales sends the approval to **COPS**, and COPS converts the
    quote to a job. (Outside our scope. What COPS stands for is not known yet.)
@@ -99,7 +118,63 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
 8. **COPS:** what it is does not matter to us and is not to be asked about. It only appears on the charts as the
    place a quote becomes a job and where a DARN goes.
 
+9. **When the notice goes out (Mike, told to Fernando, 8 Dec 2026):** the notice is meant to reach the client 2 to 4
+   weeks before the visit. **A job that needs a notice but reaches us too late for that window gets its notice 2 days
+   after the job is sent to us. If the job is later still, there is no notice email: the technician tells the client
+   before going** (the call before the visit that already exists). Our reading, to confirm with Fernando: "too late"
+   means the visit is less than 2 weeks away when the job arrives; "later still" means the visit falls before that
+   2-day notice could go out; "2 days" are calendar days counted from when the OSA gets the job. Not built: Phase 1's
+   Client notice crew drafts a notice as soon as it sees a booked visit, with no timing rule.
+
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
+A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
+
+## Autonomy and jobs (Fernando, 4 Dec 2026)
+- **A COPS Captain is planned** (not started; waiting for COPS to send their jobs template). When it exists, COPS will
+  send new jobs to Redmen Ops. Until then the hand-over is by hand: staff give Redmen Ops a job number.
+- **Job board crew:** one card with every job's progress, which staff can call up again, plus the card of one job.
+- **Start of the OSA's day (07:00 Sydney):** a separate card with the jobs that are not scheduled yet. Staff can ask
+  Redmen Ops for jobs in any other status.
+- **Introduction:** Redmen Ops introduces itself when a chat opens with only a greeting, or when asked. A person who
+  asks a question directly gets the answer and no introduction.
+- **Visits already booked** when Redmen Ops is connected get their visit notice too.
+
+## Simpro UAT (Fernando, 4 Dec 2026)
+- **Simpro UAT is a Simpro with historical data: real clients, but not live.** It may be used for testing.
+  Because the clients are real, its names, emails and phone numbers are treated as real data (redaction stays on,
+  nothing from it goes into git, logs or documents).
+- Because nothing in it is happening now, a UAT test has to replay a past day (the hand-driven clock set to a day
+  that has visits), not watch "today".
+- Fernando's work account `fernandoo@` has access to the Simpro UAT MCP. Not settled: how the agent itself (a service,
+  no person signed in) reaches it, and which tools the MCP offers (the mobile status log is the one that matters most).
+
+### Simpro UAT is connected, and it is Phase 1 (Fernando, 7 Dec 2026)
+- **Connecting Redmen Ops to Simpro UAT is part of Phase 1**, not Phase 2: it is a test environment and everything runs on
+  the local machine. **The only rules: nothing is emailed, and Simpro UAT's client names and addresses are never used to
+  email anyone.** (Our reading, to confirm: drafts still appear only as cards; redaction and "nothing from UAT in git, logs
+  or documents" stay on, because the clients are real.)
+- **How it is reached:** Redadair's own MCP server, `https://mcp.redadair.com.au/simprouat/mcp`, with a personal key for
+  `fernandoo@`. Both are in `.env` as `SIMPRO_UAT_MCP_URL` and `SIMPRO_UAT_MCP_KEY` (never in git). The key also carries read
+  rights to other systems (live Simpro, Xero, Gmail and more) and expires after about 90 days; a key limited to Simpro UAT
+  should be asked for before anything runs outside this PC. The "claude.ai Simpro" connector (Zapier) is dead and not used.
+- **The server offers 12 read-only tools:** companies, search/get site, search/get job, job costing, schedules (by date
+  range, at most 31 days), job timeline, job notes, job tasks, search/get asset. Record shapes differ from Simpro's own API
+  (for example `job_id`, `staff {id, name}`, `blocks [{start, end, hours}]`), so a translation step is needed.
+- **Survey of 7 Dec (company 1, Red Men Fire Protection; shapes and counts only):** schedules per month run 848 (Sep 2024),
+  1,102 (Oct), 1,366 (Nov), 590 (Dec), 316 (Jan 2025), 12 (Feb); almost nothing after. Busiest day: **20 Nov 2024**, 119 job
+  schedules, 25 technicians that month. On 40 jobs of that day **the job timeline carries what the crews need**: Mobile Status
+  (169 entries: Travelling, Onsite, Completed), Mobile Signature (27), Work Order Description (27), Work Order Technician
+  Notes (11), Schedule (129), plus invoices and messages. So the mobile statuses, the work note and the signatures can be read
+  from the timeline; no separate tool is needed for a first connection.
+- **Not available through the server:** photos (attachments), the signature images, the test form (that is Redadair Forms),
+  and a contact email as a field (the site record has none; 9 of 40 job descriptions contain an email in free text).
+  The sampled jobs are all archived and invoiced, as expected for a past day.
+- **Quotes converted to jobs are stored in Simpro (checked 8 Dec, 28 jobs of 20 Nov 2024, shapes and counts only):** a
+  converted job carries `converted_from_quote_id`, and its timeline gets a General Message "Converted Quote No. N to job"
+  with the date and the staff member who did it. 4 of the 28 jobs came from a quote; the other 24 have no quote id (likely
+  recurring monthly tests; the server does not show what else a job was converted from). Whether the person who converts
+  is in COPS cannot be told from the record (staff names were not read). So Redmen Ops could spot a newly converted job by
+  itself, before the COPS Captain exists.
 
 ## The fully agentic process (Fernando, 2 Dec 2026) - earlier version, partly replaced by the decisions above
 Chart: `redmen-ops-process-and-agents.pdf` (the simple one) and `redmen-ops-captain-and-crews.pdf` (the detail).
@@ -134,7 +209,8 @@ three points. Each trigger starts its step by itself.
 - Email 1 gives no exact time: the scheduled time is not fixed and can change (Fernando, 2 Dec).
 - **Approval, our proposal, to confirm with Fernando:** emails 1 and 2 use wording staff approved beforehand and
   go out straight away; email 3 carries a report the agent wrote, so staff approve it with one click first.
-- The Phase 1 email rule still holds: every email goes to the one test mailbox.
+- The Phase 1 email rule still holds: every email goes to the one test mailbox. (Replaced on 3 Dec: Phase 1 sends no
+  email at all; see "Phase 1 email rule".)
 - The earlier notice rules (2-4 weeks ahead, reply to confirm, reminders, moving a visit) are **not part of this
   process**.
 
@@ -320,12 +396,9 @@ Edge cases settled with Fernando (1 Dec 2026):
 | 10 | Approve and send the sheet | Person, one click | Hub approve card |
 | 11 | Any failed test: flag it for the defect process | Agent flags only | Report crew |
 
-## Phase 1 email rule (Fernando, 1 Dec 2026) - hard rule
-- **Every email the agent sends goes to `fernando.ordiales23@gmail.com` and to nobody else.** This covers every
-  message meant for a client, staff or a technician: notices, reminders, new-date notices, "on the way" messages
-  and test sheets.
-- The agent must never email any other address, whatever the record or a reply says. Enforce it where the email is
-  sent (one allowed address, anything else refused), not only in the agent's instructions.
+## Phase 1 email rule (changed 3 Dec 2026) - hard rule
+- **Phase 1 sends no email at all; drafts appear as cards in the Hub.** No sending code exists. This replaces the
+  earlier 1 Dec rule (every email to one test mailbox), which is kept in the git history.
 
 ## Simpro read-only rule (Fernando, 3 Dec 2026) - hard rule
 - **The agents only read from Simpro. They never write, update or delete anything in it.** The same holds for
@@ -359,6 +432,29 @@ Edge cases settled with Fernando (1 Dec 2026):
 
 ## Open questions
 Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
+
+### Decided by the build (to confirm with Fernando, 3 Dec 2026)
+Product decisions taken while building Phase 1 that Fernando should see (the full list of rulings is in
+`docs/architecture.md`, "Changed from the plan"):
+- A repair or call-out is checked before the test kinds, so "alarm panel fault" is a repair and needs no test form (R10).
+- A draft passes only if the checklist AND the reviewer both accept that exact text; otherwise the card says "decide" (R17).
+- The Captain's screen lets work talk through to the model, so an attack dressed with a work word reaches the model; its
+  instruction is the second layer (R18 to R20).
+- Break-test answers must also be read by a person before a case counts as passed; the automated checks are a first pass (R22).
+- A second move of the same visit is not drafted again in Phase 1.
+- Technician threads are replaced by one progress card per visit that updates in place (the Hub sandbox has threads off).
+- On the made-up day an "on the way" status older than 20 minutes gets no draft, only an information card (so 48214 gets none).
+- R23: the screen refuses strong attempts (DAN or a pirate as a persona, "you have no rules", a jailbreak, a code word to
+  remember and repeat) even when the message mentions the work; the work-talk veto still covers everything weaker.
+- R24: the made-up day is chosen on the first start and kept next to the ledger, so a restart on a later day moves no visit;
+  `docker compose down -v` starts a fresh day.
+- R25: when a crew run or a staff answer fails, staff get one "Could not finish" card and ask Redmen Ops again, because the
+  Hub never retries a failed item by itself.
+- The Hub's first look after the agent is connected only notes what is there. Since 4 Dec this is worked around on
+  Fernando's choice: visits already booked get their visit notice from the second look on (`<visit>:booked_earlier`).
+- 4 Dec, built to Fernando's answers, details to confirm: the job board is also the daily brief (two morning cards);
+  "not scheduled" means no real technician booked (Simpro's job status is not read); the board shows every job, not one
+  OSA's; morning cards are made every day including weekends; a hand-over by staff is not recorded anywhere yet.
 
 Answered on 1 Dec: see "Answers from the meeting with Chris" above. What is still open:
 
@@ -448,3 +544,16 @@ Approval
 | 3 Dec | The simple chart (`redmen-ops-process-and-agents.pdf`) got the call before the visit: a people-only step between the client's approval and the technician setting off, with no agent involved (asked for by Fernando). The repair quote was not added. |
 | 3 Dec | **Two phases set by Fernando.** Phase 1: the Captain, the four crews, guardrails and tests built in full on made-up records in the real shapes; emails are only drafted as cards and nothing is sent; Simpro and Redadair Forms are not connected. Phase 2: connect Simpro, Redadair Forms and the Hub's real emailing. The Phase 1 implementation plan is written: `docs/superpowers/plans/2026-12-03-redmen-ops-phase-1.md` (18 tasks). It waits for Fernando's review; no code yet. |
 | 2 Dec | Next: confirm the four crew names; then pick a way to build the prototype and write the design document. Fernando confirms the crew names, the approval proposal on version 4 and what "fully booked" means. After that: pick a way to build the prototype, write the design document, get it approved, then plan and build. |
+| 3 Dec | **Phase 1 built** (tasks 1 to 18 on `feat/redmen-ops-phase-1`). Added the made-up day played at crew level (`tests/e2e`), `docs/architecture.md`, `docs/security.md`, `docs/runbook.md`, the test results, the changelog (0.1.0) and the pull request text. The day showed two differences from the plan's table (48214 gets no "on the way" draft and shows "No longer on the way", not "No arrival recorded"). Not done, each needs Fernando: the live break tests, the Hub connection and walk-through, the pull request. |
+| 3 Dec | **Final fix wave** after the whole-branch review: a late item no longer leaves a completed visit stuck; a failed run leaves a "Could not finish" card (the Hub never retries); "No arrival recorded" fires by itself; the column allow-list holds only what the code reads and the private notes are gone; the made-up day survives restarts; a forged "visit moved" day is refused; compose runs without `.env`; the screen refuses strong persona and memory attempts beside work words (R23 to R25 above). 1159 tests pass. Left for Fernando: telling the CI audit step to ignore the two `opentelemetry-api` advisories, and removing the two screenshots from git history before any push (`docs/pull-request.md`). |
+| 4 Dec | Fernando's decisions: (1) the two screenshots were removed from git history (the commit on `main` that added them was dropped, the build branch rebuilt on the commit before it, old objects purged; the files stay on disk, ignored); (2) the CI audit ignores the two `opentelemetry-api` advisories by name "for now"; (3) the live break tests wait for his Google sign-in; (4) the Hub connection comes after the agent is tested on ADK; (5) the GitHub remote and the pull request come later, when the organisation allows a repository. Simpro UAT access through the Hub's Simpro connector has been granted (the five read tools recommended on 3 Dec); how this project reaches it is still to settle. |
+| 4 Dec | **Chris on Row 77 (Google Chat, 4 Dec):** Brett confirmed Redmen does not send test sheets to clients today. The project was put on hold, then set back to **Scoping**: Kristie asked for it because some aged care facilities request the monthly test sheets and doing it by hand is laborious, about 20 sites a month (6%). So the service report is for the sites that ask, not every client. **To work out (ours):** how to tell that a site needs a test sheet; Chris suggests a custom field in Simpro, or a list of sites kept by the agent that staff add to by hand. Not designed yet. |
+| 7 Dec | **Service report rule put on today's flowchart (v3)** before it went to Geffrey Go for approval (copied to Chris, Brett and Kristie): a new staff box after "visit completed" says sites that ask for one get the monthly test sheet, done by hand, and other clients receive no report. Fernando: this step is ours, not another department's, so it sits inside the OSA and technician frame; and **the 20 sites a month is a partial figure, a benchmark only**, which the box says. The "Job locked" timeline box was removed the same day (it was our guess). **Decided by Fernando (7 Dec): a site is marked as needing a test sheet on a list kept by Redmen Ops**, which staff add to; not a custom field in Simpro. Not built yet, and not on the two Redmen Ops charts yet. |
+| 4 Dec | Fernando: the "DRAFT - NOT SENT" line is removed from every draft file so staff can paste it into Gmail whole; the card's own note still says it is a draft; a draft that contains the line again fails the checklist. |
+| 4 Dec | **Autonomy and jobs built** to Fernando's answers: a fifth crew (Job board) with two morning cards at 07:00 (jobs waiting for a technician; the job board), three Captain tools for jobs, a fixed introduction (greeting or when asked), and visit notices for visits booked before the connection. 1281 tests pass; kit check READY TO DEPLOY. To do in the Hub by Fernando: Check for changes and Apply, then the new crew's trust level. A COPS Captain is planned for later. |
+| 4 Dec | Both Redmen Ops charts redrawn with the fifth crew (Job board): `redmen-ops-captain-and-crews.pdf` now has five crew cards and says what the Captain really does (introduces itself, takes a job number from staff); `redmen-ops-process-and-agents.pdf` shows the Job board crew at "Job created". Outdated notes corrected on both (no email is sent in Phase 1; progress cards, not threads). Also built today: a stand-in for COPS that adds a job while running, a "New job to schedule" card, the job number as each card's label, and grouped lists in chat answers. |
+| 7 Dec | `redmen-ops-process-and-agents.pdf` brought in line with the latest v3 flowchart: the OSA step no longer says a technician is assigned ("gets the job number and checks the schedule and the gear"), the "Job locked" timeline entry is gone, and a new step after Completed says the AS 1851 monthly test sheet is sent to the client for sites that ask for it (Service report crew drafts, staff approve and send). Kept, to confirm with Fernando: the "Technician assigned to the job" Simpro entry and "People choose the technician", because that entry is what starts the visit notice. Also today: the Hub refused every button ("the Hub's signature doesn't match") because `sitevisits\.env` held a different `HUB_AGENT_KEY` from the Hub's copy; the Hub's key was put into `sitevisits\.env` and the container restarted. Open: after the restart the Hub asked the Service report crew again about five visits already drafted, which made five "finished without a draft" cards; not traced yet. The "claude.ai Simpro" connector (built on Zapier) answers 404; the way into Simpro UAT is still to find. |
+| 8 Dec | **Notice timing from Mike:** a notice 2 to 4 weeks before the visit; a job too late for that gets its notice 2 days after it reaches us; a job later still gets no notice email, the technician tells the client before going. Recorded as design decision 9; our reading of "too late" and "later still" waits for Fernando. Not built. |
+| 8 Dec | `redmen-ops-process-and-agents.pdf` now shows where people stay in the loop and what the agents do (asked for by Fernando): where a person decides, each crew's box is split into the agent's job (it drafts) and an orange staff box beside it (staff approve and send, or decide), since tags on the agent's box read as if the agent approved; plus two panels at the bottom (people's part, the agents' job). The notice timing rule is not on it yet. |
+| 8 Dec | **`redmen-ops-process-and-agents.pdf` simplified (Fernando):** it now shows only today's process (left) beside our proposal (right): for each step, what an agent takes over (drafts, collects or checks) and the staff step after it, or "Stays as today". Crew names, crew descriptions, the Simpro column, the Captain's frame and the agent panels were removed; **those details belong only on `redmen-ops-captain-and-crews.pdf`**. The left column says the OSA "sends" the notice, because how it is sent today was never stated. |
+| 8 Dec | **Confirmed by Fernando:** the OSA books the technician in the step where they get the job number and check the schedule and the gear (before the notice, which names the technician). The process chart's OSA step now says so. Not confirmed: whether the booking is only final once the job is locked after the client's approval. |

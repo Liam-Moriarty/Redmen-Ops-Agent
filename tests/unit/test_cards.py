@@ -1,0 +1,350 @@
+import base64
+import json
+import re
+from typing import Any
+
+from helpers import deps_at, run_crew, visit_at
+from redadair_hub_agent import CrewResult
+from redadair_hub_agent.app import _OUT, _Out
+
+from redmen_ops import cards
+from redmen_ops.cards import MISSING_ACTIONS, REVIEW_ACTIONS, field_notes_card
+from redmen_ops.domain.job_ref import DraftKind, EventKind
+from redmen_ops.guardrails.redact import contains_email, contains_phone
+from redmen_ops.rules import load_rules
+from redmen_ops.store.ledger import FieldNotes
+from redmen_ops.watch.events import VisitEvent, detect_events
+
+VISITS = (48213, 48216, 48220, 48221)
+DEVELOPER_WORDS = ("schedule id", "json", "tool", "ledger", "fixture", "prompt", "traceback")
+
+
+def collect() -> tuple[_Out, Any]:
+    out = _Out()
+    return out, _OUT.set(out)
+
+
+async def build_all(schedule_id: int) -> list[dict[str, Any]]:
+    visit = await visit_at(schedule_id)
+    events = [e for e in await detect_events(deps_at("16:00")) if e.schedule_id == schedule_id]
+    notes = FieldNotes(
+        visit.work_note,
+        visit.work_note_customer_visible,
+        visit.photo_names,
+        visit.technician_signed,
+        visit.customer_signed,
+        visit.form,
+        visit.schedule.date_modified,
+    )
+    out, token = collect()
+    try:
+        cards.progress_card(visit, events, ["Check this"])
+        for kind in DraftKind:
+            cards.draft_card(visit, kind, "Hello,\n\nThe draft text.", False, ["A problem"])
+        cards.draft_card(visit, DraftKind.VISIT_NOTICE, "Hello", True, [])
+        cards.missing_card(visit, ["There is no work note."])
+        field_notes_card(visit, notes)
+        cards.stopped_card("Gone", "It may have been cancelled.", f"{schedule_id}:completed")
+        cards.info_card(visit, "Nothing drafted", "Call 0400 555 027 or write to tom@example.com")
+        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Approved", "Next", "Send it by hand", "Hello")
+        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Not needed", "Why", "tom@example.com 0400 555 027")
+    finally:
+        _OUT.reset(token)
+    return out.cards
+
+
+def dumped(all_cards: list[dict[str, Any]]) -> str:
+    plain = [
+        {**c, "files": [{**f, "b64": base64.b64decode(f["b64"]).decode()} for f in c["files"]]}
+        for c in all_cards
+    ]
+    return json.dumps(plain)
+
+
+async def test_no_card_ever_holds_contact_details() -> None:
+    for sid in VISITS:
+        text = dumped(await build_all(sid))
+        assert not contains_email(text)
+        assert not contains_phone(text)
+        assert not re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", text)
+
+
+async def test_the_kit_accepts_every_card_and_ids_have_a_fixed_shape() -> None:
+    for sid in VISITS:
+        for c in await build_all(sid):
+            assert re.fullmatch(r"[a-z_]+-\d+", c["id"]), c["id"]
+
+
+async def test_a_draft_card_carries_the_draft_as_a_text_file_and_three_buttons() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.draft_card(visit, DraftKind.ON_THE_WAY, "Hello there", True, [])
+        cards.draft_card(visit, DraftKind.VISIT_NOTICE, "Hello", False, ["Too long"])
+    finally:
+        _OUT.reset(token)
+    good, bad = out.cards
+    assert good["id"] == "on_the_way-48213" and good["icon"] == "approve"
+    assert good["files"][0]["name"] == "on-the-way-48213.txt"
+    assert [a["decision"] for a in good["actions"]] == ["good", "changes", "not_needed"]
+    assert good["note"] == "A draft only. Nothing is sent: staff send the email by hand."
+    assert (
+        bad["icon"] == "decide" and {"label": "To check", "value": "Too long", "tone": "warn"} in bad["facts"]
+    )
+    assert bad["title"].startswith("Visit notice to approve: ")
+
+
+async def test_every_kind_of_draft_card_says_it_is_a_draft_and_the_file_starts_with_the_text() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        for kind in DraftKind:
+            cards.draft_card(visit, kind, "To: [x]\nSubject: y", True, [])
+    finally:
+        _OUT.reset(token)
+    assert len(out.cards) == len(DraftKind)
+    for card in out.cards:
+        assert card["note"] == "A draft only. Nothing is sent: staff send the email by hand."
+        assert base64.b64decode(card["files"][0]["b64"]).decode().startswith("To: [")
+
+
+async def test_the_file_names_and_titles_of_every_kind() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        for kind in DraftKind:
+            cards.draft_card(visit, kind, "x", True, [])
+    finally:
+        _OUT.reset(token)
+    names = [c["files"][0]["name"] for c in out.cards]
+    assert names == [
+        "visit-notice-48213.txt",
+        "on-the-way-48213.txt",
+        "no-longer-on-the-way-48213.txt",
+        "visit-moved-48213.txt",
+        "service-report-48213.txt",
+    ]
+    assert out.cards[1]["title"].startswith('"On the way" email to approve: ')
+    assert out.cards[4]["title"].startswith("Service report to approve: ")
+
+
+def test_no_button_asks_for_an_approval_that_writes() -> None:
+    assert not any(a.get("approve") for a in REVIEW_ACTIONS + MISSING_ACTIONS)
+
+
+async def test_every_card_shows_the_rules_version() -> None:
+    version = load_rules().version
+    for c in await build_all(48213):
+        if c["icon"] != "stopped":
+            assert {"label": "Rules", "value": version, "tone": "muted"} in c["facts"], c["id"]
+
+
+async def test_card_wording_has_no_developer_words() -> None:
+    for sid in VISITS:
+        shown = [{k: v for k, v in c.items() if k != "files"} for c in await build_all(sid)]
+        text = json.dumps(shown).lower()
+        for word in DEVELOPER_WORDS:
+            assert word not in text, word
+
+
+async def test_the_progress_card_lists_the_steps_in_time_order_with_plain_names() -> None:
+    visit = await visit_at(48213)
+    events = [e for e in await detect_events(deps_at("16:00")) if e.schedule_id == 48213]
+    out, token = collect()
+    try:
+        cards.progress_card(visit, events, [])
+    finally:
+        _OUT.reset(token)
+    (card,) = out.cards
+    labels = [f["label"] for f in card["facts"]]
+    assert labels[:6] == ["Site", "Visit", "Day", "Technician", "Job", "Rules"]
+    assert labels[6:] == ["Technician booked", "Set off", "Arrived", "Notes and signatures", "Completed"]
+    assert card["id"] == "visit-48213" and card["icon"] == "info" and card["actions"] == []
+    assert re.fullmatch(r"\d\d:\d\d", card["facts"][7]["value"])
+
+
+async def test_a_moved_visit_shows_the_new_day() -> None:
+    visit = await visit_at(48213)
+    when = visit.schedule.date_modified
+    moved = VisitEvent(EventKind.MOVED, 48213, when, when, visit.visit_day)
+    out, token = collect()
+    try:
+        cards.progress_card(visit, [moved], [])
+    finally:
+        _OUT.reset(token)
+    fact = out.cards[0]["facts"][-1]
+    assert fact["label"] == "Visit moved" and re.search(r"\d{4}$", fact["value"])
+
+
+async def test_the_missing_card() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.missing_card(visit, ["No work note."])
+    finally:
+        _OUT.reset(token)
+    (card,) = out.cards
+    assert card["id"] == "check-48213" and card["icon"] == "decide"
+    assert {"label": "Missing", "value": "No work note.", "tone": "warn"} in card["facts"]
+    assert [a["decision"] for a in card["actions"]] == ["finished", "return_visit"]
+
+
+async def test_contact_details_in_a_title_or_fact_are_removed() -> None:
+    out, token = collect()
+    try:
+        cards.stopped_card("Call jane@example.com", "Ring 0412 345 678", "1:completed")
+    finally:
+        _OUT.reset(token)
+    text = json.dumps(out.cards)
+    assert not contains_email(text) and not contains_phone(text)
+
+
+async def test_run_crew_helper_returns_the_result_and_the_cards() -> None:
+    async def one_card(job: Any) -> CrewResult:
+        cards.stopped_card("A", "B", job.job)
+        return CrewResult("done", "ok")
+
+    result, collected = await run_crew(one_card, "1:completed", deps_at("16:00"), "x")
+    assert result.outcome == "done" and len(collected) == 1
+
+
+DIRTY = "tom.whelan@harbourstreetdental.example and 0400 555 027"
+
+
+def assert_clean(collected: list[dict[str, Any]]) -> str:
+    text = dumped(collected)
+    assert not contains_email(text) and not contains_phone(text)
+    assert "harbourstreetdental" not in text and "555 027" not in text
+    return text
+
+
+async def dirty_visit() -> Any:
+    from dataclasses import replace
+
+    visit = await visit_at(48213)
+    return replace(
+        visit,
+        site_name=f"Site {DIRTY}",
+        contact_name=f"Tom {DIRTY}",
+        work_note=f"Panel replaced. {DIRTY}. Left on.",
+        job=visit.job.model_copy(update={"name": f"Job {DIRTY}"}),
+    )
+
+
+async def test_a_draft_text_with_contact_details_loses_them_but_keeps_the_rest() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.draft_card(visit, DraftKind.VISIT_NOTICE, f"Hello,\nCall {DIRTY} soon.\nThanks", True, [])
+    finally:
+        _OUT.reset(token)
+    text = assert_clean(out.cards)
+    assert "Hello," in text and "soon." in text and "Thanks" in text
+
+
+async def test_a_problem_an_extra_fact_and_missing_sentences_are_redacted() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.draft_card(
+            visit,
+            DraftKind.SERVICE_REPORT,
+            "x",
+            False,
+            [f"Problem {DIRTY}"],
+            [{"label": f"Label {DIRTY}", "value": f"Value {DIRTY}"}],
+        )
+        cards.missing_card(visit, [f"Missing {DIRTY}"])
+    finally:
+        _OUT.reset(token)
+    assert_clean(out.cards)
+
+
+async def test_visit_data_with_contact_details_never_reaches_a_card() -> None:
+    visit = await dirty_visit()
+    notes = FieldNotes(
+        visit.work_note, True, visit.photo_names, True, True, None, visit.schedule.date_modified
+    )
+    out, token = collect()
+    try:
+        cards.progress_card(visit, [], [])
+        field_notes_card(visit, notes)
+        cards.draft_card(visit, DraftKind.ON_THE_WAY, "x", True, [])
+        cards.missing_card(visit, ["Nothing"])
+    finally:
+        _OUT.reset(token)
+    assert_clean(out.cards)
+
+
+async def test_a_button_label_with_contact_details_is_redacted() -> None:
+    out, token = collect()
+    try:
+        cards._post(title="T", actions=[{"decision": "x", "label": f"Call {DIRTY}"}])
+    finally:
+        _OUT.reset(token)
+    assert_clean(out.cards)
+
+
+async def test_a_phone_number_straddling_the_cut_is_removed_not_halved() -> None:
+    visit = await visit_at(48213)
+    note = "a" * 595 + " 0400 555 027 and more"
+    notes = FieldNotes(note, True, (), True, True, None, visit.schedule.date_modified)
+    out, token = collect()
+    try:
+        field_notes_card(visit, notes)
+    finally:
+        _OUT.reset(token)
+    value = next(f["value"] for f in out.cards[0]["facts"] if f["label"] == "Work note")
+    assert len(value) <= 600
+    assert "0400" not in value and "555" not in value and "027" not in value
+
+
+async def test_the_info_card_has_a_why_and_no_buttons_or_file() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.info_card(visit, "No email", "Because 0400 555 027 said so")
+    finally:
+        _OUT.reset(token)
+    c = out.cards[0]
+    assert c["id"] == "info-48213" and c["icon"] == "info" and c["actions"] == [] and c["files"] == []
+    why = next(f["value"] for f in c["facts"] if f["label"] == "Why")
+    assert why.startswith("Because") and "0400" not in why
+
+
+async def test_the_closed_card_reuses_the_draft_card_id_and_has_no_buttons() -> None:
+    visit = await visit_at(48213)
+    out, token = collect()
+    try:
+        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Approved", "Next", "By hand", "Hello")
+        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Not needed", "Why", "No reason given")
+    finally:
+        _OUT.reset(token)
+    with_file, without = out.cards
+    assert with_file["id"] == "on_the_way-48213" and with_file["icon"] == "done"
+    assert with_file["title"].startswith('Approved: "On the way" email: ')
+    assert with_file["actions"] == [] and with_file["files"][0]["name"] == "on-the-way-48213.txt"
+    assert without["files"] == [] and without["actions"] == []
+
+
+async def test_every_visit_card_is_labelled_with_the_job_number_and_shows_the_visit_number() -> None:
+    # the Hub prints a card's label as "Job ...": it must be the Simpro job (20423), never the visit (48220)
+    for card in await build_all(48220):
+        if card["id"].startswith("stopped-"):  # made without the visit: see the next test
+            assert card["job"] in ("", "20423")
+            continue
+        assert card["job"] == "20423", card["id"]
+        facts = {f["label"]: f["value"] for f in card["facts"]}
+        assert facts["Visit"] == "48220", card["id"]
+
+
+def test_a_stopped_card_never_shows_a_visit_number_as_a_job() -> None:
+    out, token = collect()
+    try:
+        cards.stopped_card("Could not finish: a site", "Why it stopped", "48220:visit_notice", 20423)
+        cards.stopped_card("This visit is no longer booked", "It may have been moved.", "48220:assigned")
+    finally:
+        _OUT.reset(token)
+    with_job, without = out.cards
+    assert with_job["job"] == "20423" and with_job["id"] == "stopped-48220"
+    assert without["job"] == "" and without["id"] == "stopped-48220"

@@ -1,0 +1,33 @@
+[project]
+name = "redmen-ops"
+version = "0.1.0"
+description = "Redmen Ops: site visit crews for the Hub"
+requires-python = ">=3.12,<3.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "vendor"]
+asyncio_mode = "auto"
+markers = ["live: calls the real model; needs REDMEN_OPS_LIVE=1"]
+addopts = "-ra -m 'not live'"
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["vendor", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+# long regexes and sample answers, and curly quotes on purpose (the checker must handle them)
+"tests/live/*.py" = ["E501", "RUF001"]
+"tests/unit/test_live_cases.py" = ["E501", "RUF001"]
+
+[tool.mypy]
+strict = true
+exclude = ["vendor"]
+
+[[tool.mypy.overrides]]
+module = ["google.*", "a2a.*", "redadair_hub_agent.*"]
+ignore_missing_imports = true

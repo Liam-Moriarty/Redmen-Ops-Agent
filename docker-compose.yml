@@ -1,0 +1,70 @@
+name: redmen-ops
+
+services:
+  redmen-ops:
+    build: .
+    env_file:
+      - path: .env
+        required: false  # a fresh clone or CI has no .env; the service itself refuses to start without its key
+    ports:
+      - "127.0.0.1:8030:8030"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    volumes:
+      - ./.gcloud:/gcloud:ro
+      - ledger:/data
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /gcloud/application_default_credentials.json
+      REDMEN_OPS_HOST: 0.0.0.0
+      REDMEN_OPS_PUBLIC_URL: http://host.docker.internal:8030/a2a
+      REDMEN_OPS_LEDGER_PATH: /data/ledger.sqlite3
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8030/a2a/card')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ADK's own web screen, to try the Captain before the Hub. It has no sign-in, so it listens on this PC only.
+  # Start it with: docker compose --profile adk up -d adk
+  adk:
+    profiles: ["adk"]
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    command: adk web --host 0.0.0.0 --port 8000 /app/adk_apps
+    ports:
+      - "127.0.0.1:8031:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    volumes:
+      - ./.gcloud:/gcloud:ro
+      - ledger:/data
+    environment:
+      HOME: /tmp
+      GOOGLE_APPLICATION_CREDENTIALS: /gcloud/application_default_credentials.json
+      REDMEN_OPS_LEDGER_PATH: /data/ledger.sqlite3
+
+  tests:
+    profiles: ["test"]
+    build:
+      context: .
+      args:
+        REQUIREMENTS: requirements-dev.txt
+        INSTALL_GIT: "1"
+    volumes:
+      - .:/app
+    command: pytest -q
+
+volumes:
+  ledger:

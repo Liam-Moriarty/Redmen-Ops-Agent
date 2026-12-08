@@ -1,0 +1,155 @@
+[
+  {
+    "ID": 12,
+    "Name": "Marisol Tan",
+    "Position": "Operations Support Administrator",
+    "PrimaryContact": {
+      "Email": "marisol.tan@redmen.example",
+      "CellPhone": "0400 555 098",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 27,
+    "Name": "Daniel Reyes",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "daniel.reyes@redmen.example",
+      "CellPhone": "0400 555 090",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 28,
+    "Name": "Mei Lin Chau",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "mei.chau@redmen.example",
+      "CellPhone": "0400 555 091",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 29,
+    "Name": "Owen Patel",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "owen.patel@redmen.example",
+      "CellPhone": "0400 555 092",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 30,
+    "Name": "Sofia Marino",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "sofia.marino@redmen.example",
+      "CellPhone": "0400 555 093",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 31,
+    "Name": "Liam Kerr",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "liam.kerr@redmen.example",
+      "CellPhone": "0400 555 094",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 32,
+    "Name": "Hannah Doyle",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "hannah.doyle@redmen.example",
+      "CellPhone": "0400 555 095",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 33,
+    "Name": "Ravi Menon",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "ravi.menon@redmen.example",
+      "CellPhone": "0400 555 096",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  },
+  {
+    "ID": 34,
+    "Name": "Grace Tolliver",
+    "Position": "Fire Technician",
+    "PrimaryContact": {
+      "Email": "grace.tolliver@redmen.example",
+      "CellPhone": "0400 555 097",
+      "PreferredNotificationMethod": "Email"
+    },
+    "Zones": [
+      {
+        "ID": 3,
+        "Name": "Sydney CBD"
+      }
+    ],
+    "Archived": false
+  }
+]

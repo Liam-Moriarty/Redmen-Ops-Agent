@@ -1,0 +1,66 @@
+[
+  {
+    "ID": 48377,
+    "TotalHours": 8,
+    "Notes": "",
+    "IsLocked": false,
+    "RecurringScheduleID": null,
+    "Staff": {
+      "ID": 27,
+      "Name": "Daniel Reyes",
+      "Type": "employee",
+      "TypeId": 27
+    },
+    "Date": "2026-12-29",
+    "Blocks": [
+      {
+        "Hrs": 8.0,
+        "StartTime": "08:00",
+        "ISO8601StartTime": "2026-12-29T08:00:00+11:00",
+        "EndTime": "16:00",
+        "ISO8601EndTime": "2026-12-29T16:00:00+11:00",
+        "ScheduleRate": {
+          "ID": 1,
+          "Name": "Normal Time"
+        }
+      }
+    ],
+    "Activity": {
+      "ID": 6,
+      "Name": "Annual Leave"
+    },
+    "DateModified": "2026-12-01T09:15:00+11:00"
+  },
+  {
+    "ID": 48378,
+    "TotalHours": 8,
+    "Notes": "",
+    "IsLocked": false,
+    "RecurringScheduleID": null,
+    "Staff": {
+      "ID": 30,
+      "Name": "Sofia Marino",
+      "Type": "employee",
+      "TypeId": 30
+    },
+    "Date": "2026-12-28",
+    "Blocks": [
+      {
+        "Hrs": 8.0,
+        "StartTime": "08:00",
+        "ISO8601StartTime": "2026-12-28T08:00:00+11:00",
+        "EndTime": "16:00",
+        "ISO8601EndTime": "2026-12-28T16:00:00+11:00",
+        "ScheduleRate": {
+          "ID": 1,
+          "Name": "Normal Time"
+        }
+      }
+    ],
+    "Activity": {
+      "ID": 7,
+      "Name": "Sick Leave"
+    },
+    "DateModified": "2026-12-28T10:40:00+11:00"
+  }
+]

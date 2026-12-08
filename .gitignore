@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.gcloud/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+*.sqlite3
+.adk/
+image.png
+image (1).png
+.vscode/
+.idea/
+.superpowers/
+tests/live/results/

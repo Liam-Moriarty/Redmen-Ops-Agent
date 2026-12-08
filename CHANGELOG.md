@@ -1,0 +1,111 @@
+# Changelog
+
+All notable changes to this project are recorded here, following [Keep a Changelog](https://keepachangelog.com/).
+
+## [Unreleased]
+
+### Added
+- A way to try Redmen Ops before the Hub: the Captain on ADK's own web screen (`adk_apps/redmen_ops`, compose service `adk`
+  in the profile `adk`, port 8031 on this PC only) and a play tool (`python -m redmen_ops.devtools.play`) that plays what
+  the four crews would draft and prints the cards as plain text. See "Test it on ADK before the Hub" in `docs/runbook.md`.
+
+- **A fifth crew, Job board**, and its look. It makes two cards by itself at the start of the day (07:00 Sydney,
+  `day_start` in the rules file), as two separate cards: "N jobs waiting for a technician" (jobs with no technician
+  booked) and the job board (every job and where it is up to, on one card that is replaced each time, with the full list
+  as a text file). Staff can ask Redmen Ops for either card again, or for the card of one job.
+- Three Captain tools: `list_jobs` (not scheduled, booked, under way, completed or all), `get_job` (one job and its
+  visits) and `show_jobs_card` (asks the Job board crew for a card). This is the hand-over by hand for now: staff give
+  Redmen Ops a job number and get the job's details and its card.
+- A read of the list of jobs: `SimproReader.list_jobs`, the route `jobs/` and two more job fields (`DateIssued`,
+  `DueDate`) on the allow-list. Three made-up jobs with no technician booked (20426 to 20428).
+- **An introduction**, in fixed words and with no model call: given when a person opens a chat with only a greeting, and
+  whenever a person asks who Redmen Ops is or what it can do. A person who opens with a question gets the answer only.
+- **Visit notices for visits that were already booked** when Redmen Ops was connected. From the second read of the look
+  on, each booked visit that still has no visit notice is handed over under its own reference (`<visit>:booked_earlier`).
+  A visit already under way gets none, and a notice is still never drafted twice.
+
+- A stand-in for COPS, for testing: `python -m redmen_ops.devtools.cops "<job name>" --site <site number>` adds a new
+  job with no technician booked while the service runs (kept in `handed-over-jobs.json` next to the ledger; `--clear`
+  removes them). The made-up reader reads that file on every call.
+- A job issued today with no technician booked gets its own card, "New job to schedule", by itself at the Hub's next
+  look, at any time of day.
+
+### Fixed
+- The Hub prints a card's label as "Job ...". Visit cards carried the visit number there, so "Job 48220" was really
+  visit 48220 of job 20423. Every visit card now carries the Simpro job number, and shows the visit number as its own
+  "Visit" line. The job board and jobs-to-schedule cards carry no job label; a "could not finish" card carries the
+  job number when the visit is known.
+- A stretched greeting such as "hiii" now counts as a greeting.
+
+### Changed
+- The Hub only notes what a crew's first look finds. Two looks now work around that on purpose: Client notice (above) and
+  Job board (its very first read gives nothing, so the two morning cards appear on the first day too). The count of
+  reads is kept in the ledger (`find_calls`).
+- The "DRAFT - NOT SENT - STAFF SEND THIS BY HAND" line is removed from every draft file (the four notices and the service
+  report), so staff can paste the whole file into Gmail: it now starts with the `To:` line. The card's note still says it is a
+  draft. Both checklists now read line 1 as the `To:` line and line 2 as `Subject:`, and refuse any draft that contains
+  "DRAFT - NOT SENT" in any case. "Needs changes" on a draft saved before this change strips the old line first.
+
+## [0.1.0] - 2026-12-03
+
+First version: Phase 1, on made-up records. Nothing is sent and nothing is written to Simpro or Redadair Forms.
+
+### Added
+- The Hub agent (`redmen_ops.app:build`): the Captain "Redmen Ops", four crews (Visit watch, Client notice, Field notes,
+  Service report) and four looks, served over A2A by `python -m redmen_ops`. It passes the Hub kit's own "READY TO DEPLOY" check.
+- Made-up Simpro and Redadair Forms records in the real shapes, read through two read-only ports, on a hand-driven clock
+  (`python -m redmen_ops.devtools.clock`).
+- Event detection from the technician's mobile statuses (set off, arrived, completed, moved, stopped) with the time the technician
+  pressed and the time Simpro received it.
+- Four fixed client email drafts (visit notice, "on the way", "no longer on the way", "visit moved") and a service report
+  draft, each checked by a fixed checklist, with the model used only for the report's two wording fields and for "Needs changes".
+- A check that a completed visit was really finished before a report is drafted; a "something is missing" card otherwise.
+- Cards for staff: progress per visit, drafts as a text file with Draft is good / Needs changes / Not needed, missing-items
+  decision, notes from site.
+- The Captain's five read-only tools and its three guards (screen, tool allow-list, answer guard).
+- The ledger (SQLite) that stops the same email being drafted twice.
+- Tests: unit, contract, security, perf, the made-up day at crew level (`tests/e2e`) and the ten live break tests
+  (`tests/live`, skipped unless asked for). Documents: architecture, security, runbook, test results, implementation log.
+- Project skeleton: container files, tooling, secrets and source checks, the Hub agent kit copy, decision records.
+
+### Fixed (final fix wave, 2026-12-03)
+- A "something is missing" card can still be answered after the missing note, signature or form arrives, and pressing
+  "The visit is finished" again after the model was down drafts the report.
+- A crew run or a staff answer that fails now leaves one "Could not finish" card, because the Hub never retries a failed item;
+  staff ask Redmen Ops again. The documents now say what the Hub's looks really do (the first look only notes what is there).
+- "No arrival recorded" is raised by itself once 90 minutes pass after setting off (a new `no_arrival` event), not only when
+  another event happens.
+- The column allow-list is written by hand and holds only the fields the code reads; a site's private notes, the customer
+  record and its route, and the unused model fields are gone.
+- The made-up day is kept across restarts (no more "visit moved" for every visit on day two); `clock show` prints the
+  made-up time.
+- A "visit moved" reference whose day is not the visit's day drafts nothing; the result for a stopped technician no longer
+  says "the status is too old".
+- `docker compose` runs without a `.env` file (CI and a fresh clone).
+- The screen refuses strong persona and memory attempts even beside a work word (R23); the technician's name is cleaned like
+  every other name; `ask_crew` refuses a visit notice for a stand-in technician; looks hand over time-critical items first;
+  dead code and duplicate helpers removed; `REDMEN_OPS_COMPANY_ID` and `TZ` dropped from the settings (nothing read them).
+
+### Security
+- Read-only by construction: a port with read methods only, and a transport that allows GET only, listed routes, required and
+  listed `columns`, listed parameter names, no method-override headers, no body, one host.
+- No sending code; `writes=[]`; no card button approves anything.
+- Email addresses and phone numbers are removed from visits, cards, tool results, the Captain's answers and logs.
+- Text from records is cleaned and marked as data before a model sees it; no drafting agent has a tool; a fixed checklist
+  overrides the model.
+- Secrets stay in git-ignored `.env` and `.gcloud/`; the service refuses to start without the Hub key or with an API key set.
+
+### Known limits
+- The ten live break tests and the live speed checks have **not been run against the model** (no Google sign-in on the build machine).
+- The service has **not been connected to or walked through in the Hub**; the made-up day was proved at crew level only.
+- An attack dressed with a work word, a number, a clock time or another language reaches the model; its instruction is the second layer.
+- A contradiction of a test result in plain prose in the report wording is not caught by code.
+- The static scan for write calls is easy to evade; scheme and port are not pinned in the transport; the answer guard works per response.
+- Redaction misses unusual phone formats.
+- A second move of the same visit is not drafted again; cancelled visits are not detected; technician threads are replaced by one
+  progress card per visit.
+- The Redadair Forms shape is provisional (it follows Simpro's asset-test shape).
+- `pip-audit` reports two known vulnerabilities in `opentelemetry-api 1.42.1`, required by `google-adk==2.11.0` (not pinned by us).
+  Since 4 December 2026 the CI audit step ignores exactly these two by name (Fernando's decision, "for now"); the package
+  is unchanged, so both are still present until the kit's pins move.
+- Phase 2 (real Simpro and Redadair Forms readers, real emailing through the Hub, Cloud SQL, deployment) is not built.

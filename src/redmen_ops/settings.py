@@ -1,0 +1,88 @@
+"""Service settings, read from the environment. No secret has a default."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping, MutableMapping
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal, cast
+
+from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
+
+_API_KEY_VARIABLES = ("GOOGLE_API_KEY", "GEMINI_API_KEY")
+
+
+class SettingsError(Exception):
+    """The configuration is unsafe or incomplete; the service must not start."""
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    hub_agent_key: SecretStr
+    gemini: Literal["vertex", "off"]
+    model: str
+    host: str
+    port: int
+    public_url: str
+    department: str
+    leads: tuple[str, ...]
+    data_source: Literal["fixture"]
+    ledger_path: Path
+    fixture_dir: Path
+    version: str
+
+
+def load_settings(env: Mapping[str, str]) -> Settings:
+    """Build Settings from an environment mapping. A missing hub key is allowed here."""
+
+    def get(name: str, default: str) -> str:
+        return env.get(name) or default
+
+    data_source = get("REDMEN_OPS_DATA_SOURCE", "fixture")
+    if data_source != "fixture":
+        raise SettingsError("REDMEN_OPS_DATA_SOURCE must be 'fixture' in Phase 1")
+    port = get("REDMEN_OPS_PORT", "8030")
+    leads = get("REDMEN_OPS_LEADS", "admin,test_users")
+    try:
+        return Settings(
+            hub_agent_key=SecretStr(env.get("HUB_AGENT_KEY", "")),
+            gemini=cast(Literal["vertex", "off"], get("REDMEN_OPS_GEMINI", "vertex")),
+            model=get("REDMEN_OPS_MODEL", "gemini-3.5-flash"),
+            host=get("REDMEN_OPS_HOST", "localhost"),
+            port=int(port),
+            public_url=get("REDMEN_OPS_PUBLIC_URL", f"http://localhost:{port}/a2a"),
+            department=get("REDMEN_OPS_DEPARTMENT", "IT Systems"),
+            leads=tuple(x.strip() for x in leads.split(",") if x.strip()),
+            data_source="fixture",
+            ledger_path=Path(get("REDMEN_OPS_LEDGER_PATH", "/data/ledger.sqlite3")),
+            fixture_dir=Path(get("REDMEN_OPS_FIXTURE_DIR", str(Path(__file__).parent / "fixtures"))),
+            version=get("REDMEN_OPS_VERSION", "0.1.0"),
+        )
+    except (ValidationError, ValueError) as exc:
+        raise SettingsError(f"invalid settings: {type(exc).__name__}") from None
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return load_settings(os.environ)
+
+
+def reset_settings() -> None:
+    get_settings.cache_clear()
+
+
+def configure_model_access(settings: Settings, env: MutableMapping[str, str] | None = None) -> None:
+    """Allow only Vertex AI with application default credentials. Refuse API keys."""
+    if settings.gemini == "off":
+        return
+    target = os.environ if env is None else env
+    if any(target.get(name) for name in _API_KEY_VARIABLES):
+        raise SettingsError("A Gemini API key is set; company policy allows Vertex AI only")
+    if not target.get("GOOGLE_CLOUD_PROJECT"):
+        raise SettingsError("GOOGLE_CLOUD_PROJECT is required for Vertex AI")
+    credentials = target.get("GOOGLE_APPLICATION_CREDENTIALS")
+    if credentials and not Path(credentials).is_file():
+        raise SettingsError("GOOGLE_APPLICATION_CREDENTIALS names a file that does not exist")
+    target["GOOGLE_GENAI_USE_VERTEXAI"] = "TRUE"

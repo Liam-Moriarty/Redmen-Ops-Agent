@@ -1,0 +1,32 @@
+version = "rules.v1"
+stale_status_minutes = 20
+no_arrival_minutes = 90
+look_minutes = 10
+watch_days_ahead = 28
+jobs_days_back = 14   # how far back the job board looks for a job's last visit
+day_start = "07:00"   # Sydney time: when the morning cards are made
+sick_activity_names = ["Sick Leave", "Off Sick"]
+
+# Kinds are checked in this order; the first whose keywords match the job name or a tag wins.
+# A repair or call-out is checked first so it is never taken for a test.
+# "general" has no keywords and is the fallback.
+
+[job_kinds.repair]
+keywords = ["repair", "call-out", "call out", "fault"]
+needs_test_form = false
+notice_line = "The technician will attend to carry out the repair work."
+
+[job_kinds.fire_detection_test]
+keywords = ["fire detection", "alarm"]
+needs_test_form = true
+notice_line = "The fire alarm may sound briefly during testing."
+
+[job_kinds.sprinkler_test]
+keywords = ["sprinkler"]
+needs_test_form = true
+notice_line = "Water to the sprinkler system may be isolated for a short time during testing."
+
+[job_kinds.general]
+keywords = []
+needs_test_form = false
+notice_line = "The technician will attend to carry out the service."

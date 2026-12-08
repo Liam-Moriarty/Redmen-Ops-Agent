@@ -118,6 +118,14 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
 8. **COPS:** what it is does not matter to us and is not to be asked about. It only appears on the charts as the
    place a quote becomes a job and where a DARN goes.
 
+9. **When the notice goes out (Mike, told to Fernando, 8 Dec 2026):** the notice is meant to reach the client 2 to 4
+   weeks before the visit. **A job that needs a notice but reaches us too late for that window gets its notice 2 days
+   after the job is sent to us. If the job is later still, there is no notice email: the technician tells the client
+   before going** (the call before the visit that already exists). Our reading, to confirm with Fernando: "too late"
+   means the visit is less than 2 weeks away when the job arrives; "later still" means the visit falls before that
+   2-day notice could go out; "2 days" are calendar days counted from when the OSA gets the job. Not built: Phase 1's
+   Client notice crew drafts a notice as soon as it sees a booked visit, with no timing rule.
+
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
 A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
 
@@ -539,3 +547,4 @@ Approval
 | 4 Dec | **Autonomy and jobs built** to Fernando's answers: a fifth crew (Job board) with two morning cards at 07:00 (jobs waiting for a technician; the job board), three Captain tools for jobs, a fixed introduction (greeting or when asked), and visit notices for visits booked before the connection. 1281 tests pass; kit check READY TO DEPLOY. To do in the Hub by Fernando: Check for changes and Apply, then the new crew's trust level. A COPS Captain is planned for later. |
 | 4 Dec | Both Redmen Ops charts redrawn with the fifth crew (Job board): `redmen-ops-captain-and-crews.pdf` now has five crew cards and says what the Captain really does (introduces itself, takes a job number from staff); `redmen-ops-process-and-agents.pdf` shows the Job board crew at "Job created". Outdated notes corrected on both (no email is sent in Phase 1; progress cards, not threads). Also built today: a stand-in for COPS that adds a job while running, a "New job to schedule" card, the job number as each card's label, and grouped lists in chat answers. |
 | 7 Dec | `redmen-ops-process-and-agents.pdf` brought in line with the latest v3 flowchart: the OSA step no longer says a technician is assigned ("gets the job number and checks the schedule and the gear"), the "Job locked" timeline entry is gone, and a new step after Completed says the AS 1851 monthly test sheet is sent to the client for sites that ask for it (Service report crew drafts, staff approve and send). Kept, to confirm with Fernando: the "Technician assigned to the job" Simpro entry and "People choose the technician", because that entry is what starts the visit notice. Also today: the Hub refused every button ("the Hub's signature doesn't match") because `sitevisits\.env` held a different `HUB_AGENT_KEY` from the Hub's copy; the Hub's key was put into `sitevisits\.env` and the container restarted. Open: after the restart the Hub asked the Service report crew again about five visits already drafted, which made five "finished without a draft" cards; not traced yet. The "claude.ai Simpro" connector (built on Zapier) answers 404; the way into Simpro UAT is still to find. |
+| 8 Dec | **Notice timing from Mike:** a notice 2 to 4 weeks before the visit; a job too late for that gets its notice 2 days after it reaches us; a job later still gets no notice email, the technician tells the client before going. Recorded as design decision 9; our reading of "too late" and "later still" waits for Fernando. Not built. |

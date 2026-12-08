@@ -70,10 +70,15 @@ function path(pts, dashed) {
   el('path', a);
 }
 
+function pill(x, y, label) {
+  el('rect', { x: x - 47, y: y - 9, width: 94, height: 18, rx: 9, fill: '#b9770e' });
+  lines(x, y, [label], 10.5, 700, 'middle', '#ffffff');
+}
+
 /* ---------- title and key ---------- */
 lines(40, 40, ['Redmen Ops: the process and its agents'], 25, 700, 'start');
 lines(40, 66, ['Each box drawn around the process shows which agent handles that part.'], 12.5, 400, 'start');
-lines(40, 83, ['Updated 7 December 2026 to follow the chart of how a job runs today. The details of each agent are in a separate document.'], 12.5, 400, 'start');
+lines(40, 83, ['Updated 8 December 2026: shows where people stay in the loop. The details of each agent are in a separate document.'], 12.5, 400, 'start');
 const key = [[40, 'agent', 'Agent that handles it'], [205, 'staff', 'Staff'], [270, 'tech', 'Technician'],
   [370, 'tl', 'Simpro timeline entry'], [535, 'plain', 'Outside our process']];
 key.forEach(k => {
@@ -82,6 +87,8 @@ key.forEach(k => {
     'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
   lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
 });
+pill(731, 111, 'Staff decide');
+lines(784, 111, ['A person decides first'], 12, 400, 'start');
 lines(180, 152, ['What happens'], 13.5, 700);
 lines(480, 152, ['What Simpro records'], 13.5, 700);
 lines(800, 152, ['Who handles it'], 13.5, 700);
@@ -145,16 +152,37 @@ whoBox(838, 76, 'agent', 'Field notes crew', ['Collects the note, photos and', '
 whoBox(1012, 100, 'agent', 'Service report crew', ['Checks the visit was really finished. If not,', 'tells staff. If so, drafts the report with the', 'AS 1851 test sheet for the sites that ask', 'for it. Staff approve and send it.']);
 whoBox(1152, 72, 'agent', 'Visit watch and Client notice crews', ['Draft an email about the change.', 'Staff approve and send it.']);
 
+/* ---------- where a person decides ---------- */
+pill(895, 344, 'Staff approve');
+pill(895, 612, 'Staff approve');
+pill(895, 964, 'Staff decide');
+pill(895, 1118, 'Staff approve');
+
 /* ---------- the Captain's label ---------- */
 el('rect', { x: 520, y: 235, width: 440, height: 26, rx: 13, fill: DARK });
 lines(740, 248, ['Redmen Ops (the Captain) runs every crew on this chart'], 12.5, 700, 'middle', '#ffffff');
 
+/* ---------- human in the loop and the agents' job ---------- */
+el('rect', { x: 18, y: 1284, width: 470, height: 86, rx: 8, fill: '#fff6e6', stroke: '#b9770e', 'stroke-width': 1.4 });
+el('rect', { x: 498, y: 1284, width: 470, height: 86, rx: 8, fill: '#f1f6fd', stroke: '#2f6fbd', 'stroke-width': 1.4 });
+lines(32, 1298, ['Where people stay in the loop'], 12.5, 700, 'start');
+lines(512, 1298, ["The agents' job"], 12.5, 700, 'start');
+[
+  'Staff choose the technician, lock the job and add access details.',
+  'Staff read, approve and send every email the agents draft.',
+  'Staff decide if an unfinished visit needs a return visit.',
+  'Technicians call, do the work, write the note, sign and press Completed.',
+].forEach((t, i) => lines(32, 1316 + i * 14, ['• ' + t], 11, 400, 'start'));
+[
+  'Read Simpro only: never write, change or delete anything in it.',
+  "Show new jobs, the job board and each morning's waiting jobs.",
+  'Draft the notice, the "on the way" and change emails, and the report.',
+  'Collect the note, photos and signatures; check the visit really finished.',
+].forEach((t, i) => lines(512, 1316 + i * 14, ['• ' + t], 11, 400, 'start'));
+
 /* ---------- notes ---------- */
-lines(40, 1302, ['Redmen Ops is the one agent staff talk to. The crews work in the background.'], 11.5, 400, 'start');
-lines(40, 1319, ['The agents only draft. Staff approve and send every email, and staff choose the technician.'], 11.5, 400, 'start');
-lines(40, 1336, ['Phase 1: no real connection to Simpro yet, and no email is sent at all: every draft appears as a card for staff.'], 11.5, 400, 'start');
-lines(40, 1353, ['The Job board crew also keeps a job board (every job and where it is up to), which staff can ask for at any time.'], 11.5, 400, 'start');
-lines(40, 1370, ['Planned: a COPS Captain will hand new jobs to Redmen Ops. Until then, staff give Redmen Ops the job number.'], 11.5, 400, 'start');
+lines(40, 1385, ['Redmen Ops is the one agent staff talk to. Phase 1: no live Simpro connection yet and no email is sent; every draft is a card.'], 11, 400, 'start');
+lines(40, 1400, ['Planned: a COPS Captain will hand new jobs to Redmen Ops. Until then, staff give Redmen Ops the job number.'], 11, 400, 'start');
 </script>
 </body>
 </html>

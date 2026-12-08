@@ -83,7 +83,7 @@ const L = 250, LW = 380;
 const rows = [
   // [y, h, left kind, left lines, proposal]
   [200, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job'], ['agent', ['An agent shows the new job to staff']]],
-  [285, 52, 'staff', ['The OSA gets the job number,', 'checks the schedule and the gear'], ['same', ['People choose the technician']]],
+  [285, 52, 'staff', ['The OSA gets the job number,', 'checks the schedule and the gear'], ['same', ['Staff choose the technician']]],
   [370, 48, 'staff', ['The OSA sends a notice to the client'], ['pair', ['An agent drafts the notice'], ['Staff approve', 'and send it']]],
   [455, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details'], ['same', ['Stays as today']]],
   [540, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls'], ['same', ['Stays as today']]],
@@ -122,7 +122,7 @@ box(740, 1230, 430, 44, 'plain', ['A DARN for defects passes to COPS']);
 
 /* ---------- notes ---------- */
 lines(40, 1300, ['In our proposal the agents only read from Simpro and only draft. Staff approve and send every email,'], 12, 400, 'start');
-lines(40, 1318, ['and people still choose the technician, do the work and mark it completed.'], 12, 400, 'start');
+lines(40, 1318, ['and staff still choose the technician. Technicians still do the work and mark it completed.'], 12, 400, 'start');
 lines(40, 1342, ['Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.'], 12, 400, 'start');
 </script>
 </body>

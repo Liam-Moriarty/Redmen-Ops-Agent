@@ -33,7 +33,7 @@ A healthy start shows these lines, in this order (times differ; "model none" mea
 ```
 
 With the model on, the first line names the model instead of "none". Then `docker compose ps` shows `(healthy)` within about 30
-seconds, and <http://127.0.0.1:8030/a2a/card> answers with the agent card (it names Redmen Ops and its five crews).
+seconds, and <http://127.0.0.1:8030/a2a/card> answers with the agent card (it names Redmen Ops and its six crews).
 
 If the service cannot start it prints one plain sentence and exits; it never shows a stack trace. Read it with
 `docker compose logs redmen-ops`.
@@ -107,12 +107,36 @@ or reset its seen items there, then wait one look before moving the clock.
 
 - **Job board.** Its first read gives nothing; from the second read on, once the clock is past 07:00 Sydney, it gives
   the day's two morning items. So the two cards appear about ten minutes after the crew is connected, and then every
-  morning. After a new crew is deployed, IT must press **Check for changes** then **Apply** on the connected agent, and
-  set the new crew's trust level, or its cards go to IT only.
+  working morning: **no morning cards on Saturday or Sunday** (no work on weekends, Fernando, 10 Dec 2026; the days are
+  `working_days` in the rules file). Staff can still ask for either card on any day. After a new crew is deployed, IT
+  must press **Check for changes** then **Apply** on the connected agent, and set the new crew's trust level, or its
+  cards go to IT only.
 - **Client notice.** From its second read on it also hands over each booked visit that has no visit notice yet
   (`<visit>:booked_earlier`). The Hub starts at most 10 new items per look, so many visits take several looks.
 - To see either again from the start in testing: `docker compose down -v` (this removes the ledger and the made-up day).
 - To change when the day starts: `day_start` in `src/redmen_ops/rules/rules.v1.toml`.
+
+### Since 10 December 2026: the Scheduling crew and the notice timing
+
+- **Switch the Scheduling crew on in the Hub** (Fernando's clicks): Admin, Connected agents, Redmen Ops, **Check for
+  changes**, **Apply**, then set the Scheduling crew's trust level to "Prepares, you check". Until then its cards go to IT
+  only.
+- **Scheduling crew.** Its first read gives nothing; from the second read on it hands over each job waiting for a
+  technician (stage Pending, issued in the last 14 days, no technician booked) once. Its card, "Proposed technician:
+  <site>", proposes the earliest working day on which someone is free and up to three technicians. It checks **who is
+  free only**: the card says skills, tools and gear, and certificates and licences are not checked yet. Staff book the
+  visit in Simpro; Redmen Ops books nothing. If nobody is free before the due date the card says "Schedule by hand".
+- **Visit notices follow the notice timing.** A notice card appears on the day the notice should go out (4 weeks before
+  the visit at the earliest; straight away 2 to 4 weeks before; 2 days after the job came in when it is closer; a weekend
+  day moves to the Monday). When even that does not fit, there is no notice email: a "Call before going" card tells
+  staff the technician or the OSA should call, and quotes a call request from the notes if one is there.
+- **"No notices".** A line in the site's public notes or the job description saying the client wants no notices stops
+  the notice: the "No notice email" card shows the line and has one button, "Draft the notice anyway". The same client
+  gets no "on the way" or "visit moved" email either, unless staff press that button.
+- **No email on file** (edge case 7). When a client email would be drafted and there is no email address on file, no
+  email is drafted and one "No email on file" card tells staff at once, so they can phone or fix the address in Simpro
+  and ask Redmen Ops again. A bounce cannot happen in Phase 1 (nothing is sent): Phase 2.
+- The values are in the `[notice]` and `[scheduling]` tables of `src/redmen_ops/rules/rules.v1.toml`.
 
 ## Add a new job while it runs (standing in for COPS)
 
@@ -122,13 +146,13 @@ docker exec redmen-ops-captain python -m redmen_ops.devtools.cops --clear
 ```
 
 The job is issued on the made-up day with no technician booked. Redmen Ops answers about it at once ("which jobs are
-not scheduled yet?"). Its card, "New job to schedule", comes at the Hub's next look: at most 10 minutes, because the
+not scheduled yet?"). Its card, the Scheduling crew's "Proposed technician", comes at the Hub's next look: at most 10 minutes, because the
 Hub runs a look no more often than that and Simpro does not call us when a job is created. The site must be one of
 the made-up sites (3391 to 3399); with no `--site` it is 3391.
 
 ## Test it on ADK before the Hub
 
-This tries Redmen Ops on ADK's own web screen, with no Hub. Two parts: a play tool that shows what the five crews would
+This tries Redmen Ops on ADK's own web screen, with no Hub. Two parts: a play tool that shows what the six crews would
 draft (as plain text in PowerShell), and a chat with the Captain in the browser. Open PowerShell in the project folder.
 
 1. Sign in to Google once: `powershell -ExecutionPolicy Bypass -File scripts\gcloud-login.ps1`
@@ -141,14 +165,15 @@ draft (as plain text in PowerShell), and a chat with the Captain in the browser.
    file with its text (which starts with the `To:` line: it can be pasted into an email whole; the card's note says it is a
    draft). The last line counts what each crew did. The tool remembers what it has played, so running it again
    plays only what is new. `--crew client-notice` plays one crew (`visit-watch`, `client-notice`, `field-notes`,
-   `service-report`); `--reset` forgets what was played (the drafts already made stay in the ledger).
+   `service-report`, `job-board`, `scheduling`); `--reset` forgets what was played (the drafts already made stay in the
+   ledger).
 5. Move the clock and play again: `... clock +110`, then `... play`, and so on. The times, and what to expect, are the same
    as in `docs/test-results.md` ("The made-up day in the Hub"):
 
    | Move | Made-up time | What appears |
    |---|---|---|
-   | `reset` | 07:00 | A visit notice draft and a progress card for each of the 10 booked visits |
-   | `+110` | 08:50 | "On the way" draft for 48213; none for 48215 |
+   | `reset` | 07:00 | A progress card for each of the 12 booked visits; a "Call before going" card for each of the 9 visits today (too late for a notice); "No notice email" for 48223; "No email on file" for 48224; a proposal for jobs 20426 to 20428 |
+   | `+110` | 08:50 | The visit notice for 48217 (moved to 11 Jan, so its notice is now due); "On the way" draft for 48213; none for 48215 |
    | `+60` | 09:50 | 48215: "No on the way email" (late status); 48214 shows "No longer on the way" |
    | `+45` | 10:35 | Notes and a service report draft for 48213 ("2 tested, 1 failed"); 48215 "No arrival recorded" |
    | `+60` | 11:35 | A "something is missing" card for 48216, and no report |

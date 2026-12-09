@@ -134,11 +134,12 @@ how many technicians to propose, days ahead with no due date, the "no notices" p
 - Updating `README.md`, `docs/architecture.md`, `docs/runbook.md` (switching the new crew on in the Hub) and the
   Captain-and-crews chart afterwards.
 
-## Open questions (held by Fernando, 9 Dec 2026)
-Raised by the builder check. Fernando holds them for now; the build uses the working rule beside each (our picks), as
-the 2 Dec "Way forward" allows, and each is marked in the code and the tests as a working rule to confirm.
+## The four held questions: confirmed by Fernando, 10 Dec 2026
+Raised by the builder check and held on 9 Dec. **On 10 Dec 2026 Fernando answered yes to all four** (calendar days for
+now, for simplicity), so the rules below are confirmed. The code marks each as `rule N (confirmed by Fernando, 10 Dec
+2026)`.
 
-| # | Question | Working rule until answered |
+| # | Question | Rule (confirmed by Fernando, 10 Dec 2026) |
 |---|---|---|
 | 1 | A visit booked after its notice day has passed: notice or "call the client"? | Work it out again from the booking day (first seen): if the visit is still at least 2 days away, the notice card appears straight away; otherwise no notice, the call card. |
 | 2 | Which jobs count as "waiting for a technician"? (The job board only sees 14 days back to 28 days ahead.) | Read the job's Stage (one new allow-list column) and propose only for jobs in Pending, issued within the last 14 days, with no real technician booked. |

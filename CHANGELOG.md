@@ -4,6 +4,30 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Added (10 Dec 2026)
+- **A sixth crew, Scheduling**, and its look. For each job waiting for a technician (stage Pending, issued in the last 14
+  days, no technician booked) it posts one card proposing the earliest working day on which someone is free and up to
+  three technicians, or "Schedule by hand" when nobody is free before the due date. It checks who is free only (no
+  absence that day, booked hours below a full day); skills, tools and gear, and certificates and licences are not
+  checked yet, and the card says so. Staff book the visit in Simpro.
+- **Notice timing** in the Client notice crew: a visit notice card appears on the day the notice should go out (4 weeks
+  before the visit at the earliest; straight away 2 to 4 weeks before; 2 days after the job came in when closer; a
+  weekend day moves to the Monday). Too late for that, a "Call before going" card replaces the notice and quotes a call
+  request from the notes.
+- **"No notices" in the notes**: a line in the site's public notes or the job description stops the notice; its card
+  shows the line and has a "Draft the notice anyway" button. That client gets no "on the way" or "visit moved" email
+  either, unless staff press it.
+- **No email on file** (edge case 7): no email is drafted and one card per visit tells staff at once.
+- Reads: a job's `Description` and `Stage`, and the employees list (four columns, no contact details).
+- Made-up records: job 20429 / visit 48223 (no notices), job 20430 / visit 48224 (no email on file), leave for Owen
+  Patel on 29 Dec, and a call request on job 20418.
+
+### Changed (10 Dec 2026)
+- The four held scheduling and notice questions are confirmed by Fernando: the four rules are now confirmed.
+- The Job board makes no morning cards on Saturday or Sunday (no work on weekends).
+- A "visit moved" email is drafted only when a visit notice was drafted for that visit.
+- The Job board's "New job to schedule" card is retired; the Scheduling crew's card replaces it.
+
 ### Added
 - A way to try Redmen Ops before the Hub: the Captain on ADK's own web screen (`adk_apps/redmen_ops`, compose service `adk`
   in the profile `adk`, port 8031 on this PC only) and a play tool (`python -m redmen_ops.devtools.play`) that plays what

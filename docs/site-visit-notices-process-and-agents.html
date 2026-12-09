@@ -71,7 +71,6 @@ function draw(rows, spans) {
     const n = rows[i + 1];
     if (n && !n[5]) path([[L, y + h / 2], [L, n[0] - n[1] / 2]]);
     if (!prop) return;
-    path([[L + LW / 2, y], [520, y]], true);
     if (prop[0] === 'agent') box(740, y, 430, h, 'agent', prop[1]);
     else if (prop[0] === 'same') { rect(740, y, 430, h, 'same'); lines(740, y, prop[1], 12.5, 400, 'middle', '#5b636d'); }
     else if (prop[0] === 'staff') box(740, y, 430, h, 'staff', prop[1]);
@@ -84,7 +83,6 @@ function draw(rows, spans) {
     }
   });
   (spans || []).forEach(s => {
-    s.rows.forEach(y => path([[L + LW / 2, y], [520, y]], true));
     box(740, (s.top + s.bottom) / 2, 430, s.bottom - s.top, 'agent', s.text);
   });
 }
@@ -139,9 +137,17 @@ draw([
   [730, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']],
   [820, 48, 'tech', ['The technician sets off for the site'], ['pair', ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']]],
   [910, 48, 'tech', ['The technician arrives on site']],
-  [1000, 44, 'plain', ['The visit carries on: see the service report chart']],
+  [1000, 44, 'plain', ['The visit carries on: see the service report chart'], ['plain', ['The visit carries on: see the service report chart']]],
   [1110, 64, 'step', ['At any time: the technician stops on', 'the way, or the visit is cancelled', 'or moved'], ['pair', ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']], true],
 ]);
+// Our proposal as one flow, start to finish
+path([[585, 226], [585, 267]]);
+el('path', { d: 'M940,366 L940,505 L585,505', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.7 });
+path([[585, 483], [585, 524]]);
+path([[872, 574], [872, 700], [640, 700], [640, 794]]);
+lines(756, 688, ['Then as today until the technician sets off'], 11, 400, 'middle', '#5b636d');
+path([[872, 844], [872, 940], [740, 940], [740, 976]]);
+
 notes(1220, [
   'In our proposal the agents only read from Simpro and only draft. Staff approve and send every email,',
   'staff book in Simpro the technician an agent picks (or schedule by hand when no technician meets all four checks), and staff lock the job.',

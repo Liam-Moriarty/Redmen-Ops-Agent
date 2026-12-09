@@ -34,10 +34,10 @@ def test_the_tool_adds_a_job_in_simpros_shape_and_numbers_it_after_the_last(
     assert cops.main(["Annual hydrant flow test", "--site", "3395"]) == 0
     assert cops.main(["Replacement of fire blanket"]) == 0
     out = capsys.readouterr().out
-    assert "Job 20429 added: Annual hydrant flow test at Bayview Medical Centre" in out
+    assert "Job 20430 added: Annual hydrant flow test at Bayview Medical Centre" in out
     assert "Job 20430 added" in out
     first, second = json.loads((data / HANDED_OVER_FILE).read_text(encoding="utf-8"))
-    assert first["ID"] == 20429 and first["Technicians"] == [] and first["Site"]["ID"] == 3395
+    assert first["ID"] == 20430 and first["Technicians"] == [] and first["Site"]["ID"] == 3395
     assert first["DateIssued"] and second["Site"]["ID"] == 3391
     assert cops.main(["--clear"]) == 0 and not (data / HANDED_OVER_FILE).exists()
 
@@ -55,7 +55,7 @@ async def test_an_added_job_is_read_without_a_restart_and_gets_its_own_card(tmp_
     from dataclasses import replace
 
     deps = replace(deps_at("11:00", ledger), simpro=simpro, clock=clock)
-    assert len(await job_lines(deps)) == 12
+    assert len(await job_lines(deps)) == 13
     set_deps(deps)
     try:
         await job_board.find()  # the first read gives nothing
@@ -64,14 +64,14 @@ async def test_an_added_job_is_read_without_a_restart_and_gets_its_own_card(tmp_
         record = cops.new_job("Annual hydrant flow test", 3395, BASE_DAY, [])
         extra.write_text(json.dumps([record]), encoding="utf-8")
         after = [i["job"] for i in await job_board.find()]
-        assert after[0] == "new_job:20429" and after[1:] == before
+        assert after[0] == "new_job:20430" and after[1:] == before
     finally:
         set_deps(None)
     lines = await job_lines(deps)
-    assert lines[-1].job_id == 20429 and lines[-1].state is JobState.NOT_SCHEDULED
-    result, (card,) = await run_crew(job_board.run, "new_job:20429", deps, "job-board")
-    assert result.outcome == "done" and card["id"] == "job-20429" and card["job"] == "20429"
-    assert card["title"] == "New job to schedule 20429: Bayview Medical Centre - 2 Bayview Terrace"
+    assert lines[-1].job_id == 20430 and lines[-1].state is JobState.NOT_SCHEDULED
+    result, (card,) = await run_crew(job_board.run, "new_job:20430", deps, "job-board")
+    assert result.outcome == "done" and card["id"] == "job-20430" and card["job"] == "20430"
+    assert card["title"] == "New job to schedule 20430: Bayview Medical Centre - 2 Bayview Terrace"
 
 
 async def test_an_added_job_never_replaces_a_made_up_one(tmp_path: Path) -> None:
@@ -87,4 +87,4 @@ async def test_a_broken_file_is_ignored(tmp_path: Path) -> None:
     extra = tmp_path / HANDED_OVER_FILE
     extra.write_text("{not json", encoding="utf-8")
     simpro = FixtureSimpro(FIXTURES, clock=FixedClock(BASE_DAY, "11:00"), anchor=BASE_DAY, handed_over=extra)
-    assert len(await simpro.list_jobs()) == 12
+    assert len(await simpro.list_jobs()) == 13

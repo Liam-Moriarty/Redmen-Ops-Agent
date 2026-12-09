@@ -162,7 +162,7 @@ async def test_0700_a_notice_draft_and_a_progress_card_for_each_booked_visit_wit
     notices = sorted(i for i in seen if i.startswith("visit_notice-"))
     progress = sorted(i for i in seen if i.startswith("visit-"))
     # the made-up day books ten visits, every one with a real technician (no stand-in names in the records)
-    assert len(notices) == 10, seen
+    assert len(notices) == 11, seen
     assert "visit_notice-48213" in notices and "visit_notice-48216" in notices
     assert [i.split("-")[1] for i in notices] == [i.split("-")[1] for i in progress]
     for card in day.cards["07:00"]:
@@ -321,7 +321,7 @@ async def test_the_model_was_called_only_by_the_report_writer_and_never_for_a_no
 async def test_each_visit_notice_is_drafted_once_in_the_whole_day() -> None:
     day = await the_day()
     notice_cards = [c["id"] for c in day.all_cards() if c["id"].startswith("visit_notice-")]
-    assert len(notice_cards) == len(set(notice_cards)) == 10
+    assert len(notice_cards) == len(set(notice_cards)) == 11
 
 
 # ---- pressing each button once ----

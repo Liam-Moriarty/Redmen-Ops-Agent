@@ -62,5 +62,37 @@
       "Name": "Sick Leave"
     },
     "DateModified": "2026-12-28T10:40:00+11:00"
+  },
+  {
+    "ID": 48379,
+    "TotalHours": 8,
+    "Notes": "",
+    "IsLocked": false,
+    "RecurringScheduleID": null,
+    "Staff": {
+      "ID": 29,
+      "Name": "Owen Patel",
+      "Type": "employee",
+      "TypeId": 29
+    },
+    "Date": "2026-12-29",
+    "Blocks": [
+      {
+        "Hrs": 8.0,
+        "StartTime": "08:00",
+        "ISO8601StartTime": "2026-12-29T08:00:00+11:00",
+        "EndTime": "16:00",
+        "ISO8601EndTime": "2026-12-29T16:00:00+11:00",
+        "ScheduleRate": {
+          "ID": 1,
+          "Name": "Normal Time"
+        }
+      }
+    ],
+    "Activity": {
+      "ID": 6,
+      "Name": "Annual Leave"
+    },
+    "DateModified": "2026-12-02T11:20:00+11:00"
   }
 ]

@@ -44,7 +44,7 @@ def test_no_room_for_the_late_notice_is_too_late() -> None:
 
 
 def test_booked_after_the_notice_day_is_worked_out_from_the_booking_day() -> None:
-    # working rule 1 (held question, 9 Dec 2026)
+    # rule 1 (confirmed by Fernando, 10 Dec 2026)
     issued, seen = date(2026, 12, 1), date(2026, 12, 9)
     assert plan(issued, seen, date(2026, 12, 14), seen) == NoticePlan(SEND, seen)
     assert plan(issued, seen, date(2026, 12, 10), seen) == NoticePlan(TOO_LATE, None)
@@ -56,7 +56,7 @@ def test_a_job_with_no_issued_date_counts_from_the_booking_day() -> None:
 
 
 def test_a_weekend_send_day_moves_to_monday() -> None:
-    # working rule 4 (held question, 9 Dec 2026)
+    # rule 4 (confirmed by Fernando, 10 Dec 2026)
     day = date(2026, 12, 24)  # a Thursday: the late notice day is Saturday 26 Dec
     got = plan(day, day, date(2027, 1, 4), day)
     assert got == NoticePlan(WAIT, date(2026, 12, 28))

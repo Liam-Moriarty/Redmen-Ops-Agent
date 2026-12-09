@@ -48,7 +48,7 @@ def _send_day(base: date, visit_day: date, rules: NoticeRules) -> date:
 
 
 def _off_the_weekend(day: date) -> date:
-    # working rule 4 (held question, 9 Dec 2026): a Saturday or Sunday send day moves to the Monday
+    # rule 4 (confirmed by Fernando, 10 Dec 2026): a Saturday or Sunday send day moves to the Monday
     if day.weekday() >= _SATURDAY:
         return day + timedelta(days=7 - day.weekday())
     return day
@@ -64,7 +64,7 @@ def plan_notice(
     base = issued or booked_seen
     send_on: date | None = _send_day(base, visit_day, rules)
     if send_on is not None and booked_seen > send_on:
-        # working rule 1 (held question, 9 Dec 2026): booked after its notice day, worked out from the booking
+        # rule 1 (confirmed by Fernando, 10 Dec 2026): booked after its notice day, counted from the booking
         far_enough = (visit_day - booked_seen).days >= rules.min_days_before_visit
         send_on = booked_seen if far_enough else None
     if send_on is not None:

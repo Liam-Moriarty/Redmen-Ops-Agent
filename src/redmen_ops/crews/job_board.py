@@ -30,14 +30,17 @@ _START_OF_DAY = "Start of the day"
 
 
 async def find() -> list[dict[str, str]]:
-    """The two morning cards, once the day has started. The very first read of this look gives nothing: the
-    Hub only notes what its first look finds, and the morning cards should appear on the first day too."""
+    """The two morning cards, once a working day has started (none on Saturday or Sunday). The very first read
+    of this look gives nothing: the Hub only notes what its first look finds, and the morning cards should
+    appear on the first day too."""
     deps = get_deps()
     now = deps.clock.now().astimezone(SYDNEY)
     if deps.ledger.earlier_finds(KEY) == 0:
         return []
     items: list[dict[str, str]] = []
-    if now.time() >= deps.rules.day_start:
+    # no work on weekends (Fernando, 10 Dec 2026): the morning cards come on working days only
+    working_day = now.weekday() in deps.rules.scheduling.working_days
+    if working_day and now.time() >= deps.rules.day_start:
         day = now.date().isoformat()
         items.append({"job": f"{TO_SCHEDULE}:{day}", "why": _START_OF_DAY})
         items.append({"job": f"{BOARD}:{day}", "why": _START_OF_DAY})

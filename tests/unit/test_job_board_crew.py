@@ -36,6 +36,35 @@ async def test_the_first_read_gives_nothing_and_the_next_gives_the_two_morning_c
     assert await find_at("15:00", ledger) == items  # the same items all day: the Hub works each once
 
 
+async def test_no_morning_cards_on_a_saturday_or_a_sunday(tmp_path: Path) -> None:
+    # Fernando, 10 Dec 2026: no work on weekends, so no morning cards then
+    from datetime import date
+
+    ledger = Ledger(tmp_path / "ledger.sqlite3")
+
+    async def on(day: date, hhmm: str = "09:00") -> list[dict[str, str]]:
+        set_deps(deps_at(hhmm, ledger, day=day))
+        try:
+            return await job_board.find()
+        finally:
+            set_deps(None)
+
+    await on(date(2027, 1, 1))  # the first read gives nothing
+    assert await on(date(2027, 1, 2)) == []  # Saturday
+    assert await on(date(2027, 1, 3)) == []  # Sunday
+    monday = [i["job"] for i in await on(date(2027, 1, 4))]
+    assert monday == ["to_schedule:2027-01-04", "board:2027-01-04"]
+
+
+async def test_the_board_can_still_be_asked_for_on_a_weekend() -> None:
+    from datetime import date
+
+    result, (card,) = await run_crew(
+        job_board.run, "board:2027-01-02", deps_at("09:00", day=date(2027, 1, 2)), "job-board"
+    )
+    assert result.outcome == "done" and card["id"] == "job-board"
+
+
 async def test_nothing_before_the_day_starts(tmp_path: Path) -> None:
     ledger = Ledger(tmp_path / "ledger.sqlite3")
     assert await find_at("06:00", ledger) == []

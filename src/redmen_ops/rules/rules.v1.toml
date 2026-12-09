@@ -21,7 +21,7 @@ call_request_phrases = ["call before", "phone before", "ring before", "call on a
 # How the Scheduling crew proposes a technician and a day (availability only for now).
 [scheduling]
 technician_word = "Technician"   # an employee whose position contains this word can be proposed
-working_days = [0, 1, 2, 3, 4]   # Monday to Friday
+working_days = [0, 1, 2, 3, 4]   # Monday to Friday; also the days the morning cards come (no work on weekends)
 full_day_hours = 8.0             # booked job hours that make a full day
 propose_count = 3                # how many technicians a card proposes
 days_ahead_without_due = 28      # how far ahead to look when a job has no due date

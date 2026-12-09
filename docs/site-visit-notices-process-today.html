@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site visit notices: the process today</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  svg { display: block; width: 210mm; height: 296.5mm; }
+  text { font-family: "Segoe UI", Arial, Helvetica, sans-serif; fill: #1b1f24; }
+</style>
+</head>
+<body>
+<svg id="c" viewBox="0 0 1000 1412" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a424d"/>
+    </marker>
+  </defs>
+</svg>
+<script>
+const svg = document.getElementById('c');
+let ROOT = svg;
+const NS = 'http://www.w3.org/2000/svg';
+const DARK = '#22303f';
+const COL = {
+  agent: { fill: '#dbe9fb', stroke: '#2f6fbd', sw: 2 },
+  staff: { fill: '#fde9c4', stroke: '#b9770e' },
+  tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
+  tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
+  step:  { fill: '#ffffff', stroke: '#6b7480' },
+  plain: { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
+  same:  { fill: '#f4f5f7', stroke: '#b4bac2' },
+};
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || ROOT).appendChild(e);
+  return e;
+}
+function lines(x, y, arr, size, weight, anchor, color) {
+  const lh = size * 1.25;
+  const y0 = y - ((arr.length - 1) * lh) / 2;
+  arr.forEach((t, i) => {
+    const e = el('text', { x, y: y0 + i * lh, 'font-size': size, 'font-weight': weight || 400,
+      'text-anchor': anchor || 'middle', 'dominant-baseline': 'central' });
+    if (color) e.style.fill = color;
+    e.textContent = t;
+  });
+}
+function rect(x, y, w, h, kind) {
+  const c = COL[kind];
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: kind === 'tl' ? Math.min(h / 2, 18) : 7,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
+}
+function box(x, y, w, h, kind, arr) { rect(x, y, w, h, kind); lines(x, y, arr, 12.5); }
+function path(pts, dashed) {
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  const a = { d, fill: 'none', stroke: dashed ? '#6b7480' : '#3a424d', 'stroke-width': dashed ? 1.5 : 1.7,
+    'stroke-dasharray': dashed ? '3 4' : 'none' };
+  if (!dashed) a['marker-end'] = 'url(#arrow)';
+  el('path', a);
+}
+
+
+
+const L = 250, LW = 380;
+function draw(rows, spans) {
+  rows.forEach((r, i) => {
+    const [y, h, kind, txt, prop, noIn] = r;
+    box(L, y, LW, h, kind, txt);
+    const n = rows[i + 1];
+    if (n && !n[5]) path([[L, y + h / 2], [L, n[0] - n[1] / 2]]);
+    if (!prop) return;
+    if (prop[0] === 'agent') box(740, y, 430, h, 'agent', prop[1]);
+    else if (prop[0] === 'same') { rect(740, y, 430, h, 'same'); lines(740, y, prop[1], 12.5, 400, 'middle', '#5b636d'); }
+    else if (prop[0] === 'staff') box(740, y, 430, h, 'staff', prop[1]);
+    else if (prop[0] === 'plain') box(740, y, 430, h, 'plain', prop[1]);
+    else if (prop[0] === 'decide') decide(y, prop);
+    else {
+      box(640, y, 230, h, 'agent', prop[1]);
+      path([[755, y], [783, y]]);
+      box(872, y, 170, h, 'staff', prop[2]);
+    }
+  });
+  (spans || []).forEach(s => {
+    box(740, (s.top + s.bottom) / 2, 430, s.bottom - s.top, 'agent', s.text);
+  });
+}
+function decide(y, prop) {
+  const dcx = 585, dx = 60, dy = 66;
+  el('polygon', { points: [[dcx - dx, y], [dcx, y - dy], [dcx + dx, y], [dcx, y + dy]].map(p => p.join(',')).join(' '),
+    fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 2 });
+  lines(dcx, y, prop[1], 11.5);
+  const bx = 669, ccx = 777, cw = 168, ch = 34, ys = [-69, -23, 23, 69].map(d => y + d);
+  path([[dcx + dx, y], [bx, y]]);
+  el('line', { x1: bx, y1: ys[0], x2: bx, y2: ys[3], stroke: '#3a424d', 'stroke-width': 1.7 });
+  const mx = 885;
+  ys.forEach((cy, i) => {
+    path([[bx, cy], [ccx - cw / 2 - 2, cy]]);
+    rect(ccx, cy, cw, ch, 'agent'); lines(ccx, cy, prop[2][i], 11.5);
+    el('line', { x1: ccx + cw / 2, y1: cy, x2: mx, y2: cy, stroke: '#3a424d', 'stroke-width': 1.7 });
+  });
+  el('line', { x1: mx, y1: ys[0], x2: mx, y2: ys[3], stroke: '#3a424d', 'stroke-width': 1.7 });
+  path([[mx, y], [906, y]]);
+  rect(940, y, 64, 62, 'staff'); lines(940, y, prop[3], 11.5);
+  lines(940, y - 48, ['If all four', 'are met'], 11, 700);
+  path([[dcx, y + dy], [dcx, y + 96]]);
+  lines(dcx + 8, y + 76, ['If not'], 11, 700, 'start');
+  box(dcx, y + 122, 150, 52, 'staff', prop[4]);
+}
+function header(title, sub1, sub2, key) {
+  lines(40, 40, [title], 25, 700, 'start');
+  lines(40, 66, [sub1], 12.5, 400, 'start');
+  lines(40, 83, [sub2], 12.5, 400, 'start');
+  key.forEach(k => {
+    const c = COL[k[1]];
+    el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
+      'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
+    lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
+  });
+}
+function notes(y, arr) { arr.forEach((t, i) => lines(40, y + i * 18, [t], 12, 400, 'start')); }
+
+header('Site visit notices: the process today',
+  'From the new job to the technician arriving on site, as it runs today.',
+  'Updated 9 December 2026. Master List row 75. Our proposal is on its own chart; what happens after arrival is on the service report chart.',
+  [[40, 'staff', 'Staff'], [105, 'tech', 'Technician'], [205, 'step', 'What happens'], [325, 'plain', 'Outside this part']]);
+ROOT = el('g', { transform: 'translate(137.5,-102.3) scale(1.45)' }, svg);
+draw([
+  [200, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job']],
+  [290, 60, 'staff', ['The OSA gets the job number, checks', 'the schedule and the gear, and books', 'a technician']],
+  [380, 48, 'staff', ['The OSA sends a notice to the client']],
+  [470, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']],
+  [560, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']],
+  [650, 48, 'tech', ['The technician sets off for the site']],
+  [740, 48, 'tech', ['The technician arrives on site']],
+  [830, 44, 'plain', ['The visit carries on: see the service report chart']],
+  [940, 64, 'step', ['At any time: the technician stops on', 'the way, or the visit is cancelled', 'or moved'], null, true],
+]);
+ROOT = svg;
+</script>
+</body>
+</html>

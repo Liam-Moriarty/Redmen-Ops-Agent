@@ -77,6 +77,17 @@ def test_first_seen_day_keeps_the_first_day(tmp_path):
     assert ledger.first_seen_day(48217, d + timedelta(days=14)) == d
 
 
+def test_booked_seen_on_keeps_the_first_day(tmp_path):
+    path = tmp_path / "l.sqlite3"
+    d1, d2 = date(2026, 12, 9), date(2026, 12, 11)
+    with Ledger(path) as ledger:
+        assert ledger.booked_seen_on(1, d1) == d1
+        assert ledger.booked_seen_on(1, d2) == d1
+        assert ledger.booked_seen_on(2, d2) == d2
+    with Ledger(path) as reopened:
+        assert reopened.booked_seen_on(1, d2) == d1
+
+
 def test_a_newer_draft_is_the_latest(tmp_path):
     ledger = make(tmp_path)
     first = ledger.save_draft(1, "visit_notice", "one", True, [])

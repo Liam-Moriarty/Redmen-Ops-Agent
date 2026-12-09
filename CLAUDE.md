@@ -126,6 +126,13 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
    2-day notice could go out; "2 days" are calendar days counted from when the OSA gets the job. Not built: Phase 1's
    Client notice crew drafts a notice as soon as it sees a booked visit, with no timing rule.
 
+10. **An agent now picks the technician; staff confirm (Fernando, 9 Dec 2026). This replaces decision 1.** In our
+   proposal an agent picks the technician and the day (from the job kind, skills, gear, availability and travel), and
+   staff confirm the schedule and book it in Simpro: that is the person in the loop. The agent still never writes to
+   Simpro. Drawn on `site-visit-notices-process-and-agents.pdf` only; the combined chart and the captain-and-crews chart
+   still say staff choose. Not built: there is no Scheduling crew in Phase 1. Based on what we now know of how the OSA
+   schedules (Redmen Operations workflow; job kinds are Simpro cost centres; Simpro UAT survey of 9 Dec).
+
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
 A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
 
@@ -413,6 +420,12 @@ Edge cases settled with Fernando (1 Dec 2026):
 - **The Service report crew's connection is not decided yet.** It may also read Simpro itself for more detail than
   the technician's notes. Wait for more information from Fernando before designing it.
 
+## Git and GitHub (Fernando, 8 Dec 2026) - hard rule
+- The repository is on GitHub: `Liam-Moriarty/Redmen-Ops-Agent`, remote `origin`. Keep it private: `CLAUDE.md` and `docs/` name Redmen staff.
+- **Claude may push branches in this repository, but never to `main`, `staging` or `prod`, and never merges**
+  (no `git merge` into those branches, no `gh pr merge`, no auto-merge). No force-push. Fernando reviews and merges.
+- This widens the global rule (only a new branch made for a PR) for this repository only.
+
 ## Rules carried over
 - No secrets in code or git. No Gemini API keys (company policy): Vertex AI with ADC, project `gemini-api-keys-1`.
 - Never change the Hub's UI; use its own cards (draft as a file on an `approve` card, facts, links, buttons).
@@ -432,6 +445,18 @@ Edge cases settled with Fernando (1 Dec 2026):
 
 ## Open questions
 Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
+
+### Scheduling crew and notice timing (held by Fernando, 9 Dec 2026)
+Design: `docs/superpowers/specs/2026-12-09-scheduling-and-notice-timing-design.md`. Four questions from the builder check are
+held; the build uses a working rule for each (listed in the design):
+1. A visit booked after its notice day has passed: notice or "call the client"? Working rule: worked out again from the
+   booking day; notice straight away if the visit is at least 2 days away, else the call card.
+2. Which jobs count as "waiting for a technician"? Working rule: read the job Stage; only Pending jobs issued in the last
+   14 days with no real technician booked.
+3. Other emails when no notice went out. Working rule: "visit moved" only after a notice was drafted; a "no notices"
+   client gets no "on the way" or "visit moved" email either.
+4. Calendar or working days, and weekends. Working rule: calendar days; a weekend card appears on the Monday if that is
+   still before the visit day.
 
 ### Decided by the build (to confirm with Fernando, 3 Dec 2026)
 Product decisions taken while building Phase 1 that Fernando should see (the full list of rulings is in
@@ -557,3 +582,5 @@ Approval
 | 8 Dec | `redmen-ops-process-and-agents.pdf` now shows where people stay in the loop and what the agents do (asked for by Fernando): where a person decides, each crew's box is split into the agent's job (it drafts) and an orange staff box beside it (staff approve and send, or decide), since tags on the agent's box read as if the agent approved; plus two panels at the bottom (people's part, the agents' job). The notice timing rule is not on it yet. |
 | 8 Dec | **`redmen-ops-process-and-agents.pdf` simplified (Fernando):** it now shows only today's process (left) beside our proposal (right): for each step, what an agent takes over (drafts, collects or checks) and the staff step after it, or "Stays as today". Crew names, crew descriptions, the Simpro column, the Captain's frame and the agent panels were removed; **those details belong only on `redmen-ops-captain-and-crews.pdf`**. The left column says the OSA "sends" the notice, because how it is sent today was never stated. |
 | 8 Dec | **Confirmed by Fernando:** the OSA books the technician in the step where they get the job number and check the schedule and the gear (before the notice, which names the technician). The process chart's OSA step now says so. Not confirmed: whether the booking is only final once the job is locked after the client's approval. |
+| 8 Dec | **Two separate charts added (Fernando), in the same style as the combined one, which stays:** `site-visit-notices-process-and-agents.pdf` (row 75: new job to the technician arriving on site, plus the "at any time" change email) and `service-report-process-and-agents.pdf` (row 77: work note to the AS 1851 test sheet, then invoice and DARN outside). Sources in `docs/`. The split point is the technician arriving on site. |
+| 9 Dec | **Design decision 10 (Fernando): an agent picks the technician and the day, staff confirm and book it in Simpro.** `site-visit-notices-process-and-agents.pdf` updated: the scheduling step in "Our proposal" is now an agent box (picks the technician and the day from the job kind, skills, gear, availability and travel) beside a staff box (confirm the schedule and book it in Simpro); the legend says "drafts, picks or checks"; the footnote says staff confirm what the agent picks. Later the same day, at Fernando's request, that step was redrawn as a decision flow: the agent picks, a staff diamond asks "right technician and day?", Yes leads to staff booking it in Simpro, No sends it back to the agent with the reason. Then redrawn again to Fernando's own sketch: an agent diamond "picks the technician and the day" branches to four checks (available, skills for the job kind, tools and gear, certificate and licence); if all four are met, staff book it in Simpro; if not, staff schedule the job by hand. Travel is no longer listed as a check. Then the dotted lines between the two columns were removed (Fernando: they looked like the two processes were connected), and "Our proposal" is now one flow with arrows from the new job to the visit carrying on; the change email stays separate. Finally (Fernando) the chart was split: `site-visit-notices-process-and-agents.pdf` now shows our proposal only, drawn larger, and the process today moved to its own chart, `site-visit-notices-process-today.pdf` (source `docs/site-visit-notices-process-today.html`). Then the notice step became three decisions (Fernando): does the client want notices (no: no email); is the visit 2 to 4 weeks away (yes: notice for that window); is there time to send it 2 days after the job came in (yes: notice then); if not, no notice email and the agent checks the job notes for a call request, and the technician or the OSA calls before going. Our reading of "the note of the technician" as the call request in the job notes is to confirm. The combined chart and the captain-and-crews chart are not changed yet. Also today: Simpro UAT survey of the job fields, statuses and kinds of jobs (cost centres); CFSP is not a kind of job. Details in the Obsidian vault, Simpro UAT MCP note. **Scheduling crew and notice timing designed and planned** (`docs/superpowers/specs/2026-12-09-scheduling-and-notice-timing-design.md`, `docs/superpowers/plans/2026-12-09-scheduling-and-notice-timing.md`, 8 tasks): availability only for now (skills, tools and gear, certificates and licences later from the OSA Whiteboard spreadsheet); every site gets a notice by default; notice timing confirmed. Four questions held with working rules. **To build on 10 Dec**, then test in the Hub. |

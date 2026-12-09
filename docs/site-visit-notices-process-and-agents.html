@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site visit notices: our proposal</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  svg { display: block; width: 210mm; height: 296.5mm; }
+  text { font-family: "Segoe UI", Arial, Helvetica, sans-serif; fill: #1b1f24; }
+</style>
+</head>
+<body>
+<svg id="c" viewBox="0 0 1000 1412" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a424d"/>
+    </marker>
+  </defs>
+</svg>
+<script>
+const svg = document.getElementById('c');
+let ROOT = svg;
+const NS = 'http://www.w3.org/2000/svg';
+const DARK = '#22303f';
+const COL = {
+  agent: { fill: '#dbe9fb', stroke: '#2f6fbd', sw: 2 },
+  staff: { fill: '#fde9c4', stroke: '#b9770e' },
+  tech:  { fill: '#e8dcf5', stroke: '#7a4bb0' },
+  tl:    { fill: '#e1e5ea', stroke: '#2b323b', sw: 2.2 },
+  step:  { fill: '#ffffff', stroke: '#6b7480' },
+  plain: { fill: '#ffffff', stroke: '#6b7480', dash: '5 4' },
+  same:  { fill: '#f4f5f7', stroke: '#b4bac2' },
+};
+function el(name, attrs, parent) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || ROOT).appendChild(e);
+  return e;
+}
+function lines(x, y, arr, size, weight, anchor, color) {
+  const lh = size * 1.25;
+  const y0 = y - ((arr.length - 1) * lh) / 2;
+  arr.forEach((t, i) => {
+    const e = el('text', { x, y: y0 + i * lh, 'font-size': size, 'font-weight': weight || 400,
+      'text-anchor': anchor || 'middle', 'dominant-baseline': 'central' });
+    if (color) e.style.fill = color;
+    e.textContent = t;
+  });
+}
+function rect(x, y, w, h, kind) {
+  const c = COL[kind];
+  el('rect', { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: kind === 'tl' ? Math.min(h / 2, 18) : 7,
+    fill: c.fill, stroke: c.stroke, 'stroke-width': c.sw || 1.6, 'stroke-dasharray': c.dash || 'none' });
+}
+function box(x, y, w, h, kind, arr) { rect(x, y, w, h, kind); lines(x, y, arr, 12.5); }
+function path(pts, dashed) {
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' ');
+  const a = { d, fill: 'none', stroke: dashed ? '#6b7480' : '#3a424d', 'stroke-width': dashed ? 1.5 : 1.7,
+    'stroke-dasharray': dashed ? '3 4' : 'none' };
+  if (!dashed) a['marker-end'] = 'url(#arrow)';
+  el('path', a);
+}
+
+
+
+const L = 250, LW = 380;
+function draw(rows, spans) {
+  rows.forEach((r, i) => {
+    const [y, h, kind, txt, prop, noIn] = r;
+    box(L, y, LW, h, kind, txt);
+    const n = rows[i + 1];
+    if (n && !n[5]) path([[L, y + h / 2], [L, n[0] - n[1] / 2]]);
+    if (!prop) return;
+    if (prop[0] === 'agent') box(740, y, 430, h, 'agent', prop[1]);
+    else if (prop[0] === 'same') { rect(740, y, 430, h, 'same'); lines(740, y, prop[1], 12.5, 400, 'middle', '#5b636d'); }
+    else if (prop[0] === 'staff') box(740, y, 430, h, 'staff', prop[1]);
+    else if (prop[0] === 'plain') box(740, y, 430, h, 'plain', prop[1]);
+    else if (prop[0] === 'decide') decide(y, prop);
+    else {
+      box(640, y, 230, h, 'agent', prop[1]);
+      path([[755, y], [783, y]]);
+      box(872, y, 170, h, 'staff', prop[2]);
+    }
+  });
+  (spans || []).forEach(s => {
+    box(740, (s.top + s.bottom) / 2, 430, s.bottom - s.top, 'agent', s.text);
+  });
+}
+function decide(y, prop) {
+  const dcx = 585, dx = 60, dy = 66;
+  el('polygon', { points: [[dcx - dx, y], [dcx, y - dy], [dcx + dx, y], [dcx, y + dy]].map(p => p.join(',')).join(' '),
+    fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 2 });
+  lines(dcx, y, prop[1], 11.5);
+  const bx = 669, ccx = 777, cw = 168, ch = 34, ys = [-69, -23, 23, 69].map(d => y + d);
+  path([[dcx + dx, y], [bx, y]]);
+  el('line', { x1: bx, y1: ys[0], x2: bx, y2: ys[3], stroke: '#3a424d', 'stroke-width': 1.7 });
+  const mx = 885;
+  ys.forEach((cy, i) => {
+    path([[bx, cy], [ccx - cw / 2 - 2, cy]]);
+    rect(ccx, cy, cw, ch, 'agent'); lines(ccx, cy, prop[2][i], 11.5);
+    el('line', { x1: ccx + cw / 2, y1: cy, x2: mx, y2: cy, stroke: '#3a424d', 'stroke-width': 1.7 });
+  });
+  el('line', { x1: mx, y1: ys[0], x2: mx, y2: ys[3], stroke: '#3a424d', 'stroke-width': 1.7 });
+  path([[mx, y], [906, y]]);
+  rect(940, y, 64, 62, 'staff'); lines(940, y, prop[3], 11.5);
+  lines(940, y - 48, ['If all four', 'are met'], 11, 700);
+  path([[dcx, y + dy], [dcx, y + 96]]);
+  lines(dcx + 8, y + 76, ['If not'], 11, 700, 'start');
+  box(dcx, y + 122, 150, 52, 'staff', prop[4]);
+}
+function header(title, sub1, sub2, key) {
+  lines(40, 40, [title], 25, 700, 'start');
+  lines(40, 66, [sub1], 12.5, 400, 'start');
+  lines(40, 83, [sub2], 12.5, 400, 'start');
+  key.forEach(k => {
+    const c = COL[k[1]];
+    el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
+      'stroke-width': c.sw ? 2 : 1.4, 'stroke-dasharray': c.dash ? '3 2' : 'none' });
+    lines(k[0] + 27, 111, [k[2]], 12, 400, 'start');
+  });
+}
+function notes(y, arr) { arr.forEach((t, i) => lines(40, y + i * 18, [t], 12, 400, 'start')); }
+
+header('Site visit notices: our proposal',
+  'From the new job to the technician arriving on site: what an agent takes over, and where staff stay in the loop.',
+  'Updated 9 December 2026. Master List row 75. How it runs today is on its own chart; what happens after arrival is on the service report chart.',
+  [[40, 'agent', 'Agent (drafts, picks or checks)'], [265, 'staff', 'Staff'], [330, 'tech', 'Technician'], [430, 'step', 'What happens'], [550, 'plain', 'Outside this part']]);
+ROOT = el('g', { transform: 'translate(-274.6,-29.2) scale(1.03)' }, svg);
+function diamond(cx, cy, dx, dy, txt) {
+  el('polygon', { points: [[cx - dx, cy], [cx, cy - dy], [cx + dx, cy], [cx, cy + dy]].map(p => p.join(',')).join(' '),
+    fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 2 });
+  lines(cx, cy, txt, 11.5);
+}
+function pair(y, h, a, s) { box(640, y, 230, h, 'agent', a); path([[755, y], [783, y]]); box(872, y, 170, h, 'staff', s); }
+function line(pts) { el('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: '#3a424d', 'stroke-width': 1.7 }); }
+function tag(x, y, t, anchor) { lines(x, y, [t], 11, 700, anchor || 'start'); }
+
+// New job and the technician
+box(740, 200, 430, 52, 'agent', ['An agent shows the new job to staff']);
+path([[585, 226], [585, 267]]);
+decide(335, ['decide', ['An agent picks', 'the technician', 'and the day'], [['Technician is available'], ['Has the skills for the job kind'], ['Has the tools and gear'], ['Has the certificate and licence']], ['Staff', 'book it', 'in Simpro'], ['Staff schedule', 'the job by hand']]);
+line([[940, 366], [940, 505], [585, 505]]);
+path([[585, 483], [585, 516]]);
+
+// The notice: does the client get one, and when
+const DX = 70, DY = 48;
+function dtext(cx, cy, txt) { lines(cx, cy, txt, 11); }
+function d2(cx, cy, txt) {
+  el('polygon', { points: [[cx - DX, cy], [cx, cy - DY], [cx + DX, cy], [cx, cy + DY]].map(p => p.join(',')).join(' '),
+    fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 2 });
+  dtext(cx, cy, txt);
+}
+function notice(y, txt) {
+  path([[655, y], [687, y]]); tag(661, y - 10, 'Yes', 'start');
+  box(760, y, 144, 56, 'agent', txt);
+  path([[832, y], [846, y]]);
+  box(903, y, 114, 56, 'staff', ['Staff approve', 'and send it']);
+}
+d2(585, 566, ['Does the client', 'want notices?']);
+path([[655, 566], [687, 566]]); tag(661, 556, 'No', 'start');
+box(825, 566, 270, 44, 'step', ['No notice email: the client asked for none']);
+path([[585, 614], [585, 634]]); tag(593, 624, 'Yes');
+d2(585, 684, ['Is the visit', '2 to 4 weeks', 'away?']);
+notice(684, ['An agent drafts the', 'notice for 2 to 4', 'weeks before the visit']);
+path([[585, 732], [585, 752]]); tag(593, 742, 'No');
+d2(585, 802, ['Time to send it', '2 days after', 'the job came in?']);
+notice(802, ['An agent drafts the', 'notice to go 2 days', 'after the job came in']);
+path([[585, 850], [585, 868]]); tag(593, 859, 'No');
+box(585, 900, 140, 60, 'agent', ['No notice email. The', 'agent checks the job', 'notes for a call request']);
+path([[655, 900], [678, 900]]);
+box(820, 900, 280, 48, 'tech', ['The technician (or the OSA) calls', 'the client before going']);
+
+// Every path joins again
+line([[960, 566], [978, 566], [978, 960]]);
+line([[960, 684], [978, 684]]); line([[960, 802], [978, 802]]); line([[960, 900], [978, 900]]);
+line([[978, 960], [640, 960]]);
+path([[640, 960], [640, 994]]);
+lines(810, 948, ['Then as today until the technician sets off'], 11, 400, 'middle', '#5b636d');
+pair(1020, 48, ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']);
+path([[872, 1044], [872, 1072], [740, 1072], [740, 1096]]);
+box(740, 1120, 430, 44, 'plain', ['The visit carries on: see the service report chart']);
+box(740, 1212, 430, 48, 'step', ['At any time: the technician stops on the way,', 'or the visit is cancelled or moved']);
+path([[640, 1236], [640, 1262]]);
+pair(1290, 52, ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']);
+ROOT = svg;
+notes(1350, [
+  'The agents only read from Simpro and only draft. Staff approve and send every email, staff book in Simpro the technician an agent picks',
+  '(or schedule by hand when no technician meets all four checks), and staff lock the job.',
+  'Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.',
+]);
+</script>
+</body>
+</html>

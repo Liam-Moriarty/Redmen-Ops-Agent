@@ -36,6 +36,7 @@ _ROUTES: tuple[tuple[str, str], ...] = (
     ("signatures", _PREFIX + _WORK_ORDER + r"/mobileSignatures/"),
     ("activity_schedules", _PREFIX + r"activitySchedules/"),
     ("job_work_orders", _PREFIX + r"jobWorkOrders/"),
+    ("employees", _PREFIX + r"employees/"),
 )
 
 READ_ROUTES: tuple[re.Pattern[str], ...] = tuple(re.compile(pattern, re.ASCII) for _, pattern in _ROUTES)
@@ -49,8 +50,20 @@ _WORK_ORDER_COLUMNS = frozenset(
 # models). Never the site's PrivateNotes, a job's Notes, prices, banking or custom fields.
 ALLOWED_COLUMNS: dict[str, frozenset[str]] = {
     "schedules": frozenset({"ID", "Type", "Reference", "Staff", "Date", "Blocks", "DateModified"}),
+    # a job's Description is the attendance template staff fill in; its internal Notes are never read
     "jobs": frozenset(
-        {"ID", "Name", "CustomerContact", "Site", "SiteContact", "Tags", "DateIssued", "DueDate"}
+        {
+            "ID",
+            "Name",
+            "CustomerContact",
+            "Site",
+            "SiteContact",
+            "Tags",
+            "DateIssued",
+            "DueDate",
+            "Description",
+            "Stage",
+        }
     ),
     "sites": frozenset({"ID", "Name", "PublicNotes"}),
     "mobile_status": frozenset({"ID", "Staff", "WorkOrder", "Status", "DateLogged", "DateSynced"}),
@@ -59,6 +72,7 @@ ALLOWED_COLUMNS: dict[str, frozenset[str]] = {
     "signatures": frozenset({"Technician", "Client"}),
     "activity_schedules": frozenset({"ID", "Staff", "Date", "Activity"}),
     "job_work_orders": _WORK_ORDER_COLUMNS,
+    "employees": frozenset({"ID", "Name", "Position", "Archived"}),  # no contact details
 }
 
 # Anything outside printable ASCII, and the characters that can change what a path means.

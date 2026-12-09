@@ -55,6 +55,7 @@ def _clean_job(job: Job) -> Job:
     return job.model_copy(
         update={
             "name": safe_text(job.name),
+            "description": safe_text(job.description),
             "site_contact": _without_details(job.site_contact),
             "customer_contact": _without_details(job.customer_contact),
         }

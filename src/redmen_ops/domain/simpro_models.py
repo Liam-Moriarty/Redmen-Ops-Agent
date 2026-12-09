@@ -83,7 +83,10 @@ class Tag(_Record):
 
 
 class Job(_Record):
-    """The job a visit belongs to. Its private notes, description, prices and custom fields are not read."""
+    """The job a visit belongs to. Its internal notes (`Notes`), prices and custom fields are not read.
+
+    The description (the attendance template staff fill in) is read for a "no notices" line or a call request,
+    and the stage for whether the job is waiting for a technician."""
 
     id: int = Field(alias="ID")
     name: str = Field(alias="Name")
@@ -93,6 +96,8 @@ class Job(_Record):
     tags: list[Tag] = Field(default_factory=list, alias="Tags")
     date_issued: dt.date | None = Field(default=None, alias="DateIssued")
     due_date: dt.date | None = Field(default=None, alias="DueDate")
+    description: str = Field(default="", alias="Description")  # HTML
+    stage: str = Field(default="", alias="Stage")  # Pending | Progress | Complete | Invoiced | Archived
 
 
 class Site(_Record):
@@ -116,6 +121,17 @@ class StaffMember(_Record):
     name: str = Field(alias="Name")
     position: str = Field(default="", alias="Position")
     primary_contact: StaffContact | None = Field(default=None, alias="PrimaryContact")
+    archived: bool = Field(default=False, alias="Archived")
+
+
+class Employee(_Record):
+    """One row of the employees list (`/employees/`), as the Scheduling crew reads it: who may be proposed.
+
+    No contact details: the list is read with these four columns only."""
+
+    id: int = Field(alias="ID")
+    name: str = Field(alias="Name")
+    position: str = Field(default="", alias="Position")
     archived: bool = Field(default=False, alias="Archived")
 
 

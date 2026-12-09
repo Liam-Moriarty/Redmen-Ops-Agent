@@ -20,6 +20,7 @@ from redmen_ops.clock import Clock
 from redmen_ops.domain.simpro_models import (
     ActivitySchedule,
     Attachment,
+    Employee,
     Job,
     MobileSignatures,
     MobileStatusLog,
@@ -78,6 +79,8 @@ class FixtureSimpro:
             self._signatures[owner] = MobileSignatures.model_validate(record)
         self._activities = [ActivitySchedule.model_validate(r) for r in data["activity_schedules"]]
         self._activity_modified = {r["ID"]: r["DateModified"] for r in data["activity_schedules"]}
+        # the four columns the employees list is read with; contact details are dropped on reading
+        self._employees = [Employee.model_validate(r) for r in data["employees"]]
 
     def _now(self) -> datetime:
         return self._clock.now()
@@ -192,3 +195,9 @@ class FixtureSimpro:
                 continue
             found.append(activity)
         return sorted(found, key=lambda a: a.id)
+
+    # who works here
+
+    async def list_employees(self) -> list[Employee]:
+        """Every employee, archived ones included: the caller decides who may be proposed."""
+        return sorted(self._employees, key=lambda e: e.id)

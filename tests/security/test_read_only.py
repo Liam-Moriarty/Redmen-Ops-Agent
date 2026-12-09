@@ -53,6 +53,7 @@ def test_a_route_off_the_list_is_refused() -> None:
         WO + "/mobileSignatures/",
         BASE + "activitySchedules/",
         BASE + "jobWorkOrders/",
+        BASE + "employees/",
     ],
 )
 def test_a_listed_route_passes(path: str) -> None:
@@ -144,6 +145,7 @@ ROUTE_MODELS: dict[str, type[simpro_models._Record]] = {
     "signatures": simpro_models.MobileSignatures,
     "activity_schedules": simpro_models.ActivitySchedule,
     "job_work_orders": simpro_models.WorkOrder,
+    "employees": simpro_models.Employee,
 }
 
 
@@ -170,10 +172,26 @@ def test_the_private_notes_of_a_site_are_refused() -> None:
     assert "PrivateNotes" not in ALLOWED_COLUMNS["sites"]
 
 
-@pytest.mark.parametrize("column", ["Total", "Banking", "Notes", "CustomFields", "Customer", "Stage"])
+@pytest.mark.parametrize("column", ["Total", "Banking", "Notes", "CustomFields", "Customer", "Status"])
 def test_fields_of_a_job_the_code_does_not_read_are_refused(column: str) -> None:
     with pytest.raises(WriteRefused):
         check_request("GET", BASE + "jobs/20417", f"ID,{column}")
+
+
+def test_a_job_may_be_read_with_its_description_and_stage_but_never_its_notes() -> None:
+    check_request("GET", BASE + "jobs/20417", "ID,Description,Stage")
+    check_request("GET", BASE + "jobs/", "ID,Description,Stage")
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "jobs/20417", "ID,Description,Notes")
+
+
+def test_the_employees_may_be_listed_with_four_columns_only() -> None:
+    check_request("GET", BASE + "employees/", "ID,Name,Position,Archived")
+    for column in ("PrimaryContact", "Zones", "Banking"):
+        with pytest.raises(WriteRefused):
+            check_request("GET", BASE + "employees/", f"ID,Name,Position,Archived,{column}")
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "employees/27", "ID")  # one employee is not a route: the list is enough
 
 
 @pytest.mark.parametrize("path", [BASE + "customers/companies/518", BASE + "customers/companies/"])
@@ -183,8 +201,8 @@ def test_the_customer_route_is_refused(path: str) -> None:
 
 
 def test_every_route_has_one_pattern() -> None:
-    assert len(READ_ROUTES) == 11
-    assert len({p.pattern for p in READ_ROUTES}) == 11
+    assert len(READ_ROUTES) == 12
+    assert len({p.pattern for p in READ_ROUTES}) == 12
 
 
 def test_the_list_of_jobs_may_be_read_with_its_listed_columns_only() -> None:

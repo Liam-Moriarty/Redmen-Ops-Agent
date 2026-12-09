@@ -90,3 +90,21 @@ async def test_the_kinds_are_checked_repair_first() -> None:
         "sprinkler_test",
         "general",
     ]
+
+
+def test_the_notice_and_scheduling_rules_load() -> None:
+    rules = load_rules()
+    assert rules.notice.window_max_days == 28
+    assert rules.notice.window_min_days == 14
+    assert rules.notice.late_gap_days == 2
+    assert rules.notice.min_days_before_visit == 2
+    assert rules.notice.quote_max_chars == 200
+    assert "no notices" in rules.notice.no_notice_phrases
+    assert "call before" in rules.notice.call_request_phrases
+    assert rules.scheduling.full_day_hours == 8.0
+    assert rules.scheduling.propose_count == 3
+    assert rules.scheduling.waiting_stage == "Pending"
+    assert rules.scheduling.working_days == (0, 1, 2, 3, 4)
+    assert rules.scheduling.technician_word == "Technician"
+    assert rules.scheduling.days_ahead_without_due == 28
+    assert rules.scheduling.issued_days_back == 14

@@ -7,6 +7,27 @@ jobs_days_back = 14   # how far back the job board looks for a job's last visit
 day_start = "07:00"   # Sydney time: when the morning cards are made
 sick_activity_names = ["Sick Leave", "Off Sick"]
 
+# When a client gets a visit notice. Days are calendar days (working rule 4, held question, 9 Dec 2026).
+[notice]
+window_max_days = 28        # the notice goes out 4 weeks before the visit at the earliest
+window_min_days = 14        # a job that comes in 2 to 4 weeks before the visit gets its notice straight away
+late_gap_days = 2           # a job that comes in later gets its notice 2 days after it came in
+min_days_before_visit = 2   # a visit booked later still gets a notice only if it is at least this far away
+quote_max_chars = 200       # how much of a line from the notes a card quotes
+# Phrases looked for in the site's public notes and the job description, case-blind.
+no_notice_phrases = ["no notice", "no notices", "do not notify", "don't notify", "no need to notify", "does not want a notice", "doesn't want a notice"]
+call_request_phrases = ["call before", "phone before", "ring before", "call on approach", "phone on approach", "call ahead", "minutes before arrival", "minutes before attending"]
+
+# How the Scheduling crew proposes a technician and a day (availability only for now).
+[scheduling]
+technician_word = "Technician"   # an employee whose position contains this word can be proposed
+working_days = [0, 1, 2, 3, 4]   # Monday to Friday
+full_day_hours = 8.0             # booked job hours that make a full day
+propose_count = 3                # how many technicians a card proposes
+days_ahead_without_due = 28      # how far ahead to look when a job has no due date
+waiting_stage = "Pending"        # the job stage of a job waiting for a technician (working rule 2)
+issued_days_back = 14            # only jobs issued this recently get a proposal (working rule 2)
+
 # Kinds are checked in this order; the first whose keywords match the job name or a tag wins.
 # A repair or call-out is checked first so it is never taken for a test.
 # "general" has no keywords and is the fallback.

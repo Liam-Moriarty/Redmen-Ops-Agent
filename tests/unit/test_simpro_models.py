@@ -8,6 +8,7 @@ from redmen_ops.domain.forms_models import TestForm, TestItem
 from redmen_ops.domain.simpro_models import (
     ActivitySchedule,
     Attachment,
+    Employee,
     Job,
     MobileSignatures,
     MobileStatusLog,
@@ -106,3 +107,31 @@ def test_models_accept_python_names_too() -> None:
 def test_an_unknown_test_result_is_refused() -> None:
     with pytest.raises(ValidationError):
         TestItem(asset_name="x", location="y", service_level="Monthly", result="Maybe", notes="")  # type: ignore[arg-type]
+
+
+def test_a_job_keeps_its_description_and_stage() -> None:
+    site = {"ID": 2, "Name": "y"}
+    job = Job.model_validate(
+        {"ID": 1, "Name": "x", "Site": site, "Description": "<p>x</p>", "Stage": "Pending"}
+    )
+    assert job.description == "<p>x</p>" and job.stage == "Pending"
+    plain = Job.model_validate({"ID": 1, "Name": "x", "Site": site})
+    assert plain.description == "" and plain.stage == ""
+
+
+def test_an_employee_holds_only_what_the_scheduling_crew_reads() -> None:
+    record = {
+        "ID": 27,
+        "Name": "Daniel Reyes",
+        "Position": "Fire Technician",
+        "Archived": False,
+        "PrimaryContact": {"Email": "x@y.example", "CellPhone": "0400 000 000"},
+    }
+    employee = Employee.model_validate(record)
+    assert (employee.id, employee.name, employee.position, employee.archived) == (
+        27,
+        "Daniel Reyes",
+        "Fire Technician",
+        False,
+    )
+    assert not hasattr(employee, "primary_contact") and "0400" not in repr(employee)

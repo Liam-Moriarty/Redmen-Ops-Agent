@@ -89,17 +89,26 @@ function draw(rows, spans) {
   });
 }
 function decide(y, prop) {
-  box(640, y, 230, 64, 'agent', prop[1]);
-  path([[755, y], [783, y]]);
-  const c = COL.staff, dx = 87, dy = 40, cx = 872;
-  el('polygon', { points: [[cx - dx, y], [cx, y - dy], [cx + dx, y], [cx, y + dy]].map(p => p.join(',')).join(' '),
-    fill: c.fill, stroke: c.stroke, 'stroke-width': 1.6 });
-  lines(cx, y, prop[2], 12);
-  path([[cx, y + dy], [cx, y + 70]]);
-  lines(cx + 8, y + 55, ['Yes'], 11.5, 700, 'start');
-  box(cx, y + 95, 170, 48, 'staff', prop[3]);
-  path([[cx, y - dy], [cx, y - 58], [640, y - 58], [640, y - 33]]);
-  lines(756, y - 70, prop[4], 11.5, 400, 'middle');
+  const dcx = 590, dx = 66, dy = 56;
+  el('polygon', { points: [[dcx - dx, y], [dcx, y - dy], [dcx + dx, y], [dcx, y + dy]].map(p => p.join(',')).join(' '),
+    fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 2 });
+  lines(dcx, y, prop[1], 12);
+  const bx = 666, ccx = 768, cw = 184, ch = 34, ys = [-69, -23, 23, 69].map(d => y + d);
+  path([[dcx + dx, y], [bx, y]]);
+  el('line', { x1: bx, y1: ys[0], x2: bx, y2: ys[3], stroke: '#3a424d', 'stroke-width': 1.7 });
+  const mx = 866;
+  ys.forEach((cy, i) => {
+    path([[bx, cy], [ccx - cw / 2 - 2, cy]]);
+    box(ccx, cy, cw, ch, 'agent', prop[2][i]);
+    el('line', { x1: ccx + cw / 2, y1: cy, x2: mx, y2: cy, stroke: '#3a424d', 'stroke-width': 1.7 });
+  });
+  el('line', { x1: mx, y1: ys[0], x2: mx, y2: ys[3], stroke: '#3a424d', 'stroke-width': 1.7 });
+  path([[mx, y], [871, y]]);
+  box(913, y, 82, 62, 'staff', prop[3]);
+  lines(913, y - 48, ['If all four', 'are met'], 11, 700);
+  path([[dcx, y + dy], [dcx, y + 96]]);
+  lines(dcx + 8, y + 76, ['If not'], 11, 700, 'start');
+  box(dcx, y + 122, 150, 52, 'staff', prop[4]);
 }
 function header(title, sub1, sub2) {
   lines(40, 40, [title], 25, 700, 'start');
@@ -121,21 +130,21 @@ function notes(y, arr) { arr.forEach((t, i) => lines(40, y + i * 18, [t], 12, 40
 header('Site visit notices: the process today and our proposal',
   'From the new job to the technician arriving on site. Left: how it runs today. Right: what an agent takes over, and where staff stay in the loop.',
   'Updated 9 December 2026. Master List row 75. What happens after arrival is on the service report chart; the whole process is on one combined chart.');
-el('line', { x1: 490, y1: 140, x2: 490, y2: 1110, stroke: '#c9ced4', 'stroke-width': 1.2 });
+el('line', { x1: 490, y1: 140, x2: 490, y2: 1170, stroke: '#c9ced4', 'stroke-width': 1.2 });
 draw([
   [200, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job'], ['agent', ['An agent shows the new job to staff']]],
-  [320, 60, 'staff', ['The OSA gets the job number, checks', 'the schedule and the gear, and books', 'a technician'], ['decide', ['An agent picks the technician', 'and the day: job kind, skills,', 'gear, availability and travel'], ['Staff: right', 'technician', 'and day?'], ['Staff book it', 'in Simpro'], ['No: staff say why and the agent picks again']]],
-  [490, 48, 'staff', ['The OSA sends a notice to the client'], ['pair', ['An agent drafts the notice'], ['Staff approve', 'and send it']]],
-  [580, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']],
-  [670, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']],
-  [760, 48, 'tech', ['The technician sets off for the site'], ['pair', ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']]],
-  [850, 48, 'tech', ['The technician arrives on site']],
-  [940, 44, 'plain', ['The visit carries on: see the service report chart']],
-  [1050, 64, 'step', ['At any time: the technician stops on', 'the way, or the visit is cancelled', 'or moved'], ['pair', ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']], true],
+  [335, 60, 'staff', ['The OSA gets the job number, checks', 'the schedule and the gear, and books', 'a technician'], ['decide', ['An agent picks', 'the technician', 'and the day'], [['Technician is available'], ['Has the skills for the job kind'], ['Has the tools and gear'], ['Has the certificate and licence']], ['Staff book', 'it in Simpro'], ['Staff schedule', 'the job by hand']]],
+  [550, 48, 'staff', ['The OSA sends a notice to the client'], ['pair', ['An agent drafts the notice'], ['Staff approve', 'and send it']]],
+  [640, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']],
+  [730, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']],
+  [820, 48, 'tech', ['The technician sets off for the site'], ['pair', ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']]],
+  [910, 48, 'tech', ['The technician arrives on site']],
+  [1000, 44, 'plain', ['The visit carries on: see the service report chart']],
+  [1110, 64, 'step', ['At any time: the technician stops on', 'the way, or the visit is cancelled', 'or moved'], ['pair', ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']], true],
 ]);
-notes(1160, [
+notes(1220, [
   'In our proposal the agents only read from Simpro and only draft. Staff approve and send every email,',
-  'staff check the technician and day an agent picks and book it in Simpro (or send it back), and staff lock the job.',
+  'staff book in Simpro the technician an agent picks (or schedule by hand when no technician meets all four checks), and staff lock the job.',
   'Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.',
 ]);
 </script>

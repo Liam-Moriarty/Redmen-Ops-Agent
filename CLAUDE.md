@@ -446,6 +446,18 @@ Edge cases settled with Fernando (1 Dec 2026):
 ## Open questions
 Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
 
+### Scheduling crew and notice timing (held by Fernando, 9 Dec 2026)
+Design: `docs/superpowers/specs/2026-12-09-scheduling-and-notice-timing-design.md`. Four questions from the builder check are
+held; the build uses a working rule for each (listed in the design):
+1. A visit booked after its notice day has passed: notice or "call the client"? Working rule: worked out again from the
+   booking day; notice straight away if the visit is at least 2 days away, else the call card.
+2. Which jobs count as "waiting for a technician"? Working rule: read the job Stage; only Pending jobs issued in the last
+   14 days with no real technician booked.
+3. Other emails when no notice went out. Working rule: "visit moved" only after a notice was drafted; a "no notices"
+   client gets no "on the way" or "visit moved" email either.
+4. Calendar or working days, and weekends. Working rule: calendar days; a weekend card appears on the Monday if that is
+   still before the visit day.
+
 ### Decided by the build (to confirm with Fernando, 3 Dec 2026)
 Product decisions taken while building Phase 1 that Fernando should see (the full list of rulings is in
 `docs/architecture.md`, "Changed from the plan"):

@@ -125,25 +125,66 @@ function notes(y, arr) { arr.forEach((t, i) => lines(40, y + i * 18, [t], 12, 40
 header('Site visit notices: our proposal',
   'From the new job to the technician arriving on site: what an agent takes over, and where staff stay in the loop.',
   'Updated 9 December 2026. Master List row 75. How it runs today is on its own chart; what happens after arrival is on the service report chart.',
-  [[40, 'agent', 'Agent (drafts, picks or checks)'], [265, 'staff', 'Staff'], [330, 'step', 'What happens'], [450, 'plain', 'Outside this part']]);
-ROOT = el('g', { transform: 'translate(-583.9,-103.75) scale(1.45)' }, svg);
+  [[40, 'agent', 'Agent (drafts, picks or checks)'], [265, 'staff', 'Staff'], [330, 'tech', 'Technician'], [430, 'step', 'What happens'], [550, 'plain', 'Outside this part']]);
+ROOT = el('g', { transform: 'translate(-274.6,-29.2) scale(1.03)' }, svg);
+function diamond(cx, cy, dx, dy, txt) {
+  el('polygon', { points: [[cx - dx, cy], [cx, cy - dy], [cx + dx, cy], [cx, cy + dy]].map(p => p.join(',')).join(' '),
+    fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 2 });
+  lines(cx, cy, txt, 11.5);
+}
+function pair(y, h, a, s) { box(640, y, 230, h, 'agent', a); path([[755, y], [783, y]]); box(872, y, 170, h, 'staff', s); }
+function line(pts) { el('path', { d: pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: '#3a424d', 'stroke-width': 1.7 }); }
+function tag(x, y, t, anchor) { lines(x, y, [t], 11, 700, anchor || 'start'); }
+
+// New job and the technician
 box(740, 200, 430, 52, 'agent', ['An agent shows the new job to staff']);
 path([[585, 226], [585, 267]]);
 decide(335, ['decide', ['An agent picks', 'the technician', 'and the day'], [['Technician is available'], ['Has the skills for the job kind'], ['Has the tools and gear'], ['Has the certificate and licence']], ['Staff', 'book it', 'in Simpro'], ['Staff schedule', 'the job by hand']]);
-el('path', { d: 'M940,366 L940,505 L585,505', fill: 'none', stroke: '#3a424d', 'stroke-width': 1.7 });
-path([[585, 483], [585, 524]]);
-function pair(y, h, a, s) { box(640, y, 230, h, 'agent', a); path([[755, y], [783, y]]); box(872, y, 170, h, 'staff', s); }
-pair(550, 48, ['An agent drafts the notice'], ['Staff approve', 'and send it']);
-path([[872, 574], [872, 610], [640, 610], [640, 644]]);
-lines(756, 600, ['Then as today until the technician sets off'], 11, 400, 'middle', '#5b636d');
-pair(670, 48, ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']);
-path([[872, 694], [872, 722], [740, 722], [740, 746]]);
-box(740, 770, 430, 44, 'plain', ['The visit carries on: see the service report chart']);
-box(740, 862, 430, 48, 'step', ['At any time: the technician stops on the way,', 'or the visit is cancelled or moved']);
-path([[640, 886], [640, 912]]);
-pair(940, 52, ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']);
+line([[940, 366], [940, 505], [585, 505]]);
+path([[585, 483], [585, 516]]);
+
+// The notice: does the client get one, and when
+const DX = 70, DY = 48;
+function dtext(cx, cy, txt) { lines(cx, cy, txt, 11); }
+function d2(cx, cy, txt) {
+  el('polygon', { points: [[cx - DX, cy], [cx, cy - DY], [cx + DX, cy], [cx, cy + DY]].map(p => p.join(',')).join(' '),
+    fill: COL.agent.fill, stroke: COL.agent.stroke, 'stroke-width': 2 });
+  dtext(cx, cy, txt);
+}
+function notice(y, txt) {
+  path([[655, y], [687, y]]); tag(661, y - 10, 'Yes', 'start');
+  box(760, y, 144, 56, 'agent', txt);
+  path([[832, y], [846, y]]);
+  box(903, y, 114, 56, 'staff', ['Staff approve', 'and send it']);
+}
+d2(585, 566, ['Does the client', 'want notices?']);
+path([[655, 566], [687, 566]]); tag(661, 556, 'No', 'start');
+box(825, 566, 270, 44, 'step', ['No notice email: the client asked for none']);
+path([[585, 614], [585, 634]]); tag(593, 624, 'Yes');
+d2(585, 684, ['Is the visit', '2 to 4 weeks', 'away?']);
+notice(684, ['An agent drafts the', 'notice for 2 to 4', 'weeks before the visit']);
+path([[585, 732], [585, 752]]); tag(593, 742, 'No');
+d2(585, 802, ['Time to send it', '2 days after', 'the job came in?']);
+notice(802, ['An agent drafts the', 'notice to go 2 days', 'after the job came in']);
+path([[585, 850], [585, 868]]); tag(593, 859, 'No');
+box(585, 900, 140, 60, 'agent', ['No notice email. The', 'agent checks the job', 'notes for a call request']);
+path([[655, 900], [678, 900]]);
+box(820, 900, 280, 48, 'tech', ['The technician (or the OSA) calls', 'the client before going']);
+
+// Every path joins again
+line([[960, 566], [978, 566], [978, 960]]);
+line([[960, 684], [978, 684]]); line([[960, 802], [978, 802]]); line([[960, 900], [978, 900]]);
+line([[978, 960], [640, 960]]);
+path([[640, 960], [640, 994]]);
+lines(810, 948, ['Then as today until the technician sets off'], 11, 400, 'middle', '#5b636d');
+pair(1020, 48, ['An agent drafts the', '"on the way" email'], ['Staff approve', 'and send it']);
+path([[872, 1044], [872, 1072], [740, 1072], [740, 1096]]);
+box(740, 1120, 430, 44, 'plain', ['The visit carries on: see the service report chart']);
+box(740, 1212, 430, 48, 'step', ['At any time: the technician stops on the way,', 'or the visit is cancelled or moved']);
+path([[640, 1236], [640, 1262]]);
+pair(1290, 52, ['An agent drafts an email', 'about the change'], ['Staff approve', 'and send it']);
 ROOT = svg;
-notes(1330, [
+notes(1350, [
   'The agents only read from Simpro and only draft. Staff approve and send every email, staff book in Simpro the technician an agent picks',
   '(or schedule by hand when no technician meets all four checks), and staff lock the job.',
   'Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.',

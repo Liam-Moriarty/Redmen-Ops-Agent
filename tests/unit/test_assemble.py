@@ -136,12 +136,12 @@ async def test_private_notes_reach_nothing(monkeypatch: pytest.MonkeyPatch) -> N
     for crew, job, key in (
         (visit_watch.run, "48213:completed", "visit_watch"),
         (field_notes.run, "48213:field_notes", "field_notes"),
-        (client_notice.run, "48213:visit_notice", "client_notice"),
+        (client_notice.run, "48213:call_ahead", "client_notice"),
         (service_report.run, "48213:completed", "service_report"),
     ):
         _, made = await run_crew(crew, job, deps, key)
         cards.extend(made)
-    expected = {"visit-48213", "notes-48213", "visit_notice-48213", "service_report-48213"}
+    expected = {"visit-48213", "notes-48213", "call-48213", "service_report-48213"}
     assert {c["id"] for c in cards} >= expected
     text = json.dumps(cards) + "".join(base64.b64decode(f["b64"]).decode() for c in cards for f in c["files"])
     assert MARKER not in text

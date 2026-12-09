@@ -2,17 +2,30 @@
 
 The first draft is a fixed template and makes no model call. The model is used only when staff press
 "Needs changes", and the checklist still decides what is allowed.
+
+The visit notice follows the notice timing (`watch/notice_timing.py`): its item appears on the day the notice
+should go out. Too late for a notice, staff get a "call before going" card instead. A "no notices" line in the
+site's public notes or the job description stops the notice; its card shows the line and lets staff draft the
+notice anyway.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date, timedelta
 
 from redadair_hub_agent import CrewJob, CrewResult, Decision, step
 
-from redmen_ops.cards import draft_card, info_card, stopped_card
-from redmen_ops.clock import hhmm
+from redmen_ops.cards import (
+    DRAFT_ANYWAY,
+    call_ahead_card,
+    draft_card,
+    info_card,
+    no_notices_card,
+    stopped_card,
+)
+from redmen_ops.clock import SYDNEY, hhmm
 from redmen_ops.crews.common import (
     NO_EMAIL_CHECK,
     Revision,
@@ -23,13 +36,24 @@ from redmen_ops.crews.common import (
     tell_staff_it_failed,
 )
 from redmen_ops.deps import Deps, get_deps
-from redmen_ops.domain.job_ref import BOOKED_EARLIER, BadJobRef, DraftKind, EventKind, JobRef
+from redmen_ops.domain.job_ref import (
+    BOOKED_EARLIER,
+    CALL_AHEAD,
+    CALL_EARLIER,
+    BadJobRef,
+    DraftKind,
+    EventKind,
+    JobRef,
+)
+from redmen_ops.domain.simpro_models import Job, Schedule
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_checklist import check_notice
 from redmen_ops.drafting.notice_templates import first_draft, notice_facts
 from redmen_ops.logging_config import get_logger
 from redmen_ops.watch.assemble import assemble_visit
-from redmen_ops.watch.events import detect_events, find_for
+from redmen_ops.watch.events import VisitEvent, detect_events, find_for
+from redmen_ops.watch.notes import call_request_line, no_notice_line
+from redmen_ops.watch.notice_timing import NoticePlan, NoticeWhen, plan_notice
 
 log = get_logger(__name__)
 
@@ -42,6 +66,9 @@ KINDS = frozenset(
     }
 )
 _CARD = re.compile(r"(visit_notice|on_the_way|no_longer_on_the_way|visit_moved)-(\d{1,10})")
+_NO_NOTICES_CARD = re.compile(r"no-notices-(\d{1,10})")
+NO_NOTICES = "no_notices"  # the "no notices" card was posted for this visit
+NOTICES_WANTED = "notices_wanted"  # staff pressed "Draft the notice anyway"
 _FAILED = "Something went wrong drafting this email. Nothing was changed."
 _EARLIER_WHY = "Booked before Redmen Ops was connected"
 KEY = "client-notice"
@@ -50,33 +77,65 @@ _runner = RunnerHolder()
 set_runner = _runner.set  # replace the model runner (tests); None puts the real one back
 
 
-def _ref_text(event_kind: EventKind, schedule_id: int, day: date | None) -> str:
-    if event_kind is EventKind.ASSIGNED:
-        return f"{schedule_id}:visit_notice"
-    if event_kind is EventKind.TRAVELLING:
-        return f"{schedule_id}:on_the_way"
-    if event_kind is EventKind.STOPPED:
-        return f"{schedule_id}:no_longer_on_the_way"
-    return f"{schedule_id}:visit_moved:{day.isoformat() if day else ''}"
+def plan_for(schedule: Schedule, job: Job, deps: Deps) -> NoticePlan:
+    """When this visit's notice goes out. The one rule, used by the look and by the run."""
+    today = deps.clock.now().astimezone(SYDNEY).date()
+    seen = deps.ledger.booked_seen_on(schedule.id, today)
+    return plan_notice(job.date_issued, seen, schedule.date, today, deps.rules.notice)
 
 
-async def _booked_earlier(deps: Deps) -> list[dict[str, str]]:
-    """Booked visits that still have no visit notice, under their own reference. The Hub only notes what its
-    first look finds, so a visit booked before Redmen Ops was connected would never get its notice."""
-    return [
-        {"job": f"{e.schedule_id}:{BOOKED_EARLIER}", "why": _EARLIER_WHY}
-        for e in await detect_events(deps)
-        if e.kind is EventKind.ASSIGNED
-        and not deps.ledger.is_claimed(e.schedule_id, DraftKind.VISIT_NOTICE.value)
-    ]
+def notice_plan(visit: Visit, deps: Deps) -> NoticePlan:
+    return plan_for(visit.schedule, visit.job, deps)
+
+
+async def _plans(deps: Deps) -> dict[int, NoticeWhen]:
+    """The notice plan of every booked visit in the watch window, by visit number."""
+    plans: dict[int, NoticeWhen] = {}
+    for event in await detect_events(deps):
+        if event.kind is not EventKind.ASSIGNED or event.schedule_id in plans:
+            continue
+        schedule = await deps.simpro.get_schedule(event.schedule_id)
+        job = await deps.simpro.get_job(schedule.job_id) if schedule is not None else None
+        if schedule is not None and job is not None:
+            plans[event.schedule_id] = plan_for(schedule, job, deps).when
+    return plans
+
+
+def _ref_text(event: VisitEvent, plans: dict[int, NoticeWhen]) -> str:
+    sid = event.schedule_id
+    if event.kind is EventKind.ASSIGNED:
+        when = plans.get(sid)
+        if when is NoticeWhen.SEND:
+            return f"{sid}:{DraftKind.VISIT_NOTICE.value}"
+        if when is NoticeWhen.TOO_LATE:
+            return f"{sid}:{CALL_AHEAD}"
+        return ""  # not yet: the notice day has not come
+    if event.kind is EventKind.TRAVELLING:
+        return f"{sid}:on_the_way"
+    if event.kind is EventKind.STOPPED:
+        return f"{sid}:no_longer_on_the_way"
+    return f"{sid}:visit_moved:{event.day.isoformat() if event.day else ''}"
+
+
+def _booked_earlier(plans: dict[int, NoticeWhen], deps: Deps) -> list[dict[str, str]]:
+    """Booked visits whose notice (or call card) is due and not done yet, under their own reference. The Hub
+    only notes what its first look finds, so a visit booked before Redmen Ops was connected never gets it."""
+    items = []
+    for sid, when in sorted(plans.items()):
+        if when is NoticeWhen.SEND and not deps.ledger.is_claimed(sid, DraftKind.VISIT_NOTICE.value):
+            items.append({"job": f"{sid}:{BOOKED_EARLIER}", "why": _EARLIER_WHY})
+        elif when is NoticeWhen.TOO_LATE and not deps.ledger.is_claimed(sid, CALL_AHEAD):
+            items.append({"job": f"{sid}:{CALL_EARLIER}", "why": _EARLIER_WHY})
+    return items
 
 
 async def find() -> list[dict[str, str]]:
-    kinds = {EventKind.ASSIGNED, EventKind.TRAVELLING, EventKind.STOPPED, EventKind.MOVED}
-    items = await find_for(kinds, lambda e: _ref_text(e.kind, e.schedule_id, e.day))
     deps = get_deps()
+    plans = await _plans(deps)
+    kinds = {EventKind.ASSIGNED, EventKind.TRAVELLING, EventKind.STOPPED, EventKind.MOVED}
+    items = [i for i in await find_for(kinds, lambda e: _ref_text(e, plans)) if i["job"]]
     if deps.ledger.earlier_finds(KEY) > 0:  # never on the first read: see _booked_earlier
-        items.extend(await _booked_earlier(deps))
+        items.extend(_booked_earlier(plans, deps))
     return items
 
 
@@ -100,15 +159,48 @@ async def _draft_and_post(
     draft_card(visit, kind, text, passed, problems, [*_extra_facts(visit), *(extra or [])])
 
 
+def _no_notices(visit: Visit, deps: Deps) -> str | None:
+    """The notes line saying the client wants no notices, unless staff asked for the notice anyway."""
+    if deps.ledger.is_claimed(visit.schedule.id, NOTICES_WANTED):
+        return None
+    return no_notice_line(visit, deps.rules.notice)
+
+
+def _post_once(deps: Deps, sid: int, claim: str, post: Callable[[], None]) -> bool:
+    """Post a card once per visit: False if it was already posted. A failed post gives the claim back."""
+    if not deps.ledger.claim(sid, claim):
+        return False
+    try:
+        post()
+    except BaseException:
+        deps.ledger.release(sid, claim)
+        raise
+    return True
+
+
+def _call_card(deps: Deps, visit: Visit) -> CrewResult:
+    line = call_request_line(visit, deps.rules.notice)
+    if not _post_once(deps, visit.schedule.id, CALL_AHEAD, lambda: call_ahead_card(visit, line)):
+        return CrewResult("done", "Staff were already told to call before going.")
+    return CrewResult("done", "It is too late for a notice email: staff are told to call before going.")
+
+
+def _no_notices_card(deps: Deps, visit: Visit, line: str) -> CrewResult:
+    if not _post_once(deps, visit.schedule.id, NO_NOTICES, lambda: no_notices_card(visit, line)):
+        return CrewResult("done", "Staff were already told the client asked for no notices.")
+    return CrewResult("done", "No visit notice was drafted: the client asked for no notices.")
+
+
 async def run(job: CrewJob) -> CrewResult:
     try:
         ref = JobRef.parse(job.job)
-        if ref.what not in KINDS and ref.what != BOOKED_EARLIER:
+        if ref.what not in KINDS and ref.what not in (BOOKED_EARLIER, CALL_AHEAD, CALL_EARLIER):
             raise BadJobRef("not a notice")
     except BadJobRef:
         return CrewResult("failed", "That is not a visit this crew knows.")
-    earlier = ref.what == BOOKED_EARLIER
-    kind = DraftKind.VISIT_NOTICE if earlier else DraftKind(ref.what)
+    earlier = ref.what in (BOOKED_EARLIER, CALL_EARLIER)
+    call = ref.what in (CALL_AHEAD, CALL_EARLIER)
+    kind = DraftKind.VISIT_NOTICE if earlier or call else DraftKind(ref.what)
     claimed: tuple[Deps, int, str] | None = None
     visit: Visit | None = None
     try:
@@ -126,11 +218,24 @@ async def run(job: CrewJob) -> CrewResult:
 
         if earlier and visit.statuses:  # the technician has already set off: a notice would be too late
             return CrewResult("done", "The visit is already under way, so no visit notice was drafted.")
+        if call:
+            return _call_card(deps, visit)
         if kind is DraftKind.VISIT_NOTICE:
+            when = notice_plan(visit, deps).when  # checked again: the day in a look is never trusted
+            if when is NoticeWhen.WAIT:
+                return CrewResult("done", "The visit notice is not due yet.")
+            if when is NoticeWhen.TOO_LATE:
+                return _call_card(deps, visit)
+            line = _no_notices(visit, deps)
+            if line is not None:
+                return _no_notices_card(deps, visit, line)
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", "The visit notice for this visit was already drafted.")
             claimed = (deps, sid, kind.value)
             done_text = "A visit notice is ready to check."
+        elif kind in (DraftKind.ON_THE_WAY, DraftKind.VISIT_MOVED) and _no_notices(visit, deps):
+            # rule 3 (confirmed by Fernando, 10 Dec 2026): a client who wants no notices gets none of these
+            return CrewResult("done", "No email: the client asked for no notices.")
         elif kind is DraftKind.ON_THE_WAY:
             events = await detect_events(deps)
             event = next(
@@ -181,6 +286,11 @@ async def run(job: CrewJob) -> CrewResult:
             old_day = deps.ledger.first_seen_day(sid, visit.visit_day)
             if old_day == new_day:
                 return CrewResult("done", "The visit day did not change.")
+            if deps.ledger.latest_draft(sid, DraftKind.VISIT_NOTICE.value) is None:
+                # rule 3 (confirmed by Fernando, 10 Dec 2026): nothing to correct when no notice was drafted
+                return CrewResult(
+                    "done", 'No "visit moved" email: the client was never sent a notice for this visit.'
+                )
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", 'The "visit moved" email for this visit was already drafted.')
             claimed = (deps, sid, kind.value)
@@ -204,7 +314,37 @@ def _days(deps: Deps, visit: Visit, kind: DraftKind) -> tuple[date | None, date 
     return visit.visit_day, deps.ledger.first_seen_day(visit.schedule.id, visit.visit_day)
 
 
+async def _draft_anyway(d: Decision, sid: int) -> CrewResult:
+    """Staff pressed "Draft the notice anyway" on a "no notices" card: the notice is drafted as usual."""
+    if d.decision != DRAFT_ANYWAY:
+        return CrewResult("done", "Noted.")
+    visit: Visit | None = None
+    claimed: Deps | None = None
+    try:
+        deps = get_deps()
+        visit = await assemble_visit(sid, deps)
+        if visit is None:
+            return CrewResult("done", "The visit is no longer booked.")
+        deps.ledger.claim(sid, NOTICES_WANTED)  # kept: the client's other emails are drafted again too
+        if not deps.ledger.claim(sid, DraftKind.VISIT_NOTICE.value):
+            return CrewResult("done", "The visit notice for this visit was already drafted.")
+        claimed = deps
+        await _draft_and_post(deps, visit, DraftKind.VISIT_NOTICE)
+        claimed = None
+        return CrewResult("needs_a_person", "A visit notice is ready to check.")
+    except Exception as error:
+        log_failure(log, "client notice decision", error)
+        tell_staff_it_failed(visit, d.job, log)
+        return CrewResult("failed", _FAILED)
+    finally:
+        if claimed is not None:
+            claimed.ledger.release(sid, DraftKind.VISIT_NOTICE.value)
+
+
 async def on_decision(d: Decision) -> CrewResult:
+    asked = match_card(_NO_NOTICES_CARD, d.card)
+    if asked is not None:
+        return await _draft_anyway(d, int(asked.group(1)))
     match = match_card(_CARD, d.card)
     if match is None:
         return CrewResult("failed", "That card is not one of this crew's drafts.")

@@ -86,7 +86,7 @@ async def test_a_visit_notice_draft_is_fast_and_makes_no_model_call() -> None:
     try:
         started = time.perf_counter()
         result, cards = await run_crew(
-            client_notice.run, "48213:visit_notice", deps_at("08:45"), "client_notice"
+            client_notice.run, "48217:visit_notice", deps_at("08:45"), "client_notice"
         )
         took = time.perf_counter() - started
     finally:

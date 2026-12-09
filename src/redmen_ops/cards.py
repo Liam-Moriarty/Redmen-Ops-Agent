@@ -207,6 +207,44 @@ def info_card(visit: Visit, title: str, why: str) -> None:
     )
 
 
+DRAFT_ANYWAY = "draft_anyway"
+NO_NOTICES_ACTIONS: list[dict[str, str]] = [{"decision": DRAFT_ANYWAY, "label": "Draft the notice anyway"}]
+
+
+def no_notices_card(visit: Visit, line: str) -> None:
+    """No visit notice was drafted because the notes say the client wants none. The line found is shown."""
+    sid = visit.schedule.id
+    _post(
+        title=f"No notice email: {visit.site_name}",
+        card_id=f"no-notices-{sid}",
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact("Why", "The client asked for no notices."),
+            _fact("Found in the notes", line),
+        ],
+        actions=NO_NOTICES_ACTIONS,
+        icon="decide",
+    )
+
+
+def call_ahead_card(visit: Visit, line: str | None) -> None:
+    """Too late for a notice email: the technician or the OSA calls the client before going."""
+    sid = visit.schedule.id
+    _post(
+        title=f"Call before going: {visit.site_name}",
+        card_id=f"call-{sid}",
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact("Why", "It is too late for a notice email."),
+            _fact("Next", "The technician or the OSA should call the client before going."),
+            _fact("Call request in the notes", line or "None found"),
+        ],
+        icon="info",
+    )
+
+
 def closed_card(
     visit: Visit, kind: DraftKind, verdict: str, label: str, value: str, text: str | None = None
 ) -> None:

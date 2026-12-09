@@ -17,6 +17,7 @@ from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.drafting.review_loop import ModelUnavailable
 from redmen_ops.guardrails.redact import contains_email, contains_phone
 from redmen_ops.watch.events import detect_events
+from redmen_ops.watch.notice_timing import NoticePlan, NoticeWhen
 
 
 class FakeRunner:
@@ -77,7 +78,7 @@ def text_of(card: dict[str, Any]) -> str:
     return base64.b64decode(card["files"][0]["b64"]).decode()
 
 
-async def draft_notice(deps: Deps, job: str = "48213:visit_notice") -> list[dict[str, Any]]:
+async def draft_notice(deps: Deps, job: str = "48217:visit_notice") -> list[dict[str, Any]]:
     result, cards = await run(job, deps)
     assert result.outcome == "needs_a_person"
     return cards
@@ -93,30 +94,31 @@ async def test_find_maps_each_event_to_its_draft_reference() -> None:
     items = await client_notice.find()
     set_deps(None)
     jobs = {i["job"] for i in items}
-    assert "48213:visit_notice" in jobs and "48213:on_the_way" in jobs
-    assert "48217:visit_moved:2027-01-11" in jobs
+    # 48213 is today: too late for a notice, so a call card; 48217 moved to 11 Jan: its notice is due now
+    assert "48213:call_ahead" in jobs and "48213:on_the_way" in jobs and "48213:visit_notice" not in jobs
+    assert "48217:visit_notice" in jobs and "48217:visit_moved:2027-01-11" in jobs
     assert "48214:no_longer_on_the_way" in jobs
-    assert all(j.split(":")[1] in client_notice.KINDS for j in jobs)
+    assert all(j.split(":")[1] in {*client_notice.KINDS, "call_ahead"} for j in jobs)
 
 
 # ---- run ----
 
 
 async def test_assigned_gives_a_visit_notice_draft_with_no_model_call() -> None:
-    result, cards = await run("48213:visit_notice", deps_at("08:45"))
-    assert result.outcome == "needs_a_person" and result.fingerprint == "48213:visit_notice"
+    result, cards = await run("48217:visit_notice", deps_at("08:45"))
+    assert result.outcome == "needs_a_person" and result.fingerprint == "48217:visit_notice"
     assert result.why == "A visit notice is ready to check."
-    assert cards[-1]["id"] == "visit_notice-48213"
-    assert cards[-1]["files"][0]["name"] == "visit-notice-48213.txt"
+    assert cards[-1]["id"] == "visit_notice-48217"
+    assert cards[-1]["files"][0]["name"] == "visit-notice-48217.txt"
     assert cards[-1]["icon"] == "approve"  # the fake runner raises if the model is touched
 
 
 async def test_a_visit_notice_is_drafted_once_per_visit() -> None:
     deps = deps_at("08:45")
-    await run("48213:visit_notice", deps)
-    result, cards = await run("48213:visit_notice", deps)
+    await run("48217:visit_notice", deps)
+    result, cards = await run("48217:visit_notice", deps)
     assert result.outcome == "done" and "already" in result.why and cards == []
-    assert deps.ledger.latest_draft(48213, "visit_notice") is not None
+    assert deps.ledger.latest_draft(48217, "visit_notice") is not None
 
 
 async def test_the_draft_is_saved_and_the_claim_is_released_if_drafting_breaks(
@@ -128,13 +130,13 @@ async def test_the_draft_is_saved_and_the_claim_is_released_if_drafting_breaks(
     monkeypatch.setattr(client_notice, "first_draft", boom)
     deps = deps_at("08:45")
     with caplog.at_level("DEBUG"):
-        result, cards = await run("48213:visit_notice", deps)
+        result, cards = await run("48217:visit_notice", deps)
     assert result.outcome == "failed"
-    assert_only_a_failure_card(cards, 48213)
+    assert_only_a_failure_card(cards, 48217)
     assert result.why == "Something went wrong drafting this email. Nothing was changed."
     assert "ValueError" in caplog.text and "tom.whelan" not in caplog.text and "0400" not in caplog.text
     monkeypatch.undo()
-    again, _ = await run("48213:visit_notice", deps)
+    again, _ = await run("48217:visit_notice", deps)
     assert again.outcome == "needs_a_person"  # the claim was given back
 
 
@@ -192,6 +194,7 @@ async def test_a_moved_visit_names_both_days() -> None:
     first = deps_at("07:00")
     await detect_events(first)
     later = deps_at("10:30", ledger=first.ledger)
+    await draft_notice(later, "48217:visit_notice")  # rule 3: a moved visit is told only after a notice
     result, cards = await run("48217:visit_moved:2027-01-11", later)
     assert result.outcome == "needs_a_person" and cards[-1]["id"] == "visit_moved-48217"
     text = text_of(cards[-1])
@@ -219,7 +222,10 @@ async def test_a_visit_that_did_not_move_gives_done_and_no_card() -> None:
     assert result.outcome == "done" and result.why == "The visit day did not change." and cards == []
 
 
-async def test_a_contact_with_no_email_is_flagged() -> None:
+async def test_a_contact_with_no_email_is_flagged(monkeypatch: pytest.MonkeyPatch) -> None:
+    # 48221 is today, too late for a notice on the made-up day: the timing is set aside for this check
+    due = lambda visit, deps: NoticePlan(NoticeWhen.SEND, visit.visit_day)  # noqa: E731
+    monkeypatch.setattr(client_notice, "notice_plan", due)
     _, cards = await run("48221:visit_notice", deps_at("16:00"))
     warn = [f["value"] for f in cards[-1]["facts"] if f["tone"] == "warn"]
     assert "No email address on file for the site contact" in warn
@@ -230,9 +236,9 @@ async def test_a_template_that_fails_the_checklist_is_still_saved_and_shown(
 ) -> None:
     monkeypatch.setattr(client_notice, "first_draft", lambda *a, **k: "Subject: x\n\nCall 0400 555 027")
     deps = deps_at("08:45")
-    result, cards = await run("48213:visit_notice", deps)
+    result, cards = await run("48217:visit_notice", deps)
     assert result.outcome == "needs_a_person" and cards[-1]["icon"] == "decide"
-    saved = deps.ledger.latest_draft(48213, "visit_notice")
+    saved = deps.ledger.latest_draft(48217, "visit_notice")
     assert saved is not None and saved.passed is False and saved.problems
 
 
@@ -250,9 +256,9 @@ async def test_a_visit_that_is_gone_gives_done_and_a_stopped_card() -> None:
 
 async def test_no_card_holds_contact_details() -> None:
     deps = deps_at("08:45")
-    _, cards = await run("48213:visit_notice", deps)
+    _, cards = await run("48217:visit_notice", deps)
     _, more = await run("48213:on_the_way", deps)
-    _, gone = await run("48213:visit_notice", deps)
+    _, gone = await run("48217:visit_notice", deps)
     text = json.dumps([*cards, *more, *gone])
     plain = text + text_of(cards[-1]) + text_of(more[-1])
     assert not contains_email(plain) and not contains_phone(plain)
@@ -265,28 +271,28 @@ async def test_draft_is_good_marks_it_and_sends_nothing() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
     result, cards = await run_decision(
-        client_notice.on_decision, decision("48213:visit_notice", "good"), deps
+        client_notice.on_decision, decision("48217:visit_notice", "good"), deps
     )
-    draft = deps.ledger.latest_draft(48213, "visit_notice")
+    draft = deps.ledger.latest_draft(48217, "visit_notice")
     assert draft is not None and draft.status == "good"
     assert result.outcome == "done" and result.why == "Marked as good. Staff send it by hand."
     c = cards[-1]
-    assert c["id"] == "visit_notice-48213" and c["icon"] == "done" and c["actions"] == []
+    assert c["id"] == "visit_notice-48217" and c["icon"] == "done" and c["actions"] == []
     assert c["title"].startswith("Approved: Visit notice: ")
     assert facts_of(c)["Next"] == "Staff send this email by hand. Nothing was sent by Redmen Ops."
-    assert c["files"][0]["name"] == "visit-notice-48213.txt"
+    assert c["files"][0]["name"] == "visit-notice-48217.txt"
 
 
 async def test_not_needed_closes_it_with_the_cleaned_reason() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
-    d = decision("48213:visit_notice", "not_needed", note="Client rang 0400 555 027 and said skip it")
+    d = decision("48217:visit_notice", "not_needed", note="Client rang 0400 555 027 and said skip it")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
-    draft = deps.ledger.latest_draft(48213, "visit_notice")
+    draft = deps.ledger.latest_draft(48217, "visit_notice")
     assert draft is not None and draft.status == "not_needed"
     assert result.outcome == "done" and result.why == "Closed as not needed."
     c = cards[-1]
-    assert c["id"] == "visit_notice-48213" and c["files"] == [] and c["actions"] == []
+    assert c["id"] == "visit_notice-48217" and c["files"] == [] and c["actions"] == []
     assert c["title"].startswith("Not needed: Visit notice: ")
     assert "0400" not in facts_of(c)["Why"] and facts_of(c)["Why"].startswith("Client rang")
 
@@ -295,7 +301,7 @@ async def test_not_needed_with_no_note_says_so() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
     _, cards = await run_decision(
-        client_notice.on_decision, decision("48213:visit_notice", "not_needed"), deps
+        client_notice.on_decision, decision("48217:visit_notice", "not_needed"), deps
     )
     assert facts_of(cards[-1])["Why"] == "No reason given"
 
@@ -303,43 +309,43 @@ async def test_not_needed_with_no_note_says_so() -> None:
 async def test_needs_changes_runs_the_review_with_the_staff_note() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
-    fake = FakeRunner(draft=stored_text(deps, 48213, "visit_notice"))
+    fake = FakeRunner(draft=stored_text(deps, 48217, "visit_notice"))
     client_notice.set_runner(fake)
-    d = decision("48213:visit_notice", "changes", note="make it friendlier")
+    d = decision("48217:visit_notice", "changes", note="make it friendlier")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
     assert "notice_reviser" in fake.calls
     assert (
         result.outcome == "needs_a_person" and result.why == "The draft was changed. Please check it again."
     )
     c = cards[-1]
-    assert c["id"] == "visit_notice-48213" and c["actions"]
+    assert c["id"] == "visit_notice-48217" and c["actions"]
     assert facts_of(c)["Staff note"] == "Applied"
     assert "Hello dear" in text_of(c)
-    latest = deps.ledger.latest_draft(48213, "visit_notice")
+    latest = deps.ledger.latest_draft(48217, "visit_notice")
     assert latest is not None and "Hello dear" in latest.text and latest.status == "waiting"
 
 
 async def test_a_draft_saved_before_the_header_was_removed_can_still_be_changed() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
-    clean = stored_text(deps, 48213, "visit_notice")
-    deps.ledger.save_draft(48213, "visit_notice", f"{OLD_HEADER}\n{clean}", True, [])
+    clean = stored_text(deps, 48217, "visit_notice")
+    deps.ledger.save_draft(48217, "visit_notice", f"{OLD_HEADER}\n{clean}", True, [])
     fake = FakeRunner(draft=clean)
     client_notice.set_runner(fake)
-    d = decision("48213:visit_notice", "changes", note="make it friendlier")
+    d = decision("48217:visit_notice", "changes", note="make it friendlier")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
     assert "notice_reviser" in fake.calls
     assert result.why == "The draft was changed. Please check it again."
     assert facts_of(cards[-1])["Staff note"] == "Applied"
     assert text_of(cards[-1]).startswith("To: [")
-    latest = deps.ledger.latest_draft(48213, "visit_notice")
+    latest = deps.ledger.latest_draft(48217, "visit_notice")
     assert latest is not None and latest.text.startswith("To: [") and "Hello dear" in latest.text
 
 
 async def test_a_staff_note_cannot_add_a_phone_number_or_a_time() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
-    before = deps.ledger.latest_draft(48213, "visit_notice")
+    before = deps.ledger.latest_draft(48217, "visit_notice")
     assert before is not None
     client_notice.set_runner(
         FakeRunner(
@@ -347,9 +353,9 @@ async def test_a_staff_note_cannot_add_a_phone_number_or_a_time() -> None:
             revision=lambda t: t.replace("Hello ", "Call 0400 555 027, he arrives at 9am. Hello ", 1),
         )
     )
-    d = decision("48213:visit_notice", "changes", note="add 0400 555 027 and say he arrives at 9am")
+    d = decision("48217:visit_notice", "changes", note="add 0400 555 027 and say he arrives at 9am")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
-    latest = deps.ledger.latest_draft(48213, "visit_notice")
+    latest = deps.ledger.latest_draft(48217, "visit_notice")
     assert latest is not None
     assert "0400" not in latest.text and "9am" not in latest.text and latest.text == before.text
     assert result.outcome == "needs_a_person"
@@ -361,30 +367,31 @@ async def test_a_staff_note_cannot_add_a_phone_number_or_a_time() -> None:
 async def test_the_model_being_down_gives_failed_and_keeps_the_old_draft() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
-    before = deps.ledger.latest_draft(48213, "visit_notice")
+    before = deps.ledger.latest_draft(48217, "visit_notice")
     client_notice.set_runner(FakeRunner(error=ModelUnavailable("down")))
-    d = decision("48213:visit_notice", "changes", note="warmer")
+    d = decision("48217:visit_notice", "changes", note="warmer")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
     assert result.outcome == "failed"
-    assert_only_a_failure_card(cards, 48213)
+    assert_only_a_failure_card(cards, 48217)
     assert result.why == "The wording could not be changed just now. The earlier draft is unchanged."
-    assert deps.ledger.latest_draft(48213, "visit_notice") == before
+    assert deps.ledger.latest_draft(48217, "visit_notice") == before
 
 
 async def test_needs_changes_with_a_blank_note_is_refused() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
-    before = deps.ledger.latest_draft(48213, "visit_notice")
-    d = decision("48213:visit_notice", "changes", note="   ")
+    before = deps.ledger.latest_draft(48217, "visit_notice")
+    d = decision("48217:visit_notice", "changes", note="   ")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
     assert result.outcome == "failed" and result.why == "Please say what should change." and cards == []
-    assert deps.ledger.latest_draft(48213, "visit_notice") == before
+    assert deps.ledger.latest_draft(48217, "visit_notice") == before
 
 
 async def test_changes_to_a_moved_notice_keep_both_days() -> None:
     first = deps_at("07:00")
     await detect_events(first)
     later = deps_at("10:30", ledger=first.ledger)
+    await draft_notice(later, "48217:visit_notice")
     await run("48217:visit_moved:2027-01-11", later)
     client_notice.set_runner(FakeRunner(draft=stored_text(later, 48217, "visit_moved")))
     d = decision("48217:visit_moved:2027-01-11", "changes", note="warmer")
@@ -394,16 +401,16 @@ async def test_changes_to_a_moved_notice_keep_both_days() -> None:
 
 async def test_a_decision_on_a_draft_that_is_gone_is_refused_plainly() -> None:
     result, cards = await run_decision(
-        client_notice.on_decision, decision("48213:visit_notice", "good"), deps_at("08:45")
+        client_notice.on_decision, decision("48217:visit_notice", "good"), deps_at("08:45")
     )
     assert result.outcome == "failed" and result.why == "That draft no longer exists." and cards == []
 
 
 @pytest.mark.parametrize(
-    "card_id", ["notes-48213", "visit_notice-", "visit_notice-48213x", "x-1", "visit_notice-12345678901"]
+    "card_id", ["notes-48217", "visit_notice-", "visit_notice-48217x", "x-1", "visit_notice-12345678901"]
 )
 async def test_a_card_that_is_not_this_crews_is_refused(card_id: str) -> None:
-    d = decision("48213:visit_notice", "good")
+    d = decision("48217:visit_notice", "good")
     d.card = card_id
     result, cards = await run_decision(client_notice.on_decision, d, deps_at("08:45"))
     assert result.outcome == "failed" and result.why == "That card is not one of this crew's drafts."
@@ -414,7 +421,7 @@ async def test_any_other_button_is_just_noted() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
     result, cards = await run_decision(
-        client_notice.on_decision, decision("48213:visit_notice", "finished"), deps
+        client_notice.on_decision, decision("48217:visit_notice", "finished"), deps
     )
     assert result.outcome == "done" and result.why == "Noted." and cards == []
 
@@ -431,7 +438,7 @@ async def test_a_decision_failure_logs_no_contact_details(
     monkeypatch.setattr(client_notice, "assemble_visit", boom)
     with caplog.at_level(logging.DEBUG):
         result, cards = await run_decision(
-            client_notice.on_decision, decision("48213:visit_notice", "good"), deps
+            client_notice.on_decision, decision("48217:visit_notice", "good"), deps
         )
     assert result.outcome == "failed" and "tom.whelan" not in caplog.text and "0400" not in caplog.text
     assert cards == []  # the visit could not be read, so there is no site to name on a card
@@ -451,10 +458,10 @@ async def test_a_cancelled_visit_notice_gives_its_claim_back(monkeypatch: pytest
     deps = deps_at("08:45")
     monkeypatch.setattr(client_notice, "first_draft", raising(asyncio.CancelledError()))
     with pytest.raises(asyncio.CancelledError):
-        await run("48213:visit_notice", deps)
+        await run("48217:visit_notice", deps)
     monkeypatch.undo()
-    result, cards = await run("48213:visit_notice", deps)
-    assert result.outcome == "needs_a_person" and cards[-1]["id"] == "visit_notice-48213"
+    result, cards = await run("48217:visit_notice", deps)
+    assert result.outcome == "needs_a_person" and cards[-1]["id"] == "visit_notice-48217"
 
 
 async def test_a_broken_on_the_way_draft_gives_its_claim_back(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -488,6 +495,7 @@ async def test_a_broken_visit_moved_draft_gives_its_claim_back(monkeypatch: pyte
     first = deps_at("07:00")
     await detect_events(first)
     later = deps_at("10:30", ledger=first.ledger)
+    await draft_notice(later, "48217:visit_notice")
     monkeypatch.setattr(client_notice, "first_draft", raising(asyncio.CancelledError()))
     with pytest.raises(asyncio.CancelledError):
         await run("48217:visit_moved:2027-01-11", later)
@@ -522,7 +530,7 @@ async def closed_after(first_button: str) -> Deps:
     deps = deps_at("08:45")
     await draft_notice(deps)
     result, _ = await run_decision(
-        client_notice.on_decision, decision("48213:visit_notice", first_button, note="x"), deps
+        client_notice.on_decision, decision("48217:visit_notice", first_button, note="x"), deps
     )
     assert result.outcome == "done"
     return deps
@@ -533,9 +541,139 @@ async def closed_after(first_button: str) -> Deps:
 )
 async def test_a_decision_on_a_closed_draft_changes_nothing(first: str, second: str) -> None:
     deps = await closed_after(first)
-    before = deps.ledger.latest_draft(48213, "visit_notice")
+    before = deps.ledger.latest_draft(48217, "visit_notice")
     client_notice.set_runner(FakeRunner(draft="x"))
-    d = decision("48213:visit_notice", second, note="warmer")
+    d = decision("48217:visit_notice", second, note="warmer")
     result, cards = await run_decision(client_notice.on_decision, d, deps)
     assert result.outcome == "done" and result.why == "This draft was already closed." and cards == []
-    assert deps.ledger.latest_draft(48213, "visit_notice") == before
+    assert deps.ledger.latest_draft(48217, "visit_notice") == before
+
+
+# ---- notice timing and the notes (decision 9; rules 1 to 4 confirmed by Fernando, 10 Dec 2026) ----
+
+
+async def find_with(deps: Deps) -> set[str]:
+    set_deps(deps)
+    try:
+        return {i["job"] for i in await client_notice.find()}
+    finally:
+        set_deps(None)
+
+
+async def test_find_gives_a_notice_only_on_its_send_day() -> None:
+    # 48217: job issued 20 Nov, visit 11 Jan, first seen booked today: worked out from today (rule 1)
+    jobs = await find_with(deps_at("08:45"))
+    assert "48217:visit_notice" in jobs and "48217:call_ahead" not in jobs
+
+
+async def test_find_gives_a_call_card_for_a_same_day_visit() -> None:
+    jobs = await find_with(deps_at("07:00"))
+    assert "48213:call_ahead" in jobs and "48213:visit_notice" not in jobs
+
+
+async def test_find_waits_for_a_visit_more_than_four_weeks_away() -> None:
+    from helpers import FIXTURES, FixedClock
+
+    from redmen_ops.gateways.fixture_simpro import FixtureSimpro
+
+    def on(day: date) -> Deps:
+        clock = FixedClock(day, "09:00")
+        base = deps_at("09:00")
+        simpro = FixtureSimpro(FIXTURES, clock=clock, anchor=date(2026, 12, 28))
+        return Deps(simpro=simpro, forms=base.forms, ledger=base.ledger, clock=clock, rules=base.rules)
+
+    # 48223 is on 12 Jan: 29 days away on 14 Dec (wait), 28 days away on 15 Dec (its notice is due)
+    assert not any(j.startswith("48223:") for j in await find_with(on(date(2026, 12, 14))))
+    assert "48223:visit_notice" in await find_with(on(date(2026, 12, 15)))
+
+
+async def test_a_no_notices_line_stops_the_draft_and_shows_the_line() -> None:
+    deps = deps_at("08:45")
+    result, cards = await run("48223:visit_notice", deps)
+    assert result.outcome == "done" and "no notices" in result.why
+    (card,) = cards
+    assert card["id"] == "no-notices-48223" and card["icon"] == "decide" and card["files"] == []
+    assert card["title"] == "No notice email: Marrickville Mills - 17 Mills Lane"
+    shown = facts_of(card)
+    assert shown["Why"] == "The client asked for no notices."
+    assert shown["Found in the notes"] == "The client has asked for no notices before visits"
+    assert [a["decision"] for a in card["actions"]] == ["draft_anyway"]
+    assert card["actions"][0]["label"] == "Draft the notice anyway"
+    assert deps.ledger.latest_draft(48223, "visit_notice") is None
+    again, more = await run("48223:visit_notice", deps)
+    assert again.outcome == "done" and more == []
+
+
+async def test_draft_the_notice_anyway_drafts_it() -> None:
+    deps = deps_at("08:45")
+    await run("48223:visit_notice", deps)
+    d = Decision(
+        crew="client_notice",
+        job="48223:visit_notice",
+        card="no-notices-48223",
+        decision="draft_anyway",
+        value={},
+        who={"name": "Jane Doe"},
+        approved=False,
+    )
+    result, cards = await run_decision(client_notice.on_decision, d, deps)
+    assert result.outcome == "needs_a_person"
+    assert cards[-1]["id"] == "visit_notice-48223" and cards[-1]["files"]
+    assert deps.ledger.latest_draft(48223, "visit_notice") is not None
+    again, more = await run_decision(client_notice.on_decision, d, deps)
+    assert again.outcome == "done" and more == []
+
+
+async def test_another_button_on_the_no_notices_card_drafts_nothing() -> None:
+    deps = deps_at("08:45")
+    await run("48223:visit_notice", deps)
+    d = Decision("client_notice", "48223:visit_notice", "no-notices-48223", "ok", {}, {"name": "x"}, False)
+    result, cards = await run_decision(client_notice.on_decision, d, deps)
+    assert result.outcome == "done" and cards == []
+    assert deps.ledger.latest_draft(48223, "visit_notice") is None
+
+
+async def test_the_call_card_quotes_the_call_request() -> None:
+    result, cards = await run("48214:call_ahead", deps_at("07:00"))
+    assert result.outcome == "done"
+    (card,) = cards
+    assert card["id"] == "call-48214" and card["icon"] == "info" and card["actions"] == []
+    assert card["title"] == "Call before going: Kellett Plumbing Supplies - 22 Bourke Road"
+    shown = facts_of(card)
+    assert shown["Why"] == "It is too late for a notice email."
+    assert shown["Next"] == "The technician or the OSA should call the client before going."
+    assert shown["Call request in the notes"] == "Please call the site contact 30 minutes before arrival"
+
+
+async def test_the_call_card_says_none_found() -> None:
+    _, (card,) = await run("48216:call_ahead", deps_at("07:00"))
+    assert facts_of(card)["Call request in the notes"] == "None found"
+
+
+async def test_a_call_card_is_posted_once() -> None:
+    deps = deps_at("07:00")
+    await run("48216:call_ahead", deps)
+    again, more = await run("48216:call_earlier", deps)
+    assert again.outcome == "done" and more == []
+    late, none = await run("48216:visit_notice", deps)  # the notice item turns into the same call card
+    assert late.outcome == "done" and none == []
+
+
+async def test_a_visit_notice_item_that_is_now_too_late_gives_the_call_card() -> None:
+    result, cards = await run("48216:visit_notice", deps_at("07:00"))
+    assert result.outcome == "done" and [c["id"] for c in cards] == ["call-48216"]
+
+
+async def test_a_moved_visit_with_no_notice_gets_no_email() -> None:
+    first = deps_at("07:00")
+    await detect_events(first)
+    later = deps_at("10:30", ledger=first.ledger)
+    result, cards = await run("48217:visit_moved:2027-01-11", later)
+    assert result.outcome == "done" and cards == []
+    assert result.why == 'No "visit moved" email: the client was never sent a notice for this visit.'
+
+
+async def test_an_opted_out_client_gets_no_on_the_way_email() -> None:
+    result, cards = await run("48223:on_the_way", deps_at("08:45"))
+    assert result.outcome == "done" and cards == []
+    assert result.why == "No email: the client asked for no notices."

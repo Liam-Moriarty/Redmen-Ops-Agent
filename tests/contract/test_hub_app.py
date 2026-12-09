@@ -53,6 +53,7 @@ def test_the_hub_agent_declares_what_it_is() -> None:
         "field-notes",
         "service-report",
         "job-board",
+        "scheduling",
     ]
     assert [(lk.crew, lk.every_minutes) for lk in app.looks] == [
         ("visit-watch", 10),
@@ -60,6 +61,7 @@ def test_the_hub_agent_declares_what_it_is() -> None:
         ("field-notes", 10),
         ("service-report", 10),
         ("job-board", 10),
+        ("scheduling", 10),
     ]
     assert app.version == "0.1.0"
 
@@ -85,12 +87,13 @@ def test_only_two_crews_take_decisions() -> None:
         "field-notes": False,
         "service-report": True,
         "job-board": False,
+        "scheduling": False,
     }
 
 
 def test_every_look_has_a_finder() -> None:
     app = build(captain_agent=stub_agent())
-    assert len(LOOKS) == 5
+    assert len(LOOKS) == 6
     for lk in app.looks:
         assert callable(lk.find), lk.crew
     assert all(entry["finds"] for entry in app.extension()["looks"])

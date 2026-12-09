@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from helpers import BASE_DAY, FIXTURES, FixedClock, deps_at, run_crew
 
-from redmen_ops.crews import job_board
+from redmen_ops.crews import job_board, scheduling
 from redmen_ops.deps import set_deps
 from redmen_ops.devtools import cops
 from redmen_ops.gateways.factory import reset_gateways
@@ -58,20 +58,22 @@ async def test_an_added_job_is_read_without_a_restart_and_gets_its_own_card(tmp_
     assert len(await job_lines(deps)) == 13
     set_deps(deps)
     try:
-        await job_board.find()  # the first read gives nothing
-        before = [i["job"] for i in await job_board.find()]
-        assert not any(job.startswith("new_job:") for job in before)
+        await scheduling.find()  # the first read gives nothing
+        before = [i["job"] for i in await scheduling.find()]
+        assert "schedule:20430" not in before
         record = cops.new_job("Annual hydrant flow test", 3395, BASE_DAY, [])
         extra.write_text(json.dumps([record]), encoding="utf-8")
-        after = [i["job"] for i in await job_board.find()]
-        assert after[0] == "new_job:20430" and after[1:] == before
+        after = [i["job"] for i in await scheduling.find()]
+        assert after == [*before, "schedule:20430"]
+        await job_board.find()
+        assert not any(i["job"].startswith("new_job:") for i in await job_board.find())
     finally:
         set_deps(None)
     lines = await job_lines(deps)
     assert lines[-1].job_id == 20430 and lines[-1].state is JobState.NOT_SCHEDULED
-    result, (card,) = await run_crew(job_board.run, "new_job:20430", deps, "job-board")
-    assert result.outcome == "done" and card["id"] == "job-20430" and card["job"] == "20430"
-    assert card["title"] == "New job to schedule 20430: Bayview Medical Centre - 2 Bayview Terrace"
+    result, (card,) = await run_crew(scheduling.run, "schedule:20430", deps, "scheduling")
+    assert result.outcome == "done" and card["id"] == "schedule-20430" and card["job"] == "20430"
+    assert card["title"] == "Proposed technician: Bayview Medical Centre - 2 Bayview Terrace"
 
 
 async def test_an_added_job_never_replaces_a_made_up_one(tmp_path: Path) -> None:

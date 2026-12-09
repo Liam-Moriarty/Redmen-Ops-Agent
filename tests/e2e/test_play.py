@@ -90,7 +90,7 @@ def test_one_crew_only(day: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_an_unknown_crew_is_refused(day: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
-        play.main(["--crew", "scheduling"])
+        play.main(["--crew", "rostering"])
 
 
 def test_no_email_address_or_phone_number_is_printed(day: Path, capsys: pytest.CaptureFixture[str]) -> None:

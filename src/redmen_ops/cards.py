@@ -8,12 +8,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from datetime import date
 from functools import lru_cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from redadair_hub_agent import card
 
 from redmen_ops.clock import hhmm
 from redmen_ops.domain.job_ref import DraftKind
+from redmen_ops.domain.simpro_models import Job
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.guardrails.redact import redact
@@ -21,6 +22,9 @@ from redmen_ops.rules import Rules, load_rules
 from redmen_ops.store.ledger import FieldNotes
 from redmen_ops.watch.events import NOT_STEPS, STEP_NAMES, VisitEvent
 from redmen_ops.watch.jobs import BOARD_ORDER, STATE_WORDS, JobLine, JobState, in_board_order
+
+if TYPE_CHECKING:
+    from redmen_ops.watch.availability import Proposal
 
 REVIEW_ACTIONS: list[dict[str, str]] = [
     {"decision": "good", "label": "Draft is good"},
@@ -344,8 +348,52 @@ def jobs_to_schedule_card(lines: Sequence[JobLine], day: date) -> None:
     )
 
 
-def job_card(line: JobLine, new: bool = False) -> None:
-    """Everything Redmen Ops holds about one job. `new` marks a job that has just arrived."""
+SCHEDULE_CHECKED = "Who is free that day"
+SCHEDULE_NOT_CHECKED = "Skills, tools and gear, certificates and licences"
+SCHEDULE_NEXT = "Staff book the visit in Simpro. Redmen Ops does not book it."
+
+
+def _hours(value: float) -> str:
+    return f"{value:g} h"
+
+
+def schedule_card(job: Job, site_name: str, proposal: Proposal) -> None:
+    """The Scheduling crew's proposal for one job: a day and up to three technicians, or "by hand"."""
+    due = format_day(job.due_date) if job.due_date is not None else "No due date"
+    name = job.name  # cleaned by the crew; _post redacts every fact again
+    if proposal.day is None:
+        title = f"Schedule by hand: {site_name}"
+        facts = [
+            _fact("Job", name),
+            _fact("Due", due),
+            _fact("Why", "Nobody is free before the due date."),
+            _fact("Next", "Schedule this job by hand in Simpro."),
+        ]
+    else:
+        title = f"Proposed technician: {site_name}"
+        facts = [
+            _fact("Job", name),
+            _fact("Due", due),
+            _fact("Proposed day", format_day(proposal.day)),
+            *(
+                _fact("Technician", f"{c.name} ({_hours(c.booked_hours)} already booked)")
+                for c in proposal.candidates
+            ),
+            _fact("Checked", SCHEDULE_CHECKED),
+            _fact("Not checked yet", SCHEDULE_NOT_CHECKED, "warn"),
+            _fact("Next", SCHEDULE_NEXT),
+        ]
+    _post(
+        title=title,
+        card_id=f"schedule-{job.id}",
+        job=str(job.id),
+        facts=[*facts, _rules_fact()],
+        icon="decide",
+    )
+
+
+def job_card(line: JobLine) -> None:
+    """Everything Redmen Ops holds about one job."""
     facts = [
         _fact("Site", line.site_name),
         _fact("Job", line.name),
@@ -358,7 +406,7 @@ def job_card(line: JobLine, new: bool = False) -> None:
         for visit in line.visits[:BOARD_ROWS]
     )
     _post(
-        title=f"{'New job to schedule' if new else 'Job'} {line.job_id}: {line.site_name}",
+        title=f"Job {line.job_id}: {line.site_name}",
         card_id=f"job-{line.job_id}",
         job=str(line.job_id),
         facts=[*facts, _rules_fact()],

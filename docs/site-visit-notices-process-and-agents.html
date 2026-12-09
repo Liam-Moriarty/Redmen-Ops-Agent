@@ -91,8 +91,8 @@ function header(title, sub1, sub2) {
   lines(40, 40, [title], 25, 700, 'start');
   lines(40, 66, [sub1], 12.5, 400, 'start');
   lines(40, 83, [sub2], 12.5, 400, 'start');
-  const key = [[40, 'agent', 'Agent (drafts or checks)'], [235, 'staff', 'Staff'], [300, 'tech', 'Technician'],
-    [400, 'plain', 'Outside this part']];
+  const key = [[40, 'agent', 'Agent (drafts, picks or checks)'], [265, 'staff', 'Staff'], [330, 'tech', 'Technician'],
+    [430, 'plain', 'Outside this part']];
   key.forEach(k => {
     const c = COL[k[1]];
     el('rect', { x: k[0], y: 104, width: 20, height: 14, rx: 3, fill: c.fill, stroke: c.stroke,
@@ -106,11 +106,11 @@ function notes(y, arr) { arr.forEach((t, i) => lines(40, y + i * 18, [t], 12, 40
 
 header('Site visit notices: the process today and our proposal',
   'From the new job to the technician arriving on site. Left: how it runs today. Right: what an agent takes over, and where staff stay in the loop.',
-  'Updated 8 December 2026. Master List row 75. What happens after arrival is on the service report chart; the whole process is on one combined chart.');
+  'Updated 9 December 2026. Master List row 75. What happens after arrival is on the service report chart; the whole process is on one combined chart.');
 el('line', { x1: 490, y1: 140, x2: 490, y2: 1000, stroke: '#c9ced4', 'stroke-width': 1.2 });
 draw([
   [200, 52, 'plain', ['Sales quote accepted by the client;', 'COPS converts it to a job'], ['agent', ['An agent shows the new job to staff']]],
-  [290, 60, 'staff', ['The OSA gets the job number, checks', 'the schedule and the gear, and books', 'a technician'], ['staff', ['Staff choose the technician']]],
+  [290, 60, 'staff', ['The OSA gets the job number, checks', 'the schedule and the gear, and books', 'a technician'], ['pair', ['An agent picks the technician', 'and the day: job kind, skills,', 'gear, availability and travel'], ['Staff confirm the', 'schedule and book', 'it in Simpro']]],
   [380, 48, 'staff', ['The OSA sends a notice to the client'], ['pair', ['An agent drafts the notice'], ['Staff approve', 'and send it']]],
   [470, 60, 'staff', ['The client approves; with no reply the', 'visit still goes ahead. The OSA locks the', 'job and adds parking and access details']],
   [560, 52, 'staff', ['If the client asked for a call before the', 'visit, the technician or the OSA calls']],
@@ -121,7 +121,7 @@ draw([
 ]);
 notes(1050, [
   'In our proposal the agents only read from Simpro and only draft. Staff approve and send every email,',
-  'and staff still choose the technician and lock the job.',
+  'staff confirm the technician an agent picks and book it in Simpro, and staff lock the job.',
   'Phase 1: no live Simpro connection yet and no email is sent; every draft appears as a card for staff.',
 ]);
 </script>

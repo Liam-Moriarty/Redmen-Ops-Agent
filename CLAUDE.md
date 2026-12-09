@@ -126,6 +126,13 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
    2-day notice could go out; "2 days" are calendar days counted from when the OSA gets the job. Not built: Phase 1's
    Client notice crew drafts a notice as soon as it sees a booked visit, with no timing rule.
 
+10. **An agent now picks the technician; staff confirm (Fernando, 9 Dec 2026). This replaces decision 1.** In our
+   proposal an agent picks the technician and the day (from the job kind, skills, gear, availability and travel), and
+   staff confirm the schedule and book it in Simpro: that is the person in the loop. The agent still never writes to
+   Simpro. Drawn on `site-visit-notices-process-and-agents.pdf` only; the combined chart and the captain-and-crews chart
+   still say staff choose. Not built: there is no Scheduling crew in Phase 1. Based on what we now know of how the OSA
+   schedules (Redmen Operations workflow; job kinds are Simpro cost centres; Simpro UAT survey of 9 Dec).
+
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
 A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
 
@@ -564,3 +571,4 @@ Approval
 | 8 Dec | **`redmen-ops-process-and-agents.pdf` simplified (Fernando):** it now shows only today's process (left) beside our proposal (right): for each step, what an agent takes over (drafts, collects or checks) and the staff step after it, or "Stays as today". Crew names, crew descriptions, the Simpro column, the Captain's frame and the agent panels were removed; **those details belong only on `redmen-ops-captain-and-crews.pdf`**. The left column says the OSA "sends" the notice, because how it is sent today was never stated. |
 | 8 Dec | **Confirmed by Fernando:** the OSA books the technician in the step where they get the job number and check the schedule and the gear (before the notice, which names the technician). The process chart's OSA step now says so. Not confirmed: whether the booking is only final once the job is locked after the client's approval. |
 | 8 Dec | **Two separate charts added (Fernando), in the same style as the combined one, which stays:** `site-visit-notices-process-and-agents.pdf` (row 75: new job to the technician arriving on site, plus the "at any time" change email) and `service-report-process-and-agents.pdf` (row 77: work note to the AS 1851 test sheet, then invoice and DARN outside). Sources in `docs/`. The split point is the technician arriving on site. |
+| 9 Dec | **Design decision 10 (Fernando): an agent picks the technician and the day, staff confirm and book it in Simpro.** `site-visit-notices-process-and-agents.pdf` updated: the scheduling step in "Our proposal" is now an agent box (picks the technician and the day from the job kind, skills, gear, availability and travel) beside a staff box (confirm the schedule and book it in Simpro); the legend says "drafts, picks or checks"; the footnote says staff confirm what the agent picks. The combined chart and the captain-and-crews chart are not changed yet. Also today: Simpro UAT survey of the job fields, statuses and kinds of jobs (cost centres); CFSP is not a kind of job. Details in the Obsidian vault, Simpro UAT MCP note. |

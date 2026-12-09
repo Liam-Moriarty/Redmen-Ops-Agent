@@ -222,13 +222,48 @@ async def test_a_visit_that_did_not_move_gives_done_and_no_card() -> None:
     assert result.outcome == "done" and result.why == "The visit day did not change." and cards == []
 
 
-async def test_a_contact_with_no_email_is_flagged(monkeypatch: pytest.MonkeyPatch) -> None:
-    # 48221 is today, too late for a notice on the made-up day: the timing is set aside for this check
+async def test_a_client_with_no_email_gets_no_draft_and_staff_are_told() -> None:
+    # edge case 7 (agreed 10 Dec 2026): 48224's site contact has no email address on file
+    deps = deps_at("08:45")
+    result, cards = await run("48224:visit_notice", deps)
+    assert result.outcome == "done" and "no email address on file" in result.why
+    (card,) = cards
+    assert card["id"] == "no-email-48224" and card["icon"] == "decide" and card["actions"] == []
+    assert card["title"] == "No email on file: Bayview Medical Centre - 2 Bayview Terrace"
+    shown = facts_of(card)
+    assert shown["Email"] == "Visit notice"
+    assert shown["Why"] == "There is no email address on file for the client, so no email was drafted."
+    assert shown["Next"] == "Phone the client, or add their email address in Simpro and ask Redmen Ops again."
+    assert deps.ledger.latest_draft(48224, "visit_notice") is None
+    assert not deps.ledger.is_claimed(48224, "visit_notice")  # staff can ask again once the email is in
+
+
+async def test_the_no_email_card_is_posted_once_per_visit(monkeypatch: pytest.MonkeyPatch) -> None:
+    deps = deps_at("08:45")
+    await run("48224:visit_notice", deps)
+    again, more = await run("48224:visit_notice", deps)
+    assert again.outcome == "done" and more == []
+    # another email for the same visit (here a moved visit, with its timing set aside) posts no second card
     due = lambda visit, deps: NoticePlan(NoticeWhen.SEND, visit.visit_day)  # noqa: E731
     monkeypatch.setattr(client_notice, "notice_plan", due)
-    _, cards = await run("48221:visit_notice", deps_at("16:00"))
-    warn = [f["value"] for f in cards[-1]["facts"] if f["tone"] == "warn"]
-    assert "No email address on file for the site contact" in warn
+    deps.ledger.save_draft(48224, "visit_notice", "x", True, [])
+    deps.ledger.first_seen_day(48224, date(2027, 1, 7))
+    moved, none = await run("48224:visit_moved:2027-01-14", deps)
+    assert moved.outcome == "done" and none == []
+
+
+async def test_the_no_email_card_gives_its_claim_back_if_posting_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deps = deps_at("08:45")
+
+    def broken(*_a: object, **_k: object) -> None:
+        raise ValueError("the Hub is down")
+
+    monkeypatch.setattr(client_notice, "no_email_card", broken)
+    failed, _ = await run("48224:visit_notice", deps)
+    assert failed.outcome == "failed"
+    assert not deps.ledger.is_claimed(48224, "no_email")
 
 
 async def test_a_template_that_fails_the_checklist_is_still_saved_and_shown(

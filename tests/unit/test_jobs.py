@@ -9,7 +9,7 @@ WAITING = [20426, 20427, 20428]
 
 async def test_every_job_has_one_line_in_job_number_order() -> None:
     lines = await job_lines(deps_at("07:00"))
-    assert [line.job_id for line in lines] == list(range(20417, 20430))
+    assert [line.job_id for line in lines] == list(range(20417, 20431))
 
 
 async def test_a_job_with_no_technician_booked_is_not_scheduled() -> None:

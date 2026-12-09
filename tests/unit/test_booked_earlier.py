@@ -32,7 +32,7 @@ async def test_the_first_read_is_unchanged_and_later_reads_add_the_visits_withou
     # a visit whose notice is due comes back as booked_earlier; one too close for a notice as call_earlier
     notices = {job.split(":")[0] for job in first if job.endswith(":visit_notice")}
     calls = {job.split(":")[0] for job in first if job.endswith(":call_ahead")}
-    assert notices == {"48217", "48223"} and "48213" in calls
+    assert notices == {"48217", "48223", "48224"} and "48213" in calls
     assert {job.split(":")[0] for job in added if job.endswith(":booked_earlier")} == notices
     assert {job.split(":")[0] for job in added if job.endswith(":call_earlier")} == calls
 

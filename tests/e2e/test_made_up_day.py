@@ -166,13 +166,22 @@ async def test_0700_a_call_card_for_each_visit_today_and_a_progress_card_for_eac
     progress = sorted(i for i in seen if i.startswith("visit-"))
     calls = sorted(i for i in seen if i.startswith("call-"))
     # every booked visit has a real technician (no stand-in names in the records) and gets a progress card
-    assert [int(i.split("-")[1]) for i in progress] == [*TODAY[:6], 48219, *TODAY[6:], 48223]
+    assert [int(i.split("-")[1]) for i in progress] == [*TODAY[:6], 48219, *TODAY[6:], 48223, 48224]
     # a visit today is too late for a notice email: staff are told to call before going (decision 9)
     assert [int(i.split("-")[1]) for i in calls] == TODAY
     assert not [i for i in seen if i.startswith("visit_notice-")]
     # 48223 (12 Jan) is due its notice, but its job says the client wants none; 48219 (30 Dec) waits until
     # 29 Dec, two days after its job came in
     assert "no-notices-48223" in seen and not [i for i in seen if i.endswith("-48219") and i != "visit-48219"]
+    # 48224 (14 Jan) is due its notice, but no email address is on file: staff are told at once (edge case 7)
+    no_email = day.at("07:00", "no-email-48224")
+    assert (
+        len(no_email) == 1
+        and no_email[0]["icon"] == "decide"
+        and labelled(no_email[0], "Email") == ["Visit notice"]
+    )
+    assert not [c for c in day.all_cards() if c["id"] == "visit_notice-48224"]
+    assert len([c for c in day.all_cards() if c["id"] == "no-email-48224"]) == 1
     for card in day.cards["07:00"]:
         if card["id"].startswith("call-"):
             assert card["icon"] == "info" and not card["actions"] and facts(card)["Technician"]

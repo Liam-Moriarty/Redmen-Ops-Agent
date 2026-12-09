@@ -22,6 +22,7 @@ from redmen_ops.cards import (
     call_ahead_card,
     draft_card,
     info_card,
+    no_email_card,
     no_notices_card,
     stopped_card,
 )
@@ -69,6 +70,8 @@ _CARD = re.compile(r"(visit_notice|on_the_way|no_longer_on_the_way|visit_moved)-
 _NO_NOTICES_CARD = re.compile(r"no-notices-(\d{1,10})")
 NO_NOTICES = "no_notices"  # the "no notices" card was posted for this visit
 NOTICES_WANTED = "notices_wanted"  # staff pressed "Draft the notice anyway"
+NO_EMAIL = "no_email"  # staff were told the client has no email address on file
+_NEEDS_AN_EMAIL = frozenset({DraftKind.VISIT_NOTICE, DraftKind.ON_THE_WAY, DraftKind.VISIT_MOVED})
 _FAILED = "Something went wrong drafting this email. Nothing was changed."
 _EARLIER_WHY = "Booked before Redmen Ops was connected"
 KEY = "client-notice"
@@ -185,6 +188,15 @@ def _call_card(deps: Deps, visit: Visit) -> CrewResult:
     return CrewResult("done", "It is too late for a notice email: staff are told to call before going.")
 
 
+def _no_email(deps: Deps, visit: Visit, kind: DraftKind) -> CrewResult | None:
+    """Edge case 7 (agreed 10 Dec 2026): with no email address on file, nothing is drafted and staff are told
+    straight away, once per visit, so they can phone the client or fix the address. None: one is on file."""
+    if visit.has_contact_email or kind not in _NEEDS_AN_EMAIL:
+        return None
+    _post_once(deps, visit.schedule.id, NO_EMAIL, lambda: no_email_card(visit, kind))
+    return CrewResult("done", "No email was drafted: there is no email address on file for the client.")
+
+
 def _no_notices_card(deps: Deps, visit: Visit, line: str) -> CrewResult:
     if not _post_once(deps, visit.schedule.id, NO_NOTICES, lambda: no_notices_card(visit, line)):
         return CrewResult("done", "Staff were already told the client asked for no notices.")
@@ -296,6 +308,9 @@ async def run(job: CrewJob) -> CrewResult:
             claimed = (deps, sid, kind.value)
             done_text = 'A "visit moved" email is ready to check.'
 
+        no_email = _no_email(deps, visit, kind)
+        if no_email is not None:
+            return no_email  # the email's own claim is given back below: staff can ask again later
         await _draft_and_post(deps, visit, kind, new_day, old_day, extra)
         claimed = None
         return CrewResult("needs_a_person", done_text, fingerprint=job.job)
@@ -329,6 +344,9 @@ async def _draft_anyway(d: Decision, sid: int) -> CrewResult:
         if not deps.ledger.claim(sid, DraftKind.VISIT_NOTICE.value):
             return CrewResult("done", "The visit notice for this visit was already drafted.")
         claimed = deps
+        no_email = _no_email(deps, visit, DraftKind.VISIT_NOTICE)
+        if no_email is not None:
+            return no_email
         await _draft_and_post(deps, visit, DraftKind.VISIT_NOTICE)
         claimed = None
         return CrewResult("needs_a_person", "A visit notice is ready to check.")

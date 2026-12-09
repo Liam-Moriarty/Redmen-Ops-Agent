@@ -92,12 +92,12 @@ async def test_the_job_board_shows_every_job_on_one_card() -> None:
     assert result.outcome == "done"
     assert card["id"] == "job-board" and card["title"] == "Job board: Monday 28 December 2026"
     shown = facts(card)
-    assert shown["Jobs"].startswith("13: ") and "3 waiting for a technician" in shown["Jobs"]
-    assert sum(1 for label in shown if label.startswith("Job ")) == 13
+    assert shown["Jobs"].startswith("14: ") and "3 waiting for a technician" in shown["Jobs"]
+    assert sum(1 for label in shown if label.startswith("Job ")) == 14
     assert "No technician booked yet" in shown["Job 20427"]
     (entry,) = card["files"]
     text = base64.b64decode(entry["b64"]).decode("utf-8")
-    assert text.startswith("Job board: Monday 28 December 2026") and text.count("\nJob ") == 13
+    assert text.startswith("Job board: Monday 28 December 2026") and text.count("\nJob ") == 14
 
 
 async def test_asking_again_gives_the_same_card_id() -> None:

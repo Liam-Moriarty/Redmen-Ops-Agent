@@ -207,6 +207,25 @@ def info_card(visit: Visit, title: str, why: str) -> None:
     )
 
 
+def no_email_card(visit: Visit, kind: DraftKind) -> None:
+    """Edge case 7: no email address on file for the client, so no email was drafted. Staff are told at once.
+
+    Phase 1 sends nothing, so an email that bounces cannot happen yet: that is Phase 2."""
+    sid = visit.schedule.id
+    _post(
+        title=f"No email on file: {visit.site_name}",
+        card_id=f"no-email-{sid}",
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact("Email", _TITLES[kind].removesuffix(" to approve")),
+            _fact("Why", "There is no email address on file for the client, so no email was drafted."),
+            _fact("Next", "Phone the client, or add their email address in Simpro and ask Redmen Ops again."),
+        ],
+        icon="decide",
+    )
+
+
 DRAFT_ANYWAY = "draft_anyway"
 NO_NOTICES_ACTIONS: list[dict[str, str]] = [{"decision": DRAFT_ANYWAY, "label": "Draft the notice anyway"}]
 

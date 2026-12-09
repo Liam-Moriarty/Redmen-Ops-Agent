@@ -156,6 +156,7 @@ def test_the_visits_are_the_ones_in_the_plan(raw: dict[str, list[dict[str, Any]]
         48221,
         48222,
         48223,
+        48224,
     ]
     statuses = [(m["DateSynced"], m["ID"]) for m in raw["mobile_status"]]
     early = sorted(s for s in statuses if s[0] < "2026-12-28T08:45")

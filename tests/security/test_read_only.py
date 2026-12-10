@@ -332,11 +332,31 @@ def test_the_port_has_only_read_methods() -> None:
 WRITING_CALLS = {"post", "put", "patch", "delete", "request", "stream", "send"}
 
 
+# The MCP protocol carries every call, reads included, in a POST. The Simpro UAT client may post, and only
+# there: what it posts is limited to four read tools (tests/security/test_mcp_client.py).
+POSTING_ALLOWED = {"gateways/read_only.py", "gateways/mcp_client.py"}
+
+
+def test_the_mcp_client_posts_once_and_only_a_tools_call() -> None:
+    path = Path(redmen_ops.__file__).parent / "gateways" / "mcp_client.py"
+    text = path.read_text(encoding="utf-8")
+    calls = [
+        node.func.attr
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in WRITING_CALLS
+    ]
+    assert calls == ["post"]
+    only_call = '"method": "tools/call"'
+    assert text.count(only_call) == 1 and '"method":' not in text.replace(only_call, "")
+
+
 def test_no_module_in_src_uses_a_writing_http_call() -> None:
     src = Path(redmen_ops.__file__).parent
     offenders = []
     for path in sorted(src.rglob("*.py")):
-        if path.relative_to(src).as_posix() == "gateways/read_only.py":
+        if path.relative_to(src).as_posix() in POSTING_ALLOWED:
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (

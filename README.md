@@ -28,6 +28,13 @@ To try the Captain and the crews on ADK's own web screen before the Hub, see "Te
 Run the checks: `docker compose run --rm tests` (the whole suite), plus `ruff check .`, `ruff format --check .` and `mypy src`
 the same way.
 
+## How changes ship
+
+Changes go `dev`, then `stage`, then `main` (production), each by a pull request. Every pull request runs the same checks.
+The image is built once on `dev` and the same image is promoted to `stage` and released from `main` as `v0.x.y`. Each
+environment runs on this PC on its own port (8050, 8040, 8030) with `scripts\deploy.ps1 -Env <dev|stage|main>`, which also
+rolls back when a new image does not start. Steps, release and rollback: "Shipping a change" in `docs/runbook.md`.
+
 ## Where the documents are
 
 | Document | What is in it |

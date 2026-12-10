@@ -1,0 +1,43 @@
+name: cleanup
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cleanup
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Delete old build images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          IMAGE="$(grep '^REDMEN_OPS_IMAGE=' deploy/image.env | cut -d= -f2-)"
+          PACKAGE="${IMAGE##*/}"
+          CUTOFF="$(date -u -d '60 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          BASE="/users/$OWNER/packages/container/$PACKAGE/versions"
+          # Only versions that are untagged, or tagged solely sha-* or tree-*, and not updated for 60 days.
+          # Versions tagged v*, dev, stage or latest are never selected (any other tag protects a version).
+          gh api --paginate "$BASE?per_page=100" --jq '.[] | @json' > versions.jsonl
+          jq -r --arg cutoff "$CUTOFF" '
+            select(.updated_at < $cutoff)
+            | select([(.metadata.container.tags // [])[] | select((startswith("sha-") or startswith("tree-")) | not)] | length == 0)
+            | .id' versions.jsonl > old-ids.txt
+          echo "Versions to delete: $(wc -l < old-ids.txt)"
+          while read -r id; do
+            [ -n "$id" ] || continue
+            gh api -X DELETE "$BASE/$id"
+          done < old-ids.txt

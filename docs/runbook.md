@@ -254,3 +254,192 @@ finished" again.
 - The Captain's answers: `src/redmen_ops/prompts/captain.v1.md` (a new version also means `PROMPT_NAME` in `guardrails/callbacks.py`).
 
 After any change run the whole suite, `ruff` and `mypy` (above) and add a test that would have caught the wrong draft.
+
+**The weekly clean-up cannot delete image versions.** If the `cleanup` workflow is refused (HTTP 403 or 404 on the delete), the
+package owner opens the package `redmen-ops` on GitHub, goes to Package settings, "Manage Actions access", and adds this repository
+with the role "Admin". The clean-up only removes untagged versions and builds tagged `sha-` or `tree-` older than 60 days; releases
+(`v*`), `dev`, `stage` and `latest` are never touched.
+
+## Shipping a change
+
+Words used here. An **image** is a sealed, ready-to-run copy of Redmen Ops. A **registry** is the online store that keeps
+images (we use the GitHub Container Registry, "GHCR"). A **tag** is the name on one version of an image, such as `dev` or
+`v0.2.0`. The store's address is the one line in `deploy/image.env`.
+
+### The flow
+
+Three long-lived branches: `dev`, then `stage`, then `main`. `main` is production. Each has its own environment on this PC:
+
+| | dev | stage | main (production) |
+|---|---|---|---|
+| Image tag | `dev` | `stage` | `v0.x.y` (and `latest`) |
+| Port | 8050 | 8040 | 8030 |
+| Settings file | `.env.dev` | `.env.stage` | `.env.main` |
+| Data source for now | made-up records | made-up records | made-up records |
+| Saved data (volume) | `redmen-ops-dev_ledger` | `redmen-ops-stage_ledger` | `redmen-ops-main_ledger` |
+
+1. **A change starts as a pull request into `dev`.** The `ci` checks run on it: lint, types, tests, the Hub kit check, the
+   dependency audit, the secrets scan and the image scan. When a push lands on `dev`, the `publish-dev` workflow builds the
+   image once and saves it with the tags `sha-<12 characters of the commit>`, `tree-<hash of the files>` and `dev`.
+2. **Promote to stage:** open a pull request from `dev` into `stage` and merge it with **Create a merge commit**. The
+   `promote-stage` workflow does not rebuild anything: it finds the image built on `dev` for the same files and adds the
+   tag `stage` to it. Wait for the `publish-dev` run to be green before merging `dev` into `stage`; until it finishes the
+   image does not exist yet and `promote-stage` stops with "No tested dev build matches this commit".
+3. **Release to production:** open a pull request from `stage` into `main`, again with **Create a merge commit**. The
+   `release` workflow adds the tags `v<version>` and `latest` to the same image, creates the git tag `v<version>` and a GitHub
+   release whose text is that version's section of `CHANGELOG.md`.
+
+The same image travels all the way. What passed the checks on `dev` is what runs in production.
+
+**The branch-flow check.** A pull request into `stage` must come from `dev`, and one into `main` must come from `stage`. A
+pull request into `dev` may come from any branch. Otherwise the `branch-flow` check goes red.
+
+**Merge commits only for promotions.** The workflows look for the image by the hash of the files. A merge commit of `dev`
+into `stage` has the same files as `dev`, so the image is found. A squash or rebase merge, or a commit made directly on `stage`
+or `main`, changes that hash and the step stops with "No tested dev build matches this commit. Merge dev into this branch
+with a merge commit, then try again." Nothing is published in that case. Fix it by merging `dev` into the branch with a
+merge commit. In the repository's Settings, General, keep "Allow merge commits" on.
+
+**Pushing straight to `dev`, `stage` or `main`.** GitHub's free plan cannot stop this. A direct push skips the pull-request
+checks, but the branch workflows (`publish-dev`, `promote-stage`, `release`) still run every check on that commit first and
+publish nothing if one is red. Do not push there by hand anyway.
+
+### Free plan: what GitHub enforces and what the pipeline enforces
+
+The repository is on a personal GitHub account on the free plan. There, GitHub's branch rules do not apply to private
+repositories: it cannot block a merge when a check is red, cannot stop a direct push, and cannot force merge commits. So:
+
+- **Before merging any pull request, look at the pull request page and check that every `ci` check is green.** This is the
+  step that stands in for the branch rule.
+- The pipeline still protects production: nothing is built, promoted or released from a commit whose checks failed, and a
+  red merge can never become an image or a release.
+
+### How to release a version
+
+A release is the numbered version that goes to production. Fernando sets the number.
+
+1. On a branch from `dev`, change `version` in `pyproject.toml` (for example `0.2.0`) and move the finished items under
+   `## [Unreleased]` in `CHANGELOG.md` into a new section `## [0.2.0] - <date>`.
+2. Pull request into `dev`, merge, wait for the `dev` image to be built.
+3. Promote to `stage`, test it there, then promote to `main` (merge commits, as above).
+4. The `release` workflow fails, and publishes nothing, in these cases. A released version is never overwritten.
+   - The tag already exists: "Version 0.2.0 is already released (tag v0.2.0 exists). Raise the version on dev first."
+   - `CHANGELOG.md` has no `## [0.2.0]` section: "CHANGELOG.md has no section for version 0.2.0".
+   - The section is there but empty: "CHANGELOG.md section for version 0.2.0 is empty".
+5. The version is built into the image, so the Hub shows the released number.
+
+### One-time steps by hand
+
+1. **Sign in to the registry once on this PC.** On GitHub create a personal access token (classic) with only the
+   `read:packages` right. Then run `docker login ghcr.io -u <your GitHub user name>` and paste the token as the password.
+2. **Register two new agents in the Hub** (dev and stage), exactly as in "Set or change HUB_AGENT_KEY", using
+   `http://host.docker.internal:8050/a2a` for dev and `http://host.docker.internal:8040/a2a` for stage. Production keeps its
+   existing agent on port 8030. Each environment has its own key.
+3. **Make the three settings files.** Copy `.env.dev.example`, `.env.stage.example` and `.env.main.example` to `.env.dev`,
+   `.env.stage` and `.env.main`. Fill in each one's own `HUB_AGENT_KEY`. These files are never committed. Do not change
+   `REDMEN_OPS_PORT` to move the host port; `deploy.ps1` does that.
+
+### Deploy, check and roll back: `scripts\deploy.ps1`
+
+GitHub never reaches into this PC. Deploying is one command, run by Fernando, in PowerShell from the project folder.
+
+```
+scripts\deploy.ps1 -Env dev
+scripts\deploy.ps1 -Env stage
+scripts\deploy.ps1 -Env main
+scripts\deploy.ps1 -Env main -Version v0.2.0
+scripts\deploy.ps1 -Env all -Status
+scripts\deploy.ps1 -Env dev -Down
+```
+
+What a deploy does:
+
+1. Checks that `.env.<env>` exists. If the registry sign-in is missing it says "Sign in once with docker login ghcr.io".
+2. Picks the tag: `dev` or `stage`; for `main` the newest `v...` release on GitHub (it reads the tags from GitHub, so this PC
+   must be able to reach the repository). `-Version` picks another one, for example an older release, or a `sha-...` tag on
+   dev and stage.
+3. Keeps the image now running under the name `rollback-<env>`, so it can come back.
+4. Pulls the new image and starts it on its own port.
+5. Waits up to 2 minutes for the container to be healthy. If it is not, it prints the last 30 log lines and starts the
+   previous image again ("Rolled back to ..."). It then stops with an error. On a first deploy there is nothing to go back
+   to and it says so.
+6. Prints what is running (tag, commit, port, health). Then in the Hub press **Check for changes**, and **Apply** if crews
+   changed.
+
+Other switches:
+
+- `-Status` shows the tag, commit, port and health of one environment, or of all three with `-Env all`.
+- `-Down` stops one environment and **keeps its saved data**.
+- `-NoPull` uses an image already on this PC and does not contact the registry. For local testing only.
+
+**Rolling back production.** There is no separate hotfix route. If a release is bad, put the older one back at once and fix
+the problem through the normal flow:
+
+```
+scripts\deploy.ps1 -Env main -Version v0.2.0
+```
+
+**After a rollback, `-Status` shows the running image as `rollback-<env>`** (for example `rollback-main`). This is
+expected: the next deploy treats that as "currently running" and keeps it as the new fallback.
+
+Leftovers from testing, such as the local volume `redmen-ops-dev_ledger` or a `:dev` image, are harmless.
+
+### Move today's container to `main`
+
+Today's container is the compose project `redmen-ops` (container `redmen-ops-redmen-ops-1`, volume `redmen-ops_ledger`) on
+port 8030. Port 8030 is the same one `main` uses, so only one of them can run at a time. Do not stop the old container
+until the first `main` release exists.
+
+1. Cut `0.2.0` first. `pyproject.toml` says 0.1.0 and `CHANGELOG.md` already has a `## [0.1.0]` section, so releasing now
+   would publish `v0.1.0` with stale notes, and a release cannot be undone. Follow "How to release a version": on `dev`
+   raise `version` in `pyproject.toml` to `0.2.0` and move the `## [Unreleased]` items into `## [0.2.0] - <date>`.
+2. Promote to `stage`, then merge `stage` into `main` (a pull request merged with "Create a merge commit"), so the first
+   release (`v0.2.0`) exists. Make `.env.main` from the template, with the `HUB_AGENT_KEY` of the existing agent.
+3. **Required:** stop the old container, so port 8030 is free for `main`.
+
+   ```
+   docker compose down
+   ```
+
+4. Optional, to keep the old history: copy the old ledger into the new volume (after step 3, before step 5).
+
+   ```
+   docker volume create redmen-ops-main_ledger
+   docker run --rm -v redmen-ops_ledger:/from -v redmen-ops-main_ledger:/to alpine cp -a /from/. /to/
+   ```
+
+5. `scripts\deploy.ps1 -Env main`. The Hub agent on port 8030 carries on.
+6. If the first deploy fails there is nothing to roll back to. The script stops the failed `main` container (keeping its
+   volume) so port 8030 is free, and you can bring the old one back with `docker compose up -d redmen-ops`.
+
+Nothing is deleted. The old volume `redmen-ops_ledger` stays until Fernando removes it.
+
+### Switching stage and main to Simpro UAT later
+
+For now all three environments use made-up records (`REDMEN_OPS_DATA_SOURCE=fixture`), because the Simpro UAT reader is not
+merged into this branch yet. Once it is, set `REDMEN_OPS_DATA_SOURCE=simpro_uat` in `.env.stage` and `.env.main`, add the
+UAT address and key those settings need, and run `scripts\deploy.ps1` again. If it is switched too early the container
+refuses to start, `deploy.ps1` prints the reason from the log and puts the previous image back. Stage and main would share one
+personal key that also reads live Simpro, Xero and Gmail: ask for a key limited to Simpro UAT before anything runs outside
+this PC. The Phase 1 rules (nothing is emailed, nothing is written to Simpro) hold in every environment.
+
+### The package and the weekly clean-up
+
+The `cleanup` workflow runs weekly. If it cannot delete image versions, see "The weekly clean-up cannot delete image versions"
+under "What to do when" (the package's "Manage Actions access" setting).
+
+### After moving to an organisation or a paid plan
+
+The pipeline stays the same. Switch these on in the repository's branch rules for `dev`, `stage` and `main`: require a pull
+request; require the `ci` checks by name (`lint`, `types`, `tests`, `kit-check`, `audit`, `secrets`, `image-scan`,
+`branch-flow`); merge commits only on `stage` and `main`; no force-push; no deletion. Also: the `gitleaks` step needs a
+`GITLEAKS_LICENSE` secret once the repository belongs to a GitHub organisation (a free key from gitleaks.io, stored in the
+repository's Actions secrets).
+
+### Moving the images to Google Artifact Registry (Phase 2)
+
+Not needed now. When a Google Cloud project exists, the project admin creates three things: a Docker repository in Artifact
+Registry in `australia-southeast2`; a Workload Identity Federation trust for this GitHub repository (this lets the workflows sign
+in to Google without a stored key); and a service account allowed to push images. On our side two edits are needed: the
+`REDMEN_OPS_IMAGE` line in `deploy/image.env`, and the registry sign-in step in the workflows (`google-github-actions/auth`
+instead of the sign-in with the built-in `GITHUB_TOKEN`). Deploying to Agent Runtime is a separate, later design.

@@ -1,0 +1,5 @@
+# Image scan exceptions. Only these two advisories (opentelemetry-api 1.42.1, pulled in by the Hub kit's pinned
+# google-adk==2.11.0) may be listed here; same decision as the dependency audit (4 Dec 2026, "for now").
+# Any other finding is reported, not ignored.
+CVE-2026-114603
+CVE-2026-126360

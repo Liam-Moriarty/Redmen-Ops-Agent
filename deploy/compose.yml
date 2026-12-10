@@ -1,0 +1,35 @@
+# One compose file for dev, stage and main. It runs a published image (no build) and takes everything that differs
+# between the environments from variables. scripts/deploy.ps1 sets them, names the project redmen-ops-<env> (which keeps
+# the ledger volumes apart) and sets the project directory to the repository root, so ./.gcloud and the settings file
+# (.env.<env>) are found there.
+services:
+  redmen-ops:
+    image: ${REDMEN_OPS_IMAGE}:${REDMEN_OPS_TAG}
+    env_file:
+      - ${REDMEN_OPS_ENV_FILE}
+    ports:
+      - "127.0.0.1:${REDMEN_OPS_HOST_PORT}:8030"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    volumes:
+      - ./.gcloud:/gcloud:ro
+      - ledger:/data
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /gcloud/application_default_credentials.json
+      REDMEN_OPS_HOST: 0.0.0.0
+      REDMEN_OPS_PORT: "8030"
+      REDMEN_OPS_PUBLIC_URL: http://host.docker.internal:${REDMEN_OPS_HOST_PORT}/a2a
+      REDMEN_OPS_LEDGER_PATH: /data/ledger.sqlite3
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8030/a2a/card')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  ledger:

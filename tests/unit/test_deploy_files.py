@@ -49,16 +49,18 @@ def test_compose_has_no_build():
     assert "ghcr.io" not in COMPOSE.read_text(encoding="utf-8")
 
 
-def test_env_examples_exist_and_fixture():
+DATA_SOURCES = {"dev": "simpro_uat", "stage": "simpro_uat", "main": "fixture"}  # Fernando, 11 Dec 2026
+
+
+def test_env_examples_exist_and_data_source():
     for name in ENVS:
         path = ROOT / f".env.{name}.example"
         assert path.exists(), path
-        text = path.read_text(encoding="utf-8")
         values = read_env(path)
-        assert values["REDMEN_OPS_DATA_SOURCE"] == "fixture"
+        assert values["REDMEN_OPS_DATA_SOURCE"] == DATA_SOURCES[name], name
         assert values["HUB_AGENT_KEY"] == ""
-        if name != "dev":
-            assert "switch to simpro_uat once the UAT reader has reached this branch" in text
+        assert values["SIMPRO_UAT_MCP_KEY"] == ""  # the personal key is never committed
+        assert values["SIMPRO_UAT_MCP_URL"] == "https://mcp.redadair.com.au/simprouat/mcp"
     example = read_env(ROOT / ".env.example")
     for name in ENVS:
         assert set(example) <= set(read_env(ROOT / f".env.{name}.example"))

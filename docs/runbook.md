@@ -346,7 +346,7 @@ Three long-lived branches: `dev`, then `stage`, then `main`. `main` is productio
 | Image tag | `dev` | `stage` | `v0.x.y` (and `latest`) |
 | Port | 8050 | 8040 | 8030 |
 | Settings file | `.env.dev` | `.env.stage` | `.env.main` |
-| Data source for now | made-up records | made-up records | made-up records |
+| Data source | Simpro UAT replay (read only) | Simpro UAT replay (read only) | made-up records |
 | Saved data (volume) | `redmen-ops-dev_ledger` | `redmen-ops-stage_ledger` | `redmen-ops-main_ledger` |
 
 1. **A change starts as a pull request into `dev`.** The `ci` checks run on it: lint, types, tests, the Hub kit check, the
@@ -485,14 +485,24 @@ until the first `main` release exists.
 
 Nothing is deleted. The old volume `redmen-ops_ledger` stays until Fernando removes it.
 
-### Switching stage and main to Simpro UAT later
+### Dev and stage on Simpro UAT
 
-For now all three environments use made-up records (`REDMEN_OPS_DATA_SOURCE=fixture`), because the Simpro UAT reader is not
-merged into this branch yet. Once it is, set `REDMEN_OPS_DATA_SOURCE=simpro_uat` in `.env.stage` and `.env.main`, add the
-UAT address and key those settings need, and run `scripts\deploy.ps1` again. If it is switched too early the container
-refuses to start, `deploy.ps1` prints the reason from the log and puts the previous image back. Stage and main would share one
-personal key that also reads live Simpro, Xero and Gmail: ask for a key limited to Simpro UAT before anything runs outside
-this PC. The Phase 1 rules (nothing is emailed, nothing is written to Simpro) hold in every environment.
+Dev and stage read Simpro from Simpro UAT (`REDMEN_OPS_DATA_SOURCE=simpro_uat`, a replay of a past day, read only); main
+stays on made-up records (`fixture`). Everything else is as in Phase 1: a replay has no test forms, nothing is emailed and
+nothing is written to Simpro.
+
+1. In `.env.dev` and `.env.stage` set `REDMEN_OPS_DATA_SOURCE=simpro_uat`, `SIMPRO_UAT_MCP_KEY` (your personal key) and
+   `REDMEN_OPS_REPLAY_DAY` (see "Replaying a day from Simpro UAT"). The address, company and visit limit are in the example
+   files.
+2. Saved data from the made-up day cannot be reused for a replay: remove that environment's volume once
+   after stopping its container (`docker volume rm redmen-ops-dev_ledger`, or `redmen-ops-stage_ledger`), then run
+   `scripts\deploy.ps1` again.
+3. If the key or the replay day is missing the container refuses to start, and `deploy.ps1` prints the reason from the log
+   and puts the previous image back.
+
+Dev and stage share one personal key that also reads live Simpro, Xero and Gmail: ask for a key limited to Simpro UAT before
+anything runs outside this PC. Simpro UAT holds real client data: it is never used as an example in documents, tests or
+charts.
 
 ### The package and the weekly clean-up
 

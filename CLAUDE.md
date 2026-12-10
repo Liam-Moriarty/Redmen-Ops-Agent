@@ -455,9 +455,11 @@ commit whose checks failed. Each environment runs on the PC with `scripts\deploy
 |---|---|---|---|
 | Port | 8050 | 8040 | 8030 |
 | Settings file | `.env.dev` | `.env.stage` | `.env.main` |
-| Data for now | made-up records | made-up records | made-up records |
+| Data | Simpro UAT replay (read only) | Simpro UAT replay (read only) | made-up records |
 
-Stage and main move to Simpro UAT once the UAT reader is merged. The steps are in `docs/runbook.md`, "Shipping a change".
+**Dev and stage read Simpro from Simpro UAT; main stays on made-up records (Fernando, 11 Dec 2026).** Everything else
+is as in Phase 1 (no test forms in a replay; nothing is emailed or written). Simpro UAT holds real client data: it is never
+used as an example. The steps are in `docs/runbook.md`, "Shipping a change".
 The repository is on a personal free plan, so before merging check that every `ci` check is green.
 
 ## Rules carried over

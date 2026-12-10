@@ -29,6 +29,13 @@ All notable changes to this project are recorded here, following [Keep a Changel
 - The Job board's "New job to schedule" card is retired; the Scheduling crew's card replaces it.
 
 ### Added
+- **A shipping pipeline (GitHub Actions).** Every pull request runs lint, types, tests, the Hub kit check, the dependency
+  audit, the secrets scan, an image scan and a branch-flow check. A push to `dev` builds the image once and saves it to the
+  GitHub Container Registry; `stage` promotes that same image and `main` releases it as `v<version>` with a git tag and a
+  GitHub release; a weekly clean-up tidies old images. Dependabot proposes updates for the actions and the base image.
+- **Three environments on the PC** (dev 8050, stage 8040, main 8030) from one `deploy/compose.yml`, each with its own
+  settings file, Hub agent key and saved data, and `scripts/deploy.ps1` to deploy, show the status, stop one environment or
+  go back to the previous image when a new one does not start. See "Shipping a change" in `docs/runbook.md`.
 - A way to try Redmen Ops before the Hub: the Captain on ADK's own web screen (`adk_apps/redmen_ops`, compose service `adk`
   in the profile `adk`, port 8031 on this PC only) and a play tool (`python -m redmen_ops.devtools.play`) that plays what
   the four crews would draft and prints the cards as plain text. See "Test it on ADK before the Hub" in `docs/runbook.md`.

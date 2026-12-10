@@ -2,27 +2,117 @@ name: ci
 
 on:
   pull_request:
-  push:
-    branches: ["feat/**"]
+  workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  checks:
+  lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the tests image
-        run: docker compose --profile test build tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Lint
-        run: docker compose run --rm tests ruff check .
+        run: docker compose run --rm -e RUFF_CACHE_DIR=/tmp/ruff-cache tests ruff check .
       - name: Format check
-        run: docker compose run --rm tests ruff format --check .
+        run: docker compose run --rm -e RUFF_CACHE_DIR=/tmp/ruff-cache tests ruff format --check .
+
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the tests image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Types
-        run: docker compose run --rm tests mypy src
+        run: docker compose run --rm -e MYPY_CACHE_DIR=/tmp/mypy-cache tests mypy src
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the tests image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Tests
-        run: docker compose run --rm tests pytest -q
+        run: docker compose run --rm tests pytest -q -p no:cacheprovider
+
+  kit-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the tests image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
+      - name: Hub kit check
+        run: |
+          docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders | tee kit-check.txt
+          grep -q "READY TO DEPLOY" kit-check.txt || { echo "The Hub kit check did not say READY TO DEPLOY."; exit 1; }
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the tests image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Dependency audit
         # Two known advisories in opentelemetry-api 1.42.1 are ignored by name (decided 4 Dec 2026, "for now").
         # The package is pulled in by the Hub kit's pinned google-adk==2.11.0, so it cannot be raised here.
@@ -32,12 +122,49 @@ jobs:
           --ignore-vuln CVE-2026-114603
           --ignore-vuln CVE-2026-126360
 
-  gitleaks:
+  secrets:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  image-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the production image
+        run: docker build -t redmen-ops:scan .
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: redmen-ops:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+          trivyignores: .trivyignore
+
+  branch-flow:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the branch flow
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$BASE_REF" = "stage" ] && [ "$HEAD_REF" != "dev" ]; then
+            echo "Changes reach stage only from dev."
+            exit 1
+          fi
+          if [ "$BASE_REF" = "main" ] && [ "$HEAD_REF" != "stage" ]; then
+            echo "Changes reach main only from stage."
+            exit 1
+          fi
+          echo "The branch flow is respected."

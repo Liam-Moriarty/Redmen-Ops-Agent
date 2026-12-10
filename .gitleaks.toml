@@ -1,0 +1,10 @@
+# gitleaks settings: every default rule stays on.
+[extend]
+useDefault = true
+
+# The generic api key rule reads past an empty "SIMPRO_UAT_MCP_KEY=" in the example settings files and takes the
+# next line, "REDMEN_OPS_UAT_COMPANY=1", as its value. Only that exact text is let through; any other value still fails.
+[allowlist]
+description = "the setting after an empty key in the example settings files"
+regexTarget = "secret"
+regexes = ['''^REDMEN_OPS_UAT_COMPANY=\d+$''']

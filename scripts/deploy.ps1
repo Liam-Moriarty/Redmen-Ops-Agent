@@ -67,6 +67,18 @@ if ($Status) {
     foreach ($n in $names) { Show-Status $n }
     exit 0
 }
+function Wait-Healthy([string]$Name) {
+    $deadline = (Get-Date).AddSeconds(120)
+    while ((Get-Date) -lt $deadline) {
+        $state = & docker inspect --format '{{.State.Status}}' $Name 2>$null
+        if ($state -eq 'exited' -or $state -eq 'dead') { return $false }
+        $health = & docker inspect --format '{{.State.Health.Status}}' $Name 2>$null
+        if ($health -eq 'healthy') { return $true }
+        Start-Sleep -Seconds 3
+    }
+    return $false
+}
+
 if ($Env -eq 'all') { Stop-Deploy "'all' only works with -Status." }
 
 $image = Get-ImageName
@@ -74,8 +86,10 @@ $image = Get-ImageName
 if ($Down) {
     Set-ComposeVariables $Env $image 'unused'
     Invoke-Compose $Env @('down')
-    Write-Host "$Env stopped. Its data (volume redmen-ops-$Env`_ledger) is kept."
-    exit $LASTEXITCODE
+    $downExit = $LASTEXITCODE
+    if ($downExit -eq 0) { Write-Host "$Env stopped. Its data (volume redmen-ops-$Env`_ledger) is kept." }
+    else { Write-Host "Could not stop $Env." }
+    exit $downExit
 }
 
 # 1. The settings file must exist; the registry sign-in is checked when the image is pulled.
@@ -115,6 +129,7 @@ if ($LASTEXITCODE -ne 0) { $previousTag = $null }
 if ($previousId) {
     # The old tag (dev, stage, latest) is about to move, so keep the old image under its own name.
     & docker tag $previousId "$image`:rollback-$Env" | Out-Null
+    if ($LASTEXITCODE -ne 0) { Stop-Deploy "Could not keep the running image as $image`:rollback-$Env, so nothing was changed. Try again." }
     Write-Host "Currently running: $previousTag"
 }
 
@@ -132,29 +147,33 @@ if (-not $NoPull) {
 }
 Set-ComposeVariables $Env $image $tag
 Invoke-Compose $Env @('up', '-d')
-if ($LASTEXITCODE -ne 0) { Stop-Deploy "docker compose could not start $Env." }
+$startFailed = ($LASTEXITCODE -ne 0)
 
-# 5. Wait up to 2 minutes for a healthy container.
-$healthy = $false
-$deadline = (Get-Date).AddSeconds(120)
-while ((Get-Date) -lt $deadline) {
-    $health = & docker inspect --format '{{.State.Health.Status}}' $container 2>$null
-    if ($health -eq 'healthy') { $healthy = $true; break }
-    Start-Sleep -Seconds 3
+# 5. Wait up to 2 minutes for a healthy container; any failure goes back to the previous image.
+if ($startFailed) {
+    Write-Host "docker compose could not start $Env."
 }
-if (-not $healthy) {
-    Write-Host "$Env did not become healthy within 2 minutes. Last log lines:"
-    & docker logs --tail 30 $container
-    if ($previousId) {
-        Write-Host "Going back to $previousTag."
-        Set-ComposeVariables $Env $image "rollback-$Env"
-        Invoke-Compose $Env @('up', '-d')
-        Stop-Deploy "Rolled back to $previousTag. The new version was not kept."
-    }
+elseif (Wait-Healthy $container) {
+    Write-Host 'Running now:'
+    Show-Status $Env
+    Write-Host 'In the Hub press Check for changes, then Apply if crews changed.'
+    exit 0
+}
+else {
+    Write-Host "$Env did not become healthy within 2 minutes."
+}
+Write-Host 'Last log lines:'
+& docker logs --tail 30 $container
+if (-not $previousId) {
     Stop-Deploy "This was the first deploy of $Env; nothing to go back to. To bring back the old setup run: docker compose up -d redmen-ops"
 }
-
-# 6. Report.
-Write-Host 'Running now:'
-Show-Status $Env
-Write-Host 'In the Hub press Check for changes, then Apply if crews changed.'
+Write-Host "Going back to $previousTag."
+Set-ComposeVariables $Env $image "rollback-$Env"
+Invoke-Compose $Env @('up', '-d')
+$rollbackStarted = ($LASTEXITCODE -eq 0)
+if ($rollbackStarted -and (Wait-Healthy $container)) {
+    Stop-Deploy "Rolled back to $previousTag. The new version was not kept."
+}
+Write-Host 'Last log lines of the rollback:'
+& docker logs --tail 30 $container
+Stop-Deploy "The rollback also failed: $Env is not running a healthy container. Look at the log lines above and see the runbook."

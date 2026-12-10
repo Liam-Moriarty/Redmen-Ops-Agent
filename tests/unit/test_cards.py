@@ -54,8 +54,13 @@ async def build_all(schedule_id: int) -> list[dict[str, Any]]:
 
 
 def dumped(all_cards: list[dict[str, Any]]) -> str:
+    # The card id is made by the code (a random hex id when there is no visit) and can hold a run of digits
+    # that looks like a phone number, so it is left out of the contact-details check.
     plain = [
-        {**c, "files": [{**f, "b64": base64.b64decode(f["b64"]).decode()} for f in c["files"]]}
+        {
+            **{k: v for k, v in c.items() if k != "id"},
+            "files": [{**f, "b64": base64.b64decode(f["b64"]).decode()} for f in c["files"]],
+        }
         for c in all_cards
     ]
     return json.dumps(plain)

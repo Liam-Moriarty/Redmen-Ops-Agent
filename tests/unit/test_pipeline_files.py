@@ -165,3 +165,23 @@ def test_find_image_script_message():
     message = "No tested dev build matches this commit. "
     message += "Merge dev into this branch with a merge commit, then try again."
     assert message in text
+
+
+def test_retag_in_place_without_new_index():
+    for name in ("promote-stage.yml", "release.yml"):
+        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        assert "imagetools create --prefer-index=false" in text, name
+
+
+def test_sha_tag_is_twelve_characters():
+    text = (WORKFLOWS / "publish-dev.yml").read_text(encoding="utf-8")
+    assert "git rev-parse --short=12 HEAD" in text
+    assert ":sha-${{ env.SHORT }}" in text
+    assert ":sha-${{ github.sha }}" not in text
+
+
+def test_release_creates_tag_and_release_in_one_call():
+    text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+    assert 'gh release create "v$VERSION" --target "$GITHUB_SHA"' in text
+    assert "git tag" not in text
+    assert "git push" not in text

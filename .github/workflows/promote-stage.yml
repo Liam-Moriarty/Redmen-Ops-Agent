@@ -33,4 +33,4 @@ jobs:
         run: |
           IMAGE="$(grep '^REDMEN_OPS_IMAGE=' deploy/image.env | cut -d= -f2-)"
           FOUND="$(scripts/ci/find_image.sh "$IMAGE" "$(git rev-parse 'HEAD^{tree}')")"
-          docker buildx imagetools create -t "$IMAGE:stage" "$FOUND"
+          docker buildx imagetools create --prefer-index=false -t "$IMAGE:stage" "$FOUND"

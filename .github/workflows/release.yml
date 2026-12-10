@@ -45,11 +45,9 @@ jobs:
         run: |
           IMAGE="$(grep '^REDMEN_OPS_IMAGE=' deploy/image.env | cut -d= -f2-)"
           FOUND="$(scripts/ci/find_image.sh "$IMAGE" "$(git rev-parse 'HEAD^{tree}')")"
-          docker buildx imagetools create -t "$IMAGE:v$VERSION" -t "$IMAGE:latest" "$FOUND"
-      - name: Tag the commit and publish the release
+          docker buildx imagetools create --prefer-index=false -t "$IMAGE:v$VERSION" -t "$IMAGE:latest" "$FOUND"
+      - name: Create the tag and the release in one step
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git tag "v$VERSION"
-          git push origin "refs/tags/v$VERSION"
-          gh release create "v$VERSION" --title "v$VERSION" --notes-file release-notes.md --verify-tag
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file release-notes.md

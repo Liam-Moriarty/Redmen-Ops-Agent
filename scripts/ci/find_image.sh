@@ -9,9 +9,14 @@ if [ "$#" -ne 2 ]; then
 fi
 
 ref="$1:tree-$2"
-if docker buildx imagetools inspect "$ref" > /dev/null 2>&1; then
+if output="$(docker buildx imagetools inspect "$ref" 2>&1)"; then
   echo "$ref"
-else
+elif grep -qiE 'not found|no such manifest|manifest unknown' <<< "$output"; then
   echo "No tested dev build matches this commit. Merge dev into this branch with a merge commit, then try again." >&2
+  echo "Or the dev build for this commit has not finished yet: wait for the publish-dev run to go green, then re-run this one." >&2
+  exit 1
+else
+  echo "$output" >&2
+  echo "Could not reach the image registry. Check the sign-in and the network, then re-run this one." >&2
   exit 1
 fi

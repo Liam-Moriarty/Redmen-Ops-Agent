@@ -31,7 +31,7 @@ def test_ci_is_reusable():
     triggers = load_workflow("ci.yml")["on"]
     assert "workflow_call" in triggers
     assert "pull_request" in triggers
-    assert set(triggers["push"]["branches-ignore"]) == {"dev", "stage", "main"}
+    assert "push" not in triggers
 
 
 def test_ci_concurrency_and_branch_flow_only_on_pull_requests():
@@ -185,3 +185,51 @@ def test_release_creates_tag_and_release_in_one_call():
     assert 'gh release create "v$VERSION" --target "$GITHUB_SHA"' in text
     assert "git tag" not in text
     assert "git push" not in text
+
+
+def test_secrets_job_can_read_pull_requests():
+    perms = load_workflow("ci.yml")["jobs"]["secrets"]["permissions"]
+    assert perms == {"contents": "read", "pull-requests": "read"}
+
+
+def test_callers_grant_checks_only_what_ci_needs():
+    for name in BRANCH_WORKFLOWS:
+        perms = load_workflow(name)["jobs"]["checks"]["permissions"]
+        assert perms == {"contents": "read", "pull-requests": "read"}, name
+
+
+def test_publishing_jobs_keep_their_permissions():
+    expected = {
+        ("publish-dev.yml", "build"): {"contents": "read", "packages": "write"},
+        ("promote-stage.yml", "promote"): {"contents": "read", "packages": "write"},
+        ("release.yml", "release"): {"contents": "write", "packages": "write"},
+    }
+    for (name, job), perms in expected.items():
+        assert load_workflow(name)["jobs"][job]["permissions"] == perms, name
+
+
+def test_test_jobs_build_the_tests_image_with_cache():
+    jobs = load_workflow("ci.yml")["jobs"]
+    for name in ("lint", "types", "tests", "kit-check", "audit"):
+        steps = jobs[name]["steps"]
+        assert any("docker/setup-buildx-action" in s.get("uses", "") for s in steps), name
+        build = next(s for s in steps if "docker/build-push-action" in s.get("uses", ""))
+        assert build["with"]["load"] is True
+        assert build["with"]["tags"] == "redmen-ops-tests"
+        assert build["with"]["cache-from"] == "type=gha,scope=tests"
+        assert build["with"]["cache-to"] == "type=gha,mode=max,scope=tests"
+        assert "REQUIREMENTS=requirements-dev.txt" in build["with"]["build-args"]
+        assert "INSTALL_GIT=1" in build["with"]["build-args"]
+
+
+def test_dependabot_does_not_raise_python():
+    cfg = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    docker = next(u for u in cfg["updates"] if u["package-ecosystem"] == "docker")
+    rule = next(i for i in docker["ignore"] if i["dependency-name"] == "python")
+    assert set(rule["update-types"]) == {"version-update:semver-minor", "version-update:semver-major"}
+
+
+def test_find_image_tells_missing_from_unreachable():
+    text = (ROOT / "scripts" / "ci" / "find_image.sh").read_text(encoding="utf-8")
+    assert "has not finished yet" in text
+    assert "Could not reach the image registry" in text

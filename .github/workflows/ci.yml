@@ -2,8 +2,6 @@ name: ci
 
 on:
   pull_request:
-  push:
-    branches-ignore: [dev, stage, main]
   workflow_call:
 
 permissions:
@@ -18,8 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the tests image
-        run: docker compose --profile test build tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Lint
         run: docker compose run --rm tests ruff check .
       - name: Format check
@@ -29,8 +38,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the tests image
-        run: docker compose --profile test build tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Types
         run: docker compose run --rm tests mypy src
 
@@ -38,8 +58,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the tests image
-        run: docker compose --profile test build tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Tests
         run: docker compose run --rm tests pytest -q
 
@@ -47,8 +78,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the tests image
-        run: docker compose --profile test build tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Hub kit check
         run: |
           docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders | tee kit-check.txt
@@ -58,8 +100,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the tests image
-        run: docker compose --profile test build tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          # The name compose expects for its tests service, so docker compose run does not rebuild it.
+          tags: redmen-ops-tests
+          build-args: |
+            REQUIREMENTS=requirements-dev.txt
+            INSTALL_GIT=1
+          cache-from: type=gha,scope=tests
+          cache-to: type=gha,mode=max,scope=tests
       - name: Dependency audit
         # Two known advisories in opentelemetry-api 1.42.1 are ignored by name (decided 4 Dec 2026, "for now").
         # The package is pulled in by the Hub kit's pinned google-adk==2.11.0, so it cannot be raised here.
@@ -71,6 +124,9 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

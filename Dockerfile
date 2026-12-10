@@ -11,6 +11,11 @@ ARG INSTALL_GIT=0
 
 WORKDIR /app
 
+# Take Debian's security fixes that are newer than the base image (the image scan fails on fixable HIGH findings).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN if [ "$INSTALL_GIT" = "1" ]; then \
       apt-get update \
       && apt-get install -y --no-install-recommends git \

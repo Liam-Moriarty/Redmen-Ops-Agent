@@ -38,7 +38,9 @@ _NOTE_TYPES = ("Work Order Description", "Work Order Technician Notes")
 
 
 def _staff(record: Any) -> dict[str, Any]:
-    return {"ID": int(record["id"]), "Name": str(record.get("name") or "")}
+    """The server gives no staff type: a person booked on a job schedule counts as an employee (Redmen's
+    stand-ins are still told apart by name, in `watch/events.py`)."""
+    return {"ID": int(record["id"]), "Name": str(record.get("name") or ""), "Type": "employee"}
 
 
 def _when(text: str) -> datetime:

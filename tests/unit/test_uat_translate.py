@@ -55,6 +55,7 @@ def test_a_schedule_keeps_its_ids_day_and_blocks():
         date(2024, 11, 20),
     )
     assert (s.blocks[0].start_time, s.blocks[0].end_time, s.blocks[0].hrs) == ("16:00", "16:15", 0.25)
+    assert s.staff.type == "employee"  # the server gives no type; a booked person counts as an employee
     assert s.blocks[0].iso_start == datetime(2024, 11, 20, 16, 0, tzinfo=SYDNEY)
     assert s.date_modified == datetime(2024, 11, 20, 0, 0, tzinfo=SYDNEY)
 

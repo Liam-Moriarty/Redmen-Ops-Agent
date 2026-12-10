@@ -283,7 +283,8 @@ Three long-lived branches: `dev`, then `stage`, then `main`. `main` is productio
    image once and saves it with the tags `sha-<12 characters of the commit>`, `tree-<hash of the files>` and `dev`.
 2. **Promote to stage:** open a pull request from `dev` into `stage` and merge it with **Create a merge commit**. The
    `promote-stage` workflow does not rebuild anything: it finds the image built on `dev` for the same files and adds the
-   tag `stage` to it.
+   tag `stage` to it. Wait for the `publish-dev` run to be green before merging `dev` into `stage`; until it finishes the
+   image does not exist yet and `promote-stage` stops with "No tested dev build matches this commit".
 3. **Release to production:** open a pull request from `stage` into `main`, again with **Create a merge commit**. The
    `release` workflow adds the tags `v<version>` and `latest` to the same image, creates the git tag `v<version>` and a GitHub
    release whose text is that version's section of `CHANGELOG.md`.
@@ -375,7 +376,7 @@ Other switches:
 the problem through the normal flow:
 
 ```
-scripts\deploy.ps1 -Env main -Version v0.1.0
+scripts\deploy.ps1 -Env main -Version v0.2.0
 ```
 
 **After a rollback, `-Status` shows the running image as `rollback-<env>`** (for example `rollback-main`). This is
@@ -389,18 +390,27 @@ Today's container is the compose project `redmen-ops` (container `redmen-ops-red
 port 8030. Port 8030 is the same one `main` uses, so only one of them can run at a time. Do not stop the old container
 until the first `main` release exists.
 
-1. Merge `stage` into `main` once (a pull request from `stage` into `main`, merged with "Create a merge commit"), so the first release (`v0.x.y`) exists. Make `.env.main` from the template, with the
-   `HUB_AGENT_KEY` of the existing agent.
-2. Optional, to keep the old history: stop the old container, then copy its ledger into the new volume.
+1. Cut `0.2.0` first. `pyproject.toml` says 0.1.0 and `CHANGELOG.md` already has a `## [0.1.0]` section, so releasing now
+   would publish `v0.1.0` with stale notes, and a release cannot be undone. Follow "How to release a version": on `dev`
+   raise `version` in `pyproject.toml` to `0.2.0` and move the `## [Unreleased]` items into `## [0.2.0] - <date>`.
+2. Promote to `stage`, then merge `stage` into `main` (a pull request merged with "Create a merge commit"), so the first
+   release (`v0.2.0`) exists. Make `.env.main` from the template, with the `HUB_AGENT_KEY` of the existing agent.
+3. **Required:** stop the old container, so port 8030 is free for `main`.
 
    ```
    docker compose down
+   ```
+
+4. Optional, to keep the old history: copy the old ledger into the new volume (after step 3, before step 5).
+
+   ```
    docker volume create redmen-ops-main_ledger
    docker run --rm -v redmen-ops_ledger:/from -v redmen-ops-main_ledger:/to alpine cp -a /from/. /to/
    ```
 
-3. `scripts\deploy.ps1 -Env main`. The Hub agent on port 8030 carries on.
-4. If the first deploy fails there is nothing to roll back to. Bring the old one back with `docker compose up -d redmen-ops`.
+5. `scripts\deploy.ps1 -Env main`. The Hub agent on port 8030 carries on.
+6. If the first deploy fails there is nothing to roll back to. The script stops the failed `main` container (keeping its
+   volume) so port 8030 is free, and you can bring the old one back with `docker compose up -d redmen-ops`.
 
 Nothing is deleted. The old volume `redmen-ops_ledger` stays until Fernando removes it.
 

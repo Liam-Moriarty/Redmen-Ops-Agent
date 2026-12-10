@@ -321,8 +321,10 @@ A release is the numbered version that goes to production. Fernando sets the num
    `## [Unreleased]` in `CHANGELOG.md` into a new section `## [0.2.0] - <date>`.
 2. Pull request into `dev`, merge, wait for the `dev` image to be built.
 3. Promote to `stage`, test it there, then promote to `main` (merge commits, as above).
-4. The `release` workflow fails, and publishes nothing, if the tag `v0.2.0` already exists ("raise the version in
-   pyproject.toml and CHANGELOG.md") or if `CHANGELOG.md` has no `## [0.2.0]` section. A released version is never overwritten.
+4. The `release` workflow fails, and publishes nothing, in these cases. A released version is never overwritten.
+   - The tag already exists: "Version 0.2.0 is already released (tag v0.2.0 exists). Raise the version on dev first."
+   - `CHANGELOG.md` has no `## [0.2.0]` section: "CHANGELOG.md has no section for version 0.2.0".
+   - The section is there but empty: "CHANGELOG.md section for version 0.2.0 is empty".
 5. The version is built into the image, so the Hub shows the released number.
 
 ### One-time steps by hand
@@ -387,7 +389,7 @@ Today's container is the compose project `redmen-ops` (container `redmen-ops-red
 port 8030. Port 8030 is the same one `main` uses, so only one of them can run at a time. Do not stop the old container
 until the first `main` release exists.
 
-1. Merge `stage` into `main` once, so the first release (`v0.x.y`) exists. Make `.env.main` from the template, with the
+1. Merge `stage` into `main` once (a pull request from `stage` into `main`, merged with "Create a merge commit"), so the first release (`v0.x.y`) exists. Make `.env.main` from the template, with the
    `HUB_AGENT_KEY` of the existing agent.
 2. Optional, to keep the old history: stop the old container, then copy its ledger into the new volume.
 

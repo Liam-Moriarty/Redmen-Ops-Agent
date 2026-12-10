@@ -55,3 +55,24 @@ def test_unreleased_is_not_a_version(tmp_path: Path) -> None:
 def test_real_repo_version_matches_changelog() -> None:
     version = release_info.read_version(ROOT / "pyproject.toml")
     assert release_info.changelog_section(ROOT / "CHANGELOG.md", version)
+
+
+def test_cli_version_prints_and_returns_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    assert release_info.main(["version"]) == 0
+    assert capsys.readouterr().out.strip() == release_info.read_version(ROOT / "pyproject.toml")
+
+
+def test_cli_notes_missing_returns_one_on_stderr(capsys: pytest.CaptureFixture[str]) -> None:
+    assert release_info.main(["notes", "9.9.9"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "9.9.9" in captured.err
+
+
+def test_cli_notes_empty_section_returns_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "CHANGELOG.md").write_text("## [1.0.0] - 2026-12-10\n\n## [0.9.0] - 2026-12-01\n- x\n")
+    monkeypatch.setattr(release_info, "ROOT", tmp_path)
+    assert release_info.main(["notes", "1.0.0"]) == 1
+    assert "empty" in capsys.readouterr().err

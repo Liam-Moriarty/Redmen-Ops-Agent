@@ -20,7 +20,10 @@ def changelog_section(changelog: Path, version: str) -> str:
     match = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
     if match is None:
         raise LookupError(f"CHANGELOG.md has no section for version {version}")
-    return match.group(1).strip()
+    body = match.group(1).strip()
+    if not body:
+        raise LookupError(f"CHANGELOG.md section for version {version} is empty")
+    return body
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -36,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         print(changelog_section(ROOT / "CHANGELOG.md", args.version))
     except LookupError as error:
-        print(error)
+        print(error, file=sys.stderr)
         return 1
     return 0
 

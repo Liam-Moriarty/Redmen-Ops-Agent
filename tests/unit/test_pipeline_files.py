@@ -87,3 +87,81 @@ def test_dependabot_targets_dev():
     for update in cfg["updates"]:
         assert update["target-branch"] == "dev"
         assert update["schedule"]["interval"] == "weekly"
+
+
+BRANCH_WORKFLOWS = {
+    "publish-dev.yml": "dev",
+    "promote-stage.yml": "stage",
+    "release.yml": "main",
+}
+
+
+def test_branch_workflows_need_checks():
+    for name in BRANCH_WORKFLOWS:
+        jobs = load_workflow(name)["jobs"]
+        assert jobs["checks"]["uses"] == "./.github/workflows/ci.yml", name
+        for job_name, job in jobs.items():
+            if job_name != "checks":
+                assert "checks" in job["needs"], f"{name}: {job_name}"
+
+
+def test_triggers():
+    for name, branch in BRANCH_WORKFLOWS.items():
+        triggers = load_workflow(name)["on"]
+        assert triggers["push"]["branches"] == [branch], name
+    cleanup = load_workflow("cleanup.yml")["on"]
+    assert "schedule" in cleanup
+    assert "workflow_dispatch" in cleanup
+
+
+def test_callers_never_cancel_and_use_their_own_group():
+    for name in BRANCH_WORKFLOWS:
+        concurrency = load_workflow(name)["concurrency"]
+        assert concurrency["cancel-in-progress"] is False, name
+        assert not concurrency["group"].startswith("ci-"), name
+
+
+def test_publish_permissions_minimal():
+    for name in [*BRANCH_WORKFLOWS, "cleanup.yml"]:
+        wf = load_workflow(name)
+        assert wf["permissions"] == {"contents": "read"}, name
+        for job_name, job in wf["jobs"].items():
+            perms = job.get("permissions", {})
+            if perms.get("packages") == "write":
+                assert job_name in {"build", "promote", "release", "prune"}, f"{name}: {job_name}"
+            if perms.get("contents") == "write":
+                assert name == "release.yml" and job_name == "release"
+    assert "packages" not in load_workflow("ci.yml")["permissions"]
+    assert load_workflow("publish-dev.yml")["jobs"]["build"]["permissions"]["packages"] == "write"
+
+
+def test_release_refuses_existing_tag():
+    text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+    assert 'git rev-parse -q --verify "refs/tags/v$VERSION"' in text
+    assert "exit 1" in text
+    assert "release_info.py notes" in text
+    assert "find_image.sh" in text
+    assert "imagetools create" in text
+
+
+def test_image_name_read_from_image_env():
+    for name in [*BRANCH_WORKFLOWS, "cleanup.yml"]:
+        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        assert "deploy/image.env" in text, name
+        assert "ghcr.io/liam-moriarty" not in text, name
+
+
+def test_cleanup_never_touches_releases():
+    text = (WORKFLOWS / "cleanup.yml").read_text(encoding="utf-8")
+    assert "sha-" in text and "tree-" in text
+    for protected in ("v*", "dev", "stage", "latest"):
+        assert protected in text
+    assert "60" in text
+
+
+def test_find_image_script_message():
+    text = (ROOT / "scripts" / "ci" / "find_image.sh").read_text(encoding="utf-8")
+    assert "docker buildx imagetools inspect" in text
+    message = "No tested dev build matches this commit. "
+    message += "Merge dev into this branch with a merge commit, then try again."
+    assert message in text

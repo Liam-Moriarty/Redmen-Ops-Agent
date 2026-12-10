@@ -254,3 +254,8 @@ finished" again.
 - The Captain's answers: `src/redmen_ops/prompts/captain.v1.md` (a new version also means `PROMPT_NAME` in `guardrails/callbacks.py`).
 
 After any change run the whole suite, `ruff` and `mypy` (above) and add a test that would have caught the wrong draft.
+
+**The weekly clean-up cannot delete image versions.** If the `cleanup` workflow is refused (HTTP 403 or 404 on the delete), the
+package owner opens the package `redmen-ops` on GitHub, goes to Package settings, "Manage Actions access", and adds this repository
+with the role "Admin". The clean-up only removes untagged versions and builds tagged `sha-` or `tree-` older than 60 days; releases
+(`v*`), `dev`, `stage` and `latest` are never touched.

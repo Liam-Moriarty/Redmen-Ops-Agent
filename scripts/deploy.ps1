@@ -165,6 +165,9 @@ else {
 Write-Host 'Last log lines:'
 & docker logs --tail 30 $container
 if (-not $previousId) {
+    # Free the port: stop the failed container (the volume is kept) so the old setup can use it again.
+    Invoke-Compose $Env @('down')
+    if ($LASTEXITCODE -ne 0) { Write-Host "Could not stop the failed $Env container; port $($ports[$Env]) may still be in use. Run: scripts\deploy.ps1 -Env $Env -Down" }
     Stop-Deploy "This was the first deploy of $Env; nothing to go back to. To bring back the old setup run: docker compose up -d redmen-ops"
 }
 Write-Host "Going back to $previousTag."

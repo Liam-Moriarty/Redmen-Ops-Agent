@@ -151,6 +151,19 @@ names and value lists and show only what has happened by the made-up clock. In P
 The Phase 2 reader must pass `columns=` on every request (the transport requires it), and a test must be added that every
 HTTP client in `src` uses `ReadOnlyTransport` (see `docs/security.md`).
 
+**A second reader since 10 Dec 2026: the Simpro UAT replay.** `REDMEN_OPS_DATA_SOURCE=simpro_uat` makes the factory build
+`UatSimpro` and `UatForms` instead of the made-up readers:
+
+| File | Its one job |
+|---|---|
+| `gateways/mcp_client.py` | Calls Redadair's MCP server: four read tools, fixed company, https on one host, failures that leak nothing |
+| `gateways/uat_translate.py` | Turns the server's records into the same models (pure); rebuilds statuses, the work note and signatures from the job timeline; removes contact details from free text |
+| `gateways/uat_simpro.py` | The reader: keeps the first N job visits a day from the day before the replay day to 14 days after, shows only what happened by the clock's "now", reads each record once |
+| `gateways/factory.py` | Picks the source; writes `data-source.txt` next to the ledger and refuses a start over data made by another source or replay day |
+
+The crews did not change. What a replay cannot read (photos, the test form, leave, the employees list, client
+contacts) answers empty, which the crews already handle; see `docs/runbook.md`, "Replaying a day from Simpro UAT".
+
 ## Where a model is used, and where it is not
 
 | Where | What the model does | Where it is |
@@ -177,7 +190,7 @@ None of the drafting agents has a tool, none sees the earlier conversation, and 
 | A crew added or removed | one file in `crews/`, one entry in `app.py` (`crew(...)` and `LOOKS`) |
 | The model | `REDMEN_OPS_MODEL` in `.env` |
 | The Hub kit version | Replace `vendor/redadair_hub_agent/`, update `vendor/KIT_VERSION`; `tests/contract/` tells you what broke |
-| Real systems (Phase 2) | New classes in `gateways/`; `factory.py` picks them by `REDMEN_OPS_DATA_SOURCE` (today it accepts `fixture` only) |
+| Real systems (Phase 2) | New classes in `gateways/`; `factory.py` picks them by `REDMEN_OPS_DATA_SOURCE` (today `fixture` or `simpro_uat`, the replay) |
 | Real emailing (Phase 2) | The "Draft is good" button becomes an approving button (`approve: True`) and `writes=` is declared in `app.py`; `on_decision` sends only when the Hub says approved. Nothing in `domain/`, `drafting/` or `captain/` should need to change |
 
 ## Changed from the plan

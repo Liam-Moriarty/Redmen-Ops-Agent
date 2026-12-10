@@ -138,6 +138,52 @@ or reset its seen items there, then wait one look before moving the clock.
   and ask Redmen Ops again. A bounce cannot happen in Phase 1 (nothing is sent): Phase 2.
 - The values are in the `[notice]` and `[scheduling]` tables of `src/redmen_ops/rules/rules.v1.toml`.
 
+## Replaying a day from Simpro UAT
+
+Simpro UAT holds real clients' history (September 2024 to January 2025), read through Redadair's MCP server with a
+personal key. A replay shows the crews a real past day, on the same hand-driven clock as the made-up day. Nothing is
+emailed, nothing is written to Simpro, and the clients' names and addresses are never used to email anyone.
+
+1. **Start from empty data.** The saved data belongs to the source that made it, so switching stops the start with
+   "The saved data was made from another data source. Remove the data volume: docker compose down -v.":
+   `docker compose down -v`
+2. **Set these in `.env`** (never commit the key; it also reads other systems, so ask for a key limited to Simpro UAT
+   before anything runs outside this PC):
+
+   | Setting | Value |
+   |---|---|
+   | `REDMEN_OPS_DATA_SOURCE` | `simpro_uat` (`fixture` is the default) |
+   | `SIMPRO_UAT_MCP_URL` | `https://mcp.redadair.com.au/simprouat/mcp` (https on that host only) |
+   | `SIMPRO_UAT_MCP_KEY` | your personal key |
+   | `REDMEN_OPS_REPLAY_DAY` | the past day, for example `2024-11-20` (the busiest: 119 visits) |
+   | `REDMEN_OPS_UAT_MAX_VISITS` | visits kept per day, 1 to 50 (default 10; 5 is plenty) |
+   | `REDMEN_OPS_UAT_COMPANY` | `1` (Red Men Fire Protection) |
+
+3. `docker compose up -d`. The start-up line says "the Simpro UAT data source (a replay of 2024-11-20)". The clock starts
+   at 07:00 on the replay day; move it as in "Move the made-up clock".
+4. To go back to the made-up day: `docker compose down -v`, set `REDMEN_OPS_DATA_SOURCE=fixture`, `docker compose up -d`.
+
+What a replay reads, and what it does not:
+- **Visits:** job schedules from the day before the replay day to 14 days after, the first `REDMEN_OPS_UAT_MAX_VISITS`
+  of each day by start time. Every other visit does not exist for Redmen Ops.
+- **Progress:** the mobile statuses, the work note and the signatures, rebuilt from each job's timeline, for visits up
+  to "today" on the clock. A status the crews do not know ("End Of Day", "Follow Up Required") is kept and starts nothing.
+- **Not read:** photos, the test form (Redadair Forms is not connected), leave and sickness, the employees list, and any
+  client contact: a UAT job has no contact, so every client email gets the "no email on file" card instead of a draft.
+  The Scheduling crew proposes nobody (it has no employees list), and a completed visit always says what is missing.
+- **Calls:** Simpro UAT allows about 2,000 calls a day per person, shared with your own use, reset at 08:00 our time.
+  Each record is read once per start: one or two calls for the schedules, then one per job, site and timeline as they
+  are needed. The visit notices read every kept visit's job and site in the 16-day window, so a whole replay costs
+  about 200 calls with 5 visits a day, about 350 with 10, and can pass 1,500 with 50.
+
+The live read (shapes and counts only, about 30 calls, never prints a record):
+
+```
+docker compose run --rm -e REDMEN_OPS_LIVE_UAT=1 -e SIMPRO_UAT_MCP_URL -e SIMPRO_UAT_MCP_KEY tests pytest tests/live_uat -m live -q -s -p no:logging --tb=line --show-capture=no
+```
+
+(Export the two settings in your shell first; the short failure output keeps any record text off the screen.)
+
 ## Add a new job while it runs (standing in for COPS)
 
 ```

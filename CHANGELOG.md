@@ -4,6 +4,16 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Added (10 Dec 2026): replaying a day from Simpro UAT
+- `REDMEN_OPS_DATA_SOURCE=simpro_uat` replays a past day of real visits from Simpro UAT (`REDMEN_OPS_REPLAY_DAY`, the
+  first `REDMEN_OPS_UAT_MAX_VISITS` job visits a day) on the hand-driven clock, read through Redadair's MCP server with
+  four read tools only. The crews are unchanged. Statuses, the work note and signatures come from the job timeline.
+- Not read in a replay: photos, the test form, leave, the employees list and client contacts. Contact details are
+  removed from every free text on reading. See `docs/runbook.md`, "Replaying a day from Simpro UAT".
+- The saved data remembers its source (`data-source.txt`); a start with another source or replay day is refused with
+  "Remove the data volume: docker compose down -v."
+- A live read, `tests/live_uat` (skipped unless `REDMEN_OPS_LIVE_UAT=1`), prints shapes and counts only.
+
 ### Added (10 Dec 2026)
 - **A sixth crew, Scheduling**, and its look. For each job waiting for a technician (stage Pending, issued in the last 14
   days, no technician booked) it posts one card proposing the earliest working day on which someone is free and up to

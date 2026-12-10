@@ -30,9 +30,9 @@ jobs:
           cache-from: type=gha,scope=tests
           cache-to: type=gha,mode=max,scope=tests
       - name: Lint
-        run: docker compose run --rm tests ruff check .
+        run: docker compose run --rm -e RUFF_CACHE_DIR=/tmp/ruff-cache tests ruff check .
       - name: Format check
-        run: docker compose run --rm tests ruff format --check .
+        run: docker compose run --rm -e RUFF_CACHE_DIR=/tmp/ruff-cache tests ruff format --check .
 
   types:
     runs-on: ubuntu-latest
@@ -52,7 +52,7 @@ jobs:
           cache-from: type=gha,scope=tests
           cache-to: type=gha,mode=max,scope=tests
       - name: Types
-        run: docker compose run --rm tests mypy src
+        run: docker compose run --rm -e MYPY_CACHE_DIR=/tmp/mypy-cache tests mypy src
 
   tests:
     runs-on: ubuntu-latest
@@ -72,7 +72,7 @@ jobs:
           cache-from: type=gha,scope=tests
           cache-to: type=gha,mode=max,scope=tests
       - name: Tests
-        run: docker compose run --rm tests pytest -q
+        run: docker compose run --rm tests pytest -q -p no:cacheprovider
 
   kit-check:
     runs-on: ubuntu-latest

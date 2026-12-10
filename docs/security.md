@@ -36,6 +36,27 @@ One more read was added on 4 December 2026: the list of jobs (`jobs/`), with two
 Captain's job tools pass every name through the same cleaning and redaction as a visit, and the Job board crew takes
 only three strictly matched references (`board:<day>`, `to_schedule:<day>`, `job:<number>`).
 
+### The Simpro UAT replay (added 10 Dec 2026)
+
+A replay reads Simpro UAT through Redadair's MCP server (`gateways/mcp_client.py`, `uat_simpro.py`, `uat_translate.py`).
+MCP carries every call, reads included, in a POST, so this client is the one place in `src` that posts; what it may
+post is limited before any request is made.
+
+| Guard | What it stops | Proved by |
+|---|---|---|
+| Four tools only | Any other tool of the server (it offers 13, all reads today: job costing, job notes, searches, technicians and more are not allowed) or of another server | `tests/security/test_mcp_client.py::test_the_four_reads_are_the_only_tools`, `test_a_tool_off_the_list_is_refused_before_any_request` |
+| Argument names per tool, plain values | A `confirm` flag, another company, an argument a read does not take, a list or a boolean | `test_arguments_off_the_list_are_refused` |
+| Company fixed at start | A caller reading another company | `test_the_company_is_the_one_set_when_built` |
+| https on `mcp.redadair.com.au` only, no redirect followed | Another host, plain http, a port or a user name in the address, a redirect | `test_another_host_or_plain_http_is_refused`, `test_a_redirect_is_not_followed`, and the settings check |
+| Failures say nothing | The server's text (which may hold client details) or the key in an error or a log line: each failure is a fixed sentence | `test_a_failure_says_nothing_secret` |
+| One POST, one method | A second post or any JSON-RPC method but `tools/call` in that file | `tests/security/test_read_only.py::test_the_mcp_client_posts_once_and_only_a_tools_call` |
+| The key | `SIMPRO_UAT_MCP_KEY` is a `SecretStr`: never in `repr`, a log, an error or git | `tests/unit/test_settings.py::test_uat_source_reads_its_settings`, `test_the_key_is_not_in_the_readers_repr` |
+| Nothing client-facing kept | A UAT job keeps no contact, money, internal notes, customer or address; the description, job and site names, site public notes and work notes have emails and phone numbers removed on reading | `tests/unit/test_uat_translate.py::test_a_job_holds_no_contact_no_money_and_no_internal_notes`, `test_a_site_keeps_its_name_and_public_notes_only`, `tests/e2e/test_uat_replay.py::test_no_card_holds_a_contact_detail_or_the_key` |
+| No mixed data | Visit numbers from one source read against a ledger made by another | `tests/unit/test_factory_source.py` |
+
+Not stopped by these guards: the key itself also reads live Simpro, Xero and Gmail on the server's side. The code never
+calls those tools, but a key limited to Simpro UAT should be asked for before anything runs outside this PC.
+
 ### No sending
 
 | Guard | What it stops | File | Proved by |

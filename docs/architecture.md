@@ -56,7 +56,7 @@ Step by step:
 | `rules/` | The working rules in one versioned file (`rules.v1.toml`): minutes before a status is stale, job kinds and their wording, what each needs |
 | `watch/` | Reading visits: `assemble.py` builds one clean `Visit`; `events.py` finds what has happened |
 | `drafting/` | Writing and checking text: the four notice templates, the report skeleton, the two checklists, and the review loop, which is the only place a model touches a draft |
-| `crews/` | The five crews: Job board (the jobs and the morning cards), Visit watch (progress cards), Client notice (four emails), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
+| `crews/` | The six crews: Job board (the jobs and the morning cards), Scheduling (proposes a technician and a day), Visit watch (progress cards), Client notice (four emails, on the notice timing), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
 | `captain/` | The one chat agent, "Redmen Ops", and its five read-only tools |
 | `app.py`, `__main__.py` | Declares the Hub agent (Captain, crews, looks, `writes=[]`) and serves it over A2A; refuses to start without a key or with an API key |
 | `cards.py`, `deps.py`, `settings.py`, `clock.py`, `logging_config.py` | Cards for the Hub; the shared readers, ledger, clock and rules; settings from the environment; the clock; redacting JSON logs |
@@ -78,6 +78,59 @@ Step by step:
   Nothing records who handed a job over, and Simpro is not asked which OSA owns a job.
 - **Visits booked earlier.** `client_notice.find` adds `<visit>:booked_earlier` for booked visits with no visit notice,
   from its second read on (see `docs/runbook.md`, "What the Hub's looks do").
+- **No morning cards on Saturday or Sunday** (no work on weekends, Fernando, 10 Dec 2026): the look gives the two
+  morning items on `working_days` only (rules file, `[scheduling]`). Either card can still be asked for on any day.
+
+## Scheduling crew, notice timing and the notes (added 10 Dec 2026)
+
+Design: `docs/superpowers/specs/2026-12-09-scheduling-and-notice-timing-design.md`. The four questions held on 9 Dec
+were answered by Fernando on 10 Dec: the rules below are confirmed, marked in the code as
+`rule N (confirmed by Fernando, 10 Dec 2026)`.
+
+```mermaid
+flowchart LR
+    J["Job with no technician<br/>(stage Pending, issued in the last 14 days)"] --> S["Scheduling crew<br/>watch/availability.py"]
+    S -->|someone free| P["Card: Proposed technician<br/>day + up to 3 technicians"]
+    S -->|nobody free before the due date| H["Card: Schedule by hand"]
+    P --> B["Staff book the visit in Simpro"]
+    B --> N["Client notice look<br/>watch/notice_timing.py"]
+    N -->|send day not come| W["Nothing yet"]
+    N -->|send day| Q{"'No notices' line<br/>in the notes?"}
+    N -->|too late| C["Card: Call before going<br/>(quotes a call request)"]
+    Q -->|yes| X["Card: No notice email<br/>button: Draft the notice anyway"]
+    Q -->|no| E{"Email on file?"}
+    E -->|no| M["Card: No email on file<br/>(edge case 7)"]
+    E -->|yes| D["Visit notice draft"]
+```
+
+- **Scheduling crew** (`crews/scheduling.py`, plain code, no model). Its look (`scheduling`) gives `schedule:<job>` for
+  each job waiting for a technician (rule 2: stage `Pending`, issued in the last 14 days, no real technician booked),
+  from its second read on. `watch/availability.py` proposes: working days from tomorrow to the due date (28 days ahead
+  with none), an employee whose position holds "Technician" and is not archived, available when there is no absence
+  that day and the booked job hours are below 8. The earliest day with someone free wins; up to three technicians,
+  fewest hours first, then by name. Contractors are not proposed. The checks are a list (`CHECKS`): skills, tools and
+  gear, and certificates and licences are added there later, from the OSA's Whiteboard spreadsheet. The card says what
+  was and was not checked, and that staff book the visit in Simpro. One card per job (claim `schedule_proposal`). The
+  Job board's "New job to schedule" card is retired: this card replaces it.
+- **Notice timing** (`watch/notice_timing.py`, `plan_notice`): from the job's issued date and the visit day. More than 4
+  weeks away: wait until 4 weeks before. 2 to 4 weeks: straight away. Under 2 weeks: 2 days after the job came in.
+  Otherwise too late. Rule 1: a visit booked after its notice day is worked out from the day Redmen Ops first saw it
+  booked (ledger table `booked_seen`): a notice if the visit is still at least 2 days away, else too late. Rule 4:
+  calendar days; a send day on a Saturday or Sunday moves to the Monday if that is still before the visit. The look
+  and the run share `client_notice.plan_for`, and the run checks the plan again.
+- **New references**: `<visit>:call_ahead` (and `<visit>:call_earlier` for a visit booked before connecting).
+- **The notes** (`watch/notes.py`): the site's public notes, then the job description, are read for a "no notices"
+  line and a call request (phrase lists in the rules file), case-blind, one sentence, at most 200 characters quoted.
+  A job's internal `Notes` and the site's `PrivateNotes` are never read.
+- **Rule 3**: a "visit moved" email is drafted only when a visit notice was drafted for that visit, and a client with a
+  "no notices" line gets no "on the way" or "visit moved" email either, unless staff pressed "Draft the notice anyway"
+  (claim `notices_wanted`).
+- **Edge case 7** (agreed 10 Dec 2026): when a visit notice, "on the way" or "visit moved" email would be drafted and
+  there is no email address on file for the contact, nothing is drafted and one card per visit (`no-email-<visit>`,
+  claim `no_email`) tells staff to phone the client or fix the address and ask again. The email's own claim is given
+  back, so asking again drafts it once the address is in Simpro. A bounce cannot happen in Phase 1: Phase 2.
+- **New reads**: a job's `Description` and `Stage`, and the employees list (`/employees/`, columns `ID`, `Name`,
+  `Position`, `Archived` only; model `Employee`, no contact details).
 - **The introduction** (`captain/intro.py`) is fixed text returned by the callback `introduce`, which runs after the
   screen and before the model: on a first message that is only a greeting, and on a short "who are you" or
   "what can you do" at any time. Everything else goes to the model as before.
@@ -97,6 +150,19 @@ names and value lists and show only what has happened by the made-up clock. In P
 `gateways/factory.py` picks them with `REDMEN_OPS_DATA_SOURCE`. The crews do not change: they never know which reader they have.
 The Phase 2 reader must pass `columns=` on every request (the transport requires it), and a test must be added that every
 HTTP client in `src` uses `ReadOnlyTransport` (see `docs/security.md`).
+
+**A second reader since 10 Dec 2026: the Simpro UAT replay.** `REDMEN_OPS_DATA_SOURCE=simpro_uat` makes the factory build
+`UatSimpro` and `UatForms` instead of the made-up readers:
+
+| File | Its one job |
+|---|---|
+| `gateways/mcp_client.py` | Calls Redadair's MCP server: four read tools, fixed company, https on one host, failures that leak nothing |
+| `gateways/uat_translate.py` | Turns the server's records into the same models (pure); rebuilds statuses, the work note and signatures from the job timeline; removes contact details from free text |
+| `gateways/uat_simpro.py` | The reader: keeps the first N job visits a day from the day before the replay day to 14 days after, shows only what happened by the clock's "now", reads each record once |
+| `gateways/factory.py` | Picks the source; writes `data-source.txt` next to the ledger and refuses a start over data made by another source or replay day |
+
+The crews did not change. What a replay cannot read (photos, the test form, leave, the employees list, client
+contacts) answers empty, which the crews already handle; see `docs/runbook.md`, "Replaying a day from Simpro UAT".
 
 ## Where a model is used, and where it is not
 
@@ -124,7 +190,7 @@ None of the drafting agents has a tool, none sees the earlier conversation, and 
 | A crew added or removed | one file in `crews/`, one entry in `app.py` (`crew(...)` and `LOOKS`) |
 | The model | `REDMEN_OPS_MODEL` in `.env` |
 | The Hub kit version | Replace `vendor/redadair_hub_agent/`, update `vendor/KIT_VERSION`; `tests/contract/` tells you what broke |
-| Real systems (Phase 2) | New classes in `gateways/`; `factory.py` picks them by `REDMEN_OPS_DATA_SOURCE` (today it accepts `fixture` only) |
+| Real systems (Phase 2) | New classes in `gateways/`; `factory.py` picks them by `REDMEN_OPS_DATA_SOURCE` (today `fixture` or `simpro_uat`, the replay) |
 | Real emailing (Phase 2) | The "Draft is good" button becomes an approving button (`approve: True`) and `writes=` is declared in `app.py`; `on_decision` sends only when the Hub says approved. Nothing in `domain/`, `drafting/` or `captain/` should need to change |
 
 ## Changed from the plan

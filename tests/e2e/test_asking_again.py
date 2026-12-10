@@ -60,7 +60,7 @@ def broken(*_a: object, **_k: object) -> str:
 
 @pytest.mark.parametrize(
     ("sid", "what", "hhmm"),
-    [(48213, "visit_notice", "08:45"), (48213, "on_the_way", "08:45")],
+    [(48217, "visit_notice", "08:45"), (48213, "on_the_way", "08:45")],
 )
 async def test_a_failed_notice_is_drafted_when_staff_ask_again(
     monkeypatch: pytest.MonkeyPatch, sid: int, what: str, hhmm: str

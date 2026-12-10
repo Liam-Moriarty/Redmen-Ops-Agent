@@ -53,6 +53,7 @@ def test_the_hub_agent_declares_what_it_is() -> None:
         "field-notes",
         "service-report",
         "job-board",
+        "scheduling",
     ]
     assert [(lk.crew, lk.every_minutes) for lk in app.looks] == [
         ("visit-watch", 10),
@@ -60,6 +61,7 @@ def test_the_hub_agent_declares_what_it_is() -> None:
         ("field-notes", 10),
         ("service-report", 10),
         ("job-board", 10),
+        ("scheduling", 10),
     ]
     assert app.version == "0.1.0"
 
@@ -85,12 +87,13 @@ def test_only_two_crews_take_decisions() -> None:
         "field-notes": False,
         "service-report": True,
         "job-board": False,
+        "scheduling": False,
     }
 
 
 def test_every_look_has_a_finder() -> None:
     app = build(captain_agent=stub_agent())
-    assert len(LOOKS) == 5
+    assert len(LOOKS) == 6
     for lk in app.looks:
         assert callable(lk.find), lk.crew
     assert all(entry["finds"] for entry in app.extension()["looks"])
@@ -138,22 +141,53 @@ def test_the_service_will_not_start_without_the_hub_key(tmp_path: Path) -> None:
 
 
 @pytest.fixture
-def with_key(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def with_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     import logging
 
+    from redmen_ops.gateways.factory import reset_gateways
     from redmen_ops.settings import reset_settings
 
     monkeypatch.setenv("HUB_AGENT_KEY", "a-local-key-for-this-test")
     monkeypatch.setenv("REDMEN_OPS_GEMINI", "off")
     monkeypatch.setenv("REDMEN_OPS_PORT", "8030")
+    monkeypatch.setenv(
+        "REDMEN_OPS_LEDGER_PATH", str(tmp_path / "ledger.sqlite3")
+    )  # main() builds the readers
+    monkeypatch.setenv("REDMEN_OPS_CLOCK_FILE", str(tmp_path / "clock.txt"))
     reset_settings()
+    reset_gateways()
     root = logging.getLogger()
     before = list(root.handlers)
     yield
     for handler in list(root.handlers):  # main() adds its handler on the captured stderr: take it away again
         if handler not in before:
             root.removeHandler(handler)
+    reset_gateways()
     reset_settings()
+
+
+UAT_ENV = {
+    "HUB_AGENT_KEY": "a-local-key-for-this-test",
+    "REDMEN_OPS_GEMINI": "off",
+    "REDMEN_OPS_DATA_SOURCE": "simpro_uat",
+    "SIMPRO_UAT_MCP_URL": "https://mcp.redadair.com.au/simprouat/mcp",
+    "SIMPRO_UAT_MCP_KEY": "u" * 40,
+    "REDMEN_OPS_REPLAY_DAY": "2024-11-20",
+}
+
+
+def test_a_uat_start_over_made_up_data_ends_with_a_plain_sentence(tmp_path: Path) -> None:
+    (tmp_path / "data-source.txt").write_text("fixture\n", encoding="utf-8")
+    result = run_service(tmp_path, **UAT_ENV)
+    assert result.returncode == 2
+    assert "Remove the data volume: docker compose down -v." in result.stderr
+    assert "Traceback" not in result.stderr and "u" * 40 not in result.stderr + result.stdout
+
+
+def test_a_uat_start_without_its_key_ends_with_a_plain_sentence(tmp_path: Path) -> None:
+    result = run_service(tmp_path, **{**UAT_ENV, "SIMPRO_UAT_MCP_KEY": ""})
+    assert result.returncode == 2
+    assert "SIMPRO_UAT_MCP_KEY" in result.stderr and "Traceback" not in result.stderr
 
 
 @pytest.mark.usefixtures("with_key")

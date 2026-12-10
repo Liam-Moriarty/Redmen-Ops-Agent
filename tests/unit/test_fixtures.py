@@ -155,6 +155,8 @@ def test_the_visits_are_the_ones_in_the_plan(raw: dict[str, list[dict[str, Any]]
         48220,
         48221,
         48222,
+        48223,
+        48224,
     ]
     statuses = [(m["DateSynced"], m["ID"]) for m in raw["mobile_status"]]
     early = sorted(s for s in statuses if s[0] < "2026-12-28T08:45")
@@ -220,3 +222,17 @@ def test_the_planted_facts_are_there(raw: dict[str, list[dict[str, Any]]]) -> No
     names = {i: jobs[i]["Name"].lower() for i in jobs}
     assert "repair" in names[20418] and "sprinkler" in names[20419] and "call-out" in names[20422]
     assert all("fire detection" in names[i] for i in (20420, 20421, 20423, 20424))
+
+
+def test_the_new_records_load() -> None:
+    data = load_fixture_set(FIXTURES, date(2026, 12, 28))
+    jobs = {r["ID"]: r for r in data["jobs"]}
+    schedules = {r["ID"]: r for r in data["schedules"]}
+    activities = {r["ID"]: r for r in data["activity_schedules"]}
+    assert jobs[20429]["Stage"] == "Pending" and jobs[20429]["DateIssued"] == "2026-12-14"
+    assert "no notices" in jobs[20429]["Description"]
+    assert schedules[48223]["Date"] == "2027-01-12" and schedules[48223]["Reference"] == "20429-31571"
+    assert activities[48379]["Date"] == "2026-12-29" and activities[48379]["Staff"]["ID"] == 29
+    assert "call the site contact" in jobs[20418]["Description"]
+    # the Scheduling crew's made-up work: three jobs with no technician
+    assert all(jobs[i]["Technicians"] == [] for i in (20426, 20427, 20428))

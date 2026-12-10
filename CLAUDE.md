@@ -130,8 +130,23 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
    proposal an agent picks the technician and the day (from the job kind, skills, gear, availability and travel), and
    staff confirm the schedule and book it in Simpro: that is the person in the loop. The agent still never writes to
    Simpro. Drawn on `site-visit-notices-process-and-agents.pdf` only; the combined chart and the captain-and-crews chart
-   still say staff choose. Not built: there is no Scheduling crew in Phase 1. Based on what we now know of how the OSA
-   schedules (Redmen Operations workflow; job kinds are Simpro cost centres; Simpro UAT survey of 9 Dec).
+   still say staff choose. Based on what we now know of how the OSA schedules (Redmen Operations workflow; job kinds
+   are Simpro cost centres; Simpro UAT survey of 9 Dec). **Built on 10 Dec as the Scheduling crew** (availability only
+   for now; branch `feat/scheduling-and-notice-timing`).
+
+11. **The four scheduling and notice questions held on 9 Dec are confirmed (Fernando, 10 Dec 2026: yes to all four;
+   calendar days for now, for simplicity).** Built as these rules:
+   1. A visit booked after its notice day has passed is worked out again from the booking day: a notice straight away
+      if the visit is at least 2 days away, else no notice and the "call before going" card.
+   2. A job counts as "waiting for a technician" when its stage is Pending, it was issued in the last 14 days and no
+      real technician is booked.
+   3. A "visit moved" email is drafted only after a notice was drafted; a client whose notes say "no notices" gets no
+      "on the way" or "visit moved" email either (unless staff press "Draft the notice anyway").
+   4. Calendar days; a notice day on a Saturday or Sunday moves to the Monday if that is still before the visit.
+
+12. **Redmen's own notice letters in `docs/jobs-docs/` are outdated and hold a real client's details (Fernando, 10 Dec
+   2026). Never use them: no wording, addresses or numbers from them.** Our notice design stays as it is (date only, no
+   time window; the visit goes ahead with no reply).
 
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
 A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
@@ -465,17 +480,8 @@ The repository is on a personal free plan, so before merging check that every `c
 ## Open questions
 Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
 
-### Scheduling crew and notice timing (held by Fernando, 9 Dec 2026)
-Design: `docs/superpowers/specs/2026-12-09-scheduling-and-notice-timing-design.md`. Four questions from the builder check are
-held; the build uses a working rule for each (listed in the design):
-1. A visit booked after its notice day has passed: notice or "call the client"? Working rule: worked out again from the
-   booking day; notice straight away if the visit is at least 2 days away, else the call card.
-2. Which jobs count as "waiting for a technician"? Working rule: read the job Stage; only Pending jobs issued in the last
-   14 days with no real technician booked.
-3. Other emails when no notice went out. Working rule: "visit moved" only after a notice was drafted; a "no notices"
-   client gets no "on the way" or "visit moved" email either.
-4. Calendar or working days, and weekends. Working rule: calendar days; a weekend card appears on the Monday if that is
-   still before the visit day.
+### Scheduling crew and notice timing
+The four questions held on 9 Dec were answered by Fernando on 10 Dec: see design decision 11. Nothing is open here.
 
 ### Decided by the build (to confirm with Fernando, 3 Dec 2026)
 Product decisions taken while building Phase 1 that Fernando should see (the full list of rulings is in
@@ -606,3 +612,5 @@ Approval
 | 10 Dec | **Focus (Fernando): visit notices (row 75) first; the service report (row 77) is parked for now.** Edge cases reviewed: case 7 agreed (no working email is flagged to staff straight away; not built), case 5 deferred. Cases 2, 3, 4 and 8 are service report cases and wait with row 77. The starter-project practice is finished. |
 | 10 Dec | **Answers (Fernando):** the job board makes no morning cards on Saturday or Sunday (no work on weekends; to build); the technician booking is final only once the job is locked after the client approves; the build decisions R10 and R17 to R25 are accepted; the break-test answers were read, so the live tests pass (run 2, 30 of 30, `docs/test-results.md`). Go-ahead to build the scheduling crew and notice timing, edge case 7 and the Simpro UAT reader. **Redmen's own notice letters** are in `docs/jobs-docs/` (6 months, annual, repairs; "On-site work required notification") and Simpro has an "Insert script" list of description templates per kind of job. The letters give a **time window** and say **the schedule is cancelled after 7 days with no reply**; our design gives the date only and the visit goes ahead (decision 6). Not settled. |
 | 10 Dec | **CI/CD built on `feat/ci-cd-config`:** checks, image build on `dev`, promotion to `stage`, release on `main`, a weekly registry clean-up, Dependabot, one compose file for three environments (8050, 8040, 8030) and `scripts/deploy.ps1` with rollback; documented in `docs/runbook.md` ("Shipping a change"). Not yet run on GitHub; the first run, the registry sign-in, the two new Hub agents and the move of today's container are for Fernando. |
+| 10 Dec | **Settled (Fernando): the letters in `docs/jobs-docs/` are outdated and hold a real client's details; never use them; our notice design stays** (decision 12). **The four held questions confirmed** (decision 11). **Built on `feat/scheduling-and-notice-timing`** (from the 9 Dec plan, 8 tasks, plus two answers of the day): a sixth crew, **Scheduling** (proposes the earliest working day with someone free and up to three technicians, availability only; the card says skills, tools and gear, certificates and licences are not checked; staff book in Simpro; the Job board's "New job to schedule" card is retired); **notice timing** in the Client notice crew (notice card on its send day; too late gives a "Call before going" card quoting a call request from the notes; a "no notices" line gives a card with "Draft the notice anyway"); **no morning cards on Saturday or Sunday**; **edge case 7** (no email on file: no draft, one "No email on file" card per visit; a bounce is Phase 2). New reads: a job's Description and Stage, the employees list (four columns). Made-up records 20429/48223 (no notices) and 20430/48224 (no email). The made-up day now shows call cards for the 9 visits on the day and 48217's notice at 08:50. 1370 tests pass (plus one that only fails in a git worktree), ruff and mypy clean, kit check READY TO DEPLOY. **To do in the Hub (Fernando):** Check for changes, Apply, set the Scheduling crew's trust level, then walk through the made-up day. Not changed: the charts. |
+| 10 Dec | **Simpro UAT reader built** on `feat/simpro-uat-reader` (from `feat/scheduling-and-notice-timing`, the 7 Dec plan, 6 tasks): `REDMEN_OPS_DATA_SOURCE=simpro_uat` replays a past day (`REDMEN_OPS_REPLAY_DAY`, first `REDMEN_OPS_UAT_MAX_VISITS` job visits a day, day before to 14 days after) through Redadair's MCP server, **four read tools only** (list schedules, get job, get site, get job timeline), fixed company, https on one host, failures that leak nothing. Statuses, work note and signatures are rebuilt from the job timeline. Not read: photos, test form, leave, employees list, client contacts (so every client email gets the "no email on file" card, and Scheduling proposes nobody). Contact details are removed from all free text on reading. A start over data made by another source or replay day is refused ("docker compose down -v"). **Live read of 20 Nov 2024** (shapes and counts only, narrowed to 19 and 20 Nov, 5 visits a day): 5 visits; statuses Travelling 5, Onsite 7, Completed 4, End Of Day 2, Follow Up Required 1; 5 visits with a work note, 2 with a technician signature, 0 with a customer signature (customer signatures are rare: 1 in 8 jobs checked); cards: 24 progress, 5 call, 5 info (late "on the way"), 5 notes, 3 check (something missing); no card held a contact detail; 27 server calls (about 37 with the shape checks). The server now offers a 13th tool, `simprouat_search_technicians`, not used. Runbook: "Replaying a day from Simpro UAT". 1457 tests pass (plus one that only fails in a git worktree), ruff and mypy clean. **To do (Fernando):** replay in the Hub with `docker compose down -v` first. |

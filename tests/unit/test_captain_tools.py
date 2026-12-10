@@ -30,7 +30,7 @@ ASK_ERROR = (
     "a service report or the notes from site, for a visit I can see."
 )
 DAY_ERROR = "I can read 'today', 'tomorrow' or a date like 2026-12-28."
-ALL_IDS = [48213, 48214, 48215, 48216, 48217, 48218, 48219, 48220, 48221, 48222]
+ALL_IDS = [48213, 48214, 48215, 48216, 48217, 48218, 48219, 48220, 48221, 48222, 48223, 48224]
 
 
 @pytest.fixture(autouse=True)
@@ -321,7 +321,7 @@ async def test_list_jobs_takes_each_status(status: str) -> None:
     out = await list_jobs(status)
     assert "error" not in out and out["count"] == len(out["jobs"])
     if status.strip().lower() == "all":
-        assert out["count"] == 12
+        assert out["count"] == 14
 
 
 @pytest.mark.parametrize("status", ["", "open", "deleted", "all jobs", 5, None])

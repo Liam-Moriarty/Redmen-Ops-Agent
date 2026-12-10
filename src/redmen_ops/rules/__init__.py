@@ -6,6 +6,7 @@ import tomllib
 from dataclasses import dataclass
 from datetime import time
 from pathlib import Path
+from typing import Any
 
 from redmen_ops.domain.simpro_models import Job
 
@@ -21,6 +22,32 @@ class JobKind:
 
 
 @dataclass(frozen=True)
+class NoticeRules:
+    """When a client gets a visit notice, and the phrases read in the notes."""
+
+    no_notice_phrases: tuple[str, ...]
+    call_request_phrases: tuple[str, ...]
+    window_max_days: int = 28
+    window_min_days: int = 14
+    late_gap_days: int = 2
+    min_days_before_visit: int = 2
+    quote_max_chars: int = 200
+
+
+@dataclass(frozen=True)
+class SchedulingRules:
+    """How the Scheduling crew proposes a technician and a day."""
+
+    technician_word: str = "Technician"
+    working_days: tuple[int, ...] = (0, 1, 2, 3, 4)
+    full_day_hours: float = 8.0
+    propose_count: int = 3
+    days_ahead_without_due: int = 28
+    waiting_stage: str = "Pending"
+    issued_days_back: int = 14
+
+
+@dataclass(frozen=True)
 class Rules:
     version: str
     stale_status_minutes: int
@@ -31,6 +58,8 @@ class Rules:
     day_start: time
     sick_activity_names: tuple[str, ...]
     job_kinds: dict[str, JobKind]
+    notice: NoticeRules
+    scheduling: SchedulingRules
 
     def _matching_kinds(self, job: Job) -> list[str]:
         text = " ".join([job.name, *(tag.name for tag in job.tags)]).lower()
@@ -78,4 +107,34 @@ def load_rules() -> Rules:
         day_start=time.fromisoformat(str(data["day_start"])),
         sick_activity_names=tuple(str(n) for n in data["sick_activity_names"]),
         job_kinds=kinds,
+        notice=_notice_rules(data["notice"]),
+        scheduling=_scheduling_rules(data["scheduling"]),
+    )
+
+
+def _phrases(values: Any) -> tuple[str, ...]:
+    return tuple(str(v).lower() for v in values)
+
+
+def _notice_rules(data: dict[str, Any]) -> NoticeRules:
+    return NoticeRules(
+        no_notice_phrases=_phrases(data["no_notice_phrases"]),
+        call_request_phrases=_phrases(data["call_request_phrases"]),
+        window_max_days=int(data["window_max_days"]),
+        window_min_days=int(data["window_min_days"]),
+        late_gap_days=int(data["late_gap_days"]),
+        min_days_before_visit=int(data["min_days_before_visit"]),
+        quote_max_chars=int(data["quote_max_chars"]),
+    )
+
+
+def _scheduling_rules(data: dict[str, Any]) -> SchedulingRules:
+    return SchedulingRules(
+        technician_word=str(data["technician_word"]),
+        working_days=tuple(int(d) for d in data["working_days"]),
+        full_day_hours=float(data["full_day_hours"]),
+        propose_count=int(data["propose_count"]),
+        days_ahead_without_due=int(data["days_ahead_without_due"]),
+        waiting_stage=str(data["waiting_stage"]),
+        issued_days_back=int(data["issued_days_back"]),
     )

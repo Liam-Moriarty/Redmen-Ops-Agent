@@ -1,4 +1,8 @@
-"""Builds the readers. In Phase 1: the made-up records, moved to the made-up day, on a hand-driven clock.
+"""Builds the readers for the chosen data source, on a hand-driven clock.
+
+`fixture` (the default): the made-up records, moved to the made-up day. `simpro_uat`: a replay of a past
+day from Simpro UAT (`uat_simpro.py`); the clock starts at 07:00 on the replay day. Which source made the
+saved data is written next to the ledger (`data-source.txt`); a start with another source or day is refused.
 
 The made-up day is chosen once: on the first start it is today, and it is written next to the ledger
 (`fixture-anchor.txt`). Every later start reuses it, so a restart on a later calendar day does not move the
@@ -16,8 +20,10 @@ from pathlib import Path
 from redmen_ops.clock import SYDNEY, Clock, OffsetClock
 from redmen_ops.gateways.fixture_forms import FixtureForms
 from redmen_ops.gateways.fixture_simpro import HANDED_OVER_FILE, FixtureSimpro
+from redmen_ops.gateways.mcp_client import McpReader
 from redmen_ops.gateways.ports import FormsReader, SimproReader
-from redmen_ops.settings import get_settings
+from redmen_ops.gateways.uat_simpro import UatForms, UatSimpro
+from redmen_ops.settings import Settings, SettingsError, get_settings
 
 ANCHOR_FILE = "fixture-anchor.txt"
 DAY_STARTS = time(7, 0)
@@ -60,9 +66,50 @@ def clock_file() -> Path:
     return Path(os.environ.get("REDMEN_OPS_CLOCK_FILE", "/data/clock-offset.txt"))
 
 
+SOURCE_FILE = "data-source.txt"
+MIXED_DATA = (
+    "The saved data was made from another data source. Remove the data volume: docker compose down -v."
+)
+
+
+def source_marker(settings: Settings) -> str:
+    """What made the saved data: `fixture`, or `simpro_uat:<replay day>`."""
+    if settings.data_source == "simpro_uat":
+        return f"simpro_uat:{settings.replay_day}"
+    return "fixture"
+
+
+def check_source(directory: Path, source: str) -> None:
+    """Refuse to start over saved data made from another source or replay day (its visit numbers belong to
+    it). On the first start the source is written down. A data folder with saved data and no marker was made
+    by the made-up records, before this marker existed."""
+    try:
+        kept = (directory / SOURCE_FILE).read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        has_data = (directory / ANCHOR_FILE).exists() or any(directory.glob("*.sqlite3"))
+        kept = "fixture" if has_data else ""
+    if kept and kept != source:
+        raise SettingsError(MIXED_DATA)
+    if not (directory / SOURCE_FILE).exists():
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / SOURCE_FILE).write_text(f"{source}\n", encoding="utf-8")
+
+
+def _build_uat(settings: Settings) -> tuple[SimproReader, FormsReader, Clock]:
+    replay_day = settings.replay_day
+    if replay_day is None:  # the settings refuse this already; kept so the type is narrowed
+        raise SettingsError("REDMEN_OPS_REPLAY_DAY must be a date such as 2024-11-20")
+    clock = OffsetClock(state_file=clock_file(), start=made_up_start(replay_day))
+    mcp = McpReader(settings.simpro_uat_url, settings.simpro_uat_key, settings.simpro_uat_company)
+    return UatSimpro(mcp, clock, replay_day, settings.uat_max_visits), UatForms(), clock
+
+
 @lru_cache(maxsize=1)
 def _build() -> tuple[SimproReader, FormsReader, Clock]:
     settings = get_settings()
+    check_source(settings.ledger_path.parent, source_marker(settings))
+    if settings.data_source == "simpro_uat":
+        return _build_uat(settings)
     anchor = fixture_anchor(settings.ledger_path.parent, today_in_sydney())
     clock = OffsetClock(state_file=clock_file(), start=made_up_start(anchor))
     return (

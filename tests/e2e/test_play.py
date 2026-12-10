@@ -44,9 +44,9 @@ def test_it_prints_the_notice_with_its_draft_and_the_on_the_way_card(
     out = run_play(capsys)
     first, *_, last = out.strip().splitlines()
     assert first.endswith("08:50") and len(first.split()[0]) == 10  # "<anchor day> 08:50"
-    assert "Visit notice to approve" in out and "48213" in out
+    assert "Visit notice to approve" in out and "48217" in out and "Call before going: " in out
     assert "    Hello " in out  # the draft text, indented
-    assert "visit-notice-48213.txt" in out
+    assert "visit-notice-48217.txt" in out
     assert '"On the way" email to approve' in out and "on-the-way-48213.txt" in out
     assert "Draft is good" in out and "Needs changes" in out and "Not needed" in out
     for crew in play.CREWS:
@@ -90,7 +90,7 @@ def test_one_crew_only(day: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_an_unknown_crew_is_refused(day: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
-        play.main(["--crew", "scheduling"])
+        play.main(["--crew", "rostering"])
 
 
 def test_no_email_address_or_phone_number_is_printed(day: Path, capsys: pytest.CaptureFixture[str]) -> None:

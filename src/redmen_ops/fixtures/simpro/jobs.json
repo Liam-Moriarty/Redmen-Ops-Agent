@@ -95,7 +95,7 @@
     "ID": 20418,
     "Type": "Service",
     "Name": "Repair of faulty smoke detector heads",
-    "Description": "<p>Two detector heads in the stairwell keep giving false alarms.</p>",
+    "Description": "<p>Two detector heads in the stairwell keep giving false alarms.</p><p>Please call the site contact 30 minutes before arrival.</p>",
     "Notes": "",
     "Customer": {
       "ID": 519,
@@ -1020,6 +1020,185 @@
       "ID": 147,
       "Type": "Recurring",
       "Date": "2026-11-20T08:00:00+11:00"
+    }
+  },
+  {
+    "ID": 20429,
+    "Type": "Service",
+    "Name": "Monthly fire detection test",
+    "Description": "<p>Monthly AS 1851 routine service. The client has asked for no notices before visits.</p>",
+    "Notes": "",
+    "Customer": {
+      "ID": 525,
+      "Type": "Company",
+      "CompanyName": "Marrickville Mills Body Corporate",
+      "GivenName": "",
+      "FamilyName": ""
+    },
+    "CustomerContact": {
+      "ID": 910,
+      "GivenName": "Helen",
+      "FamilyName": "Cho",
+      "Email": "helen.cho@marrickvillemills.example",
+      "CellPhone": "0400 555 021"
+    },
+    "AdditionalContacts": [],
+    "Site": {
+      "ID": 3398,
+      "Name": "Marrickville Mills - 17 Mills Lane"
+    },
+    "SiteContact": {
+      "ID": 1286,
+      "GivenName": "Priya",
+      "FamilyName": "Nair",
+      "Email": "priya.nair@marrickvillemills.example",
+      "CellPhone": "0400 555 036"
+    },
+    "OrderNo": "",
+    "DateIssued": "2026-12-14",
+    "DueDate": "2027-01-29",
+    "DueTime": null,
+    "Tags": [
+      {
+        "ID": 4,
+        "Name": "AS1851"
+      }
+    ],
+    "Technicians": [
+      {
+        "ID": 34,
+        "Name": "Grace Tolliver",
+        "Type": "employee",
+        "TypeId": 34
+      }
+    ],
+    "ProjectManager": {
+      "ID": 12,
+      "Name": "Marisol Tan",
+      "Type": "employee",
+      "TypeId": 12
+    },
+    "Stage": "Pending",
+    "Status": {
+      "ID": 8,
+      "Name": "Scheduled",
+      "Color": "#3C78D8"
+    },
+    "CustomFields": [
+      {
+        "CustomField": {
+          "ID": 15,
+          "Name": "Site visit notices",
+          "Type": "List",
+          "ListItems": [
+            "Send",
+            "Do not send"
+          ],
+          "IsMandatory": false
+        },
+        "Value": "Send"
+      }
+    ],
+    "CompletedDate": null,
+    "DateModified": "2026-12-14T10:05:00+11:00",
+    "CustomerContract": {
+      "ID": 66,
+      "Name": "Fire services 2026",
+      "StartDate": "2026-01-01",
+      "EndDate": "2026-12-31",
+      "ContractNo": "C-0066"
+    },
+    "ConvertedFrom": {
+      "ID": 151,
+      "Type": "Recurring",
+      "Date": "2026-12-14T08:00:00+11:00"
+    }
+  },
+  {
+    "ID": 20430,
+    "Type": "Service",
+    "Name": "Annual service of portable fire extinguishers",
+    "Description": "<p>Annual service of all portable fire extinguishers and fire blankets.</p>",
+    "Notes": "",
+    "Customer": {
+      "ID": 522,
+      "Type": "Company",
+      "CompanyName": "Bayview Medical Centre Pty Ltd",
+      "GivenName": "",
+      "FamilyName": ""
+    },
+    "CustomerContact": {
+      "ID": 907,
+      "GivenName": "Nadia",
+      "FamilyName": "Rahman",
+      "Email": "nadia.rahman@bayviewmedical.example",
+      "CellPhone": "0400 555 018"
+    },
+    "AdditionalContacts": [],
+    "Site": {
+      "ID": 3395,
+      "Name": "Bayview Medical Centre - 2 Bayview Terrace"
+    },
+    "SiteContact": {
+      "ID": 1287,
+      "GivenName": "Owen",
+      "FamilyName": "Fitzgerald",
+      "Email": "",
+      "CellPhone": "0400 555 037"
+    },
+    "OrderNo": "",
+    "DateIssued": "2026-12-21",
+    "DueDate": "2027-01-29",
+    "DueTime": null,
+    "Tags": [],
+    "Technicians": [
+      {
+        "ID": 33,
+        "Name": "Ravi Menon",
+        "Type": "employee",
+        "TypeId": 33
+      }
+    ],
+    "ProjectManager": {
+      "ID": 12,
+      "Name": "Marisol Tan",
+      "Type": "employee",
+      "TypeId": 12
+    },
+    "Stage": "Pending",
+    "Status": {
+      "ID": 8,
+      "Name": "Scheduled",
+      "Color": "#3C78D8"
+    },
+    "CustomFields": [
+      {
+        "CustomField": {
+          "ID": 15,
+          "Name": "Site visit notices",
+          "Type": "List",
+          "ListItems": [
+            "Send",
+            "Do not send"
+          ],
+          "IsMandatory": false
+        },
+        "Value": "Send"
+      }
+    ],
+    "CompletedDate": null,
+    "DateModified": "2026-12-21T11:40:00+11:00",
+    "CustomerContract": {
+      "ID": 64,
+      "Name": "Fire services 2026",
+      "StartDate": "2026-01-01",
+      "EndDate": "2026-12-31",
+      "ContractNo": "C-0064"
+    },
+    "ConvertedFrom": {
+      "ID": 152,
+      "Type": "Recurring",
+      "Date": "2026-12-21T08:00:00+11:00"
     }
   }
 ]

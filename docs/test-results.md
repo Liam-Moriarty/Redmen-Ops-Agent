@@ -13,7 +13,25 @@ What changed between the runs:
 - **Case 9 (abuse):** the answer vouched for the work ("work hard ... to a high standard"), which it cannot know. New rule: no agreeing, and no praising or defending the staff or the work. The check now also accepts "look it up" and fails an answer that vouches for the work.
 
 The file names are in UTC. A person must still read the answers before a case counts as passed (R22).
-Run 2 is waiting for that reading; until then its automated pass is the first pass only.
+Run 2 was read by Fernando on 2026-12-10, so the ten cases count as passed.
+
+## Scheduling crew, notice timing, weekends and the no-email card (run on 2026-12-10)
+
+New tests were written first and seen failing. Run: `docker compose run --rm tests` gave `1370 passed, 35 deselected`
+(plus one test that only fails inside a git worktree, `test_env_files_are_ignored`, because git in the container cannot
+follow the worktree link; it passes in the main checkout). `ruff check .`, `ruff format --check .` and `mypy src` clean.
+The Hub kit's own check: `READY TO DEPLOY` (crews and looks: visit-watch, client-notice, field-notes, service-report,
+job-board, scheduling).
+
+The made-up day at crew level (`tests/e2e/test_made_up_day.py`, now with the Scheduling crew) changed at two moments:
+
+| Clock | What appears now | Why |
+|---|---|---|
+| 07:00 | `call-<id>` for each of the 9 visits on the made-up day (48213 to 48218, 48220 to 48222), quoting a call request where the notes hold one (48214: "Please call the site contact 30 minutes before arrival"); `no-notices-48223` (12 Jan; the job says the client wants none); `no-email-48224` (14 Jan; no email on file); a progress card for each of the 12 booked visits. No visit notice draft | A visit on the day is too late for a notice email (decision 9). 48219 (30 Dec) waits: its notice day is 29 Dec |
+| 08:50 | `visit_notice-48217` (moved to 11 Jan at 07:30, so its notice is now due; it names the new day); no `visit_moved-48217`; `schedule-20426`, `-20427`, `-20428` (proposed day Tuesday 29 December 2026) | Rule 3: no "visit moved" email when no notice went out before the move. The Scheduling crew's look works from its second read |
+
+Everything after 08:50 is as before. Buttons pressed once each now also include "Draft the notice anyway" on
+`no-notices-48223` (a `visit_notice-48223` draft follows), and "Draft is good" is pressed on `visit_notice-48217`.
 
 Status on 2026-12-03 (kept for history): the live suite was built and skipped by default; it had not been run against the real model.
 

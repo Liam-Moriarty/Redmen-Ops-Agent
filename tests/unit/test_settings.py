@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -97,3 +98,66 @@ def test_get_settings_is_cached(monkeypatch):
     reset_settings()
     assert get_settings().port == 8222
     reset_settings()
+
+
+# the Simpro UAT source
+
+UAT = {
+    "REDMEN_OPS_DATA_SOURCE": "simpro_uat",
+    "SIMPRO_UAT_MCP_URL": "https://mcp.redadair.com.au/simprouat/mcp",
+    "SIMPRO_UAT_MCP_KEY": "k" * 40,
+    "REDMEN_OPS_REPLAY_DAY": "2024-11-20",
+}
+
+
+def test_uat_source_reads_its_settings():
+    s = load(UAT)
+    assert (s.data_source, s.simpro_uat_company, s.replay_day, s.uat_max_visits) == (
+        "simpro_uat",
+        1,
+        date(2024, 11, 20),
+        10,
+    )
+    assert s.simpro_uat_url == "https://mcp.redadair.com.au/simprouat/mcp"
+    assert s.simpro_uat_key.get_secret_value() == "k" * 40
+    assert "k" * 40 not in repr(s) and "k" * 40 not in s.model_dump_json()
+
+
+def test_uat_company_and_visit_cap_can_be_set():
+    s = load({**UAT, "REDMEN_OPS_UAT_COMPANY": "8", "REDMEN_OPS_UAT_MAX_VISITS": "50"})
+    assert (s.simpro_uat_company, s.uat_max_visits) == (8, 50)
+
+
+def test_fixture_stays_the_default_and_needs_no_uat_setting():
+    s = load({})
+    assert s.data_source == "fixture" and s.replay_day is None
+    key = s.simpro_uat_key.get_secret_value()
+    assert (s.simpro_uat_url, key, s.simpro_uat_company, s.uat_max_visits) == ("", "", 1, 10)
+
+
+def test_fixture_ignores_uat_settings_left_in_the_environment():
+    s = load({"SIMPRO_UAT_MCP_KEY": "k" * 40, "REDMEN_OPS_REPLAY_DAY": "nonsense"})
+    assert s.data_source == "fixture" and s.replay_day is None
+    assert s.simpro_uat_key.get_secret_value() == ""
+
+
+@pytest.mark.parametrize(
+    ("change", "words"),
+    [
+        ({"SIMPRO_UAT_MCP_KEY": ""}, "SIMPRO_UAT_MCP_KEY"),
+        ({"REDMEN_OPS_REPLAY_DAY": ""}, "REDMEN_OPS_REPLAY_DAY"),
+        ({"REDMEN_OPS_REPLAY_DAY": "20 Nov"}, "REDMEN_OPS_REPLAY_DAY"),
+        ({"SIMPRO_UAT_MCP_URL": "http://mcp.redadair.com.au/simprouat/mcp"}, "https"),
+        ({"SIMPRO_UAT_MCP_URL": "https://example.com/simprouat/mcp"}, "mcp.redadair.com.au"),
+        ({"SIMPRO_UAT_MCP_URL": "https://mcp.redadair.com.au.evil.example/x"}, "mcp.redadair.com.au"),
+        ({"REDMEN_OPS_UAT_MAX_VISITS": "0"}, "REDMEN_OPS_UAT_MAX_VISITS"),
+        ({"REDMEN_OPS_UAT_MAX_VISITS": "51"}, "REDMEN_OPS_UAT_MAX_VISITS"),
+        ({"REDMEN_OPS_UAT_MAX_VISITS": "ten"}, "REDMEN_OPS_UAT_MAX_VISITS"),
+        ({"REDMEN_OPS_UAT_COMPANY": "x"}, "REDMEN_OPS_UAT_COMPANY"),
+        ({"REDMEN_OPS_DATA_SOURCE": "simpro"}, "REDMEN_OPS_DATA_SOURCE"),
+    ],
+)
+def test_unsafe_uat_settings_stop_the_start(change, words):
+    with pytest.raises(SettingsError) as err:
+        load({**UAT, **change})
+    assert words in str(err.value) and "k" * 40 not in str(err.value)

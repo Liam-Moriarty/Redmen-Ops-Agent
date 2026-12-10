@@ -4,6 +4,40 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Added (10 Dec 2026): replaying a day from Simpro UAT
+- `REDMEN_OPS_DATA_SOURCE=simpro_uat` replays a past day of real visits from Simpro UAT (`REDMEN_OPS_REPLAY_DAY`, the
+  first `REDMEN_OPS_UAT_MAX_VISITS` job visits a day) on the hand-driven clock, read through Redadair's MCP server with
+  four read tools only. The crews are unchanged. Statuses, the work note and signatures come from the job timeline.
+- Not read in a replay: photos, the test form, leave, the employees list and client contacts. Contact details are
+  removed from every free text on reading. See `docs/runbook.md`, "Replaying a day from Simpro UAT".
+- The saved data remembers its source (`data-source.txt`); a start with another source or replay day is refused with
+  "Remove the data volume: docker compose down -v."
+- A live read, `tests/live_uat` (skipped unless `REDMEN_OPS_LIVE_UAT=1`), prints shapes and counts only.
+
+### Added (10 Dec 2026)
+- **A sixth crew, Scheduling**, and its look. For each job waiting for a technician (stage Pending, issued in the last 14
+  days, no technician booked) it posts one card proposing the earliest working day on which someone is free and up to
+  three technicians, or "Schedule by hand" when nobody is free before the due date. It checks who is free only (no
+  absence that day, booked hours below a full day); skills, tools and gear, and certificates and licences are not
+  checked yet, and the card says so. Staff book the visit in Simpro.
+- **Notice timing** in the Client notice crew: a visit notice card appears on the day the notice should go out (4 weeks
+  before the visit at the earliest; straight away 2 to 4 weeks before; 2 days after the job came in when closer; a
+  weekend day moves to the Monday). Too late for that, a "Call before going" card replaces the notice and quotes a call
+  request from the notes.
+- **"No notices" in the notes**: a line in the site's public notes or the job description stops the notice; its card
+  shows the line and has a "Draft the notice anyway" button. That client gets no "on the way" or "visit moved" email
+  either, unless staff press it.
+- **No email on file** (edge case 7): no email is drafted and one card per visit tells staff at once.
+- Reads: a job's `Description` and `Stage`, and the employees list (four columns, no contact details).
+- Made-up records: job 20429 / visit 48223 (no notices), job 20430 / visit 48224 (no email on file), leave for Owen
+  Patel on 29 Dec, and a call request on job 20418.
+
+### Changed (10 Dec 2026)
+- The four held scheduling and notice questions are confirmed by Fernando: the four rules are now confirmed.
+- The Job board makes no morning cards on Saturday or Sunday (no work on weekends).
+- A "visit moved" email is drafted only when a visit notice was drafted for that visit.
+- The Job board's "New job to schedule" card is retired; the Scheduling crew's card replaces it.
+
 ### Added
 - **A shipping pipeline (GitHub Actions).** Every pull request runs lint, types, tests, the Hub kit check, the dependency
   audit, the secrets scan, an image scan and a branch-flow check. A push to `dev` builds the image once and saves it to the

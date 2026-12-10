@@ -36,6 +36,35 @@ async def test_the_first_read_gives_nothing_and_the_next_gives_the_two_morning_c
     assert await find_at("15:00", ledger) == items  # the same items all day: the Hub works each once
 
 
+async def test_no_morning_cards_on_a_saturday_or_a_sunday(tmp_path: Path) -> None:
+    # Fernando, 10 Dec 2026: no work on weekends, so no morning cards then
+    from datetime import date
+
+    ledger = Ledger(tmp_path / "ledger.sqlite3")
+
+    async def on(day: date, hhmm: str = "09:00") -> list[dict[str, str]]:
+        set_deps(deps_at(hhmm, ledger, day=day))
+        try:
+            return await job_board.find()
+        finally:
+            set_deps(None)
+
+    await on(date(2027, 1, 1))  # the first read gives nothing
+    assert await on(date(2027, 1, 2)) == []  # Saturday
+    assert await on(date(2027, 1, 3)) == []  # Sunday
+    monday = [i["job"] for i in await on(date(2027, 1, 4))]
+    assert monday == ["to_schedule:2027-01-04", "board:2027-01-04"]
+
+
+async def test_the_board_can_still_be_asked_for_on_a_weekend() -> None:
+    from datetime import date
+
+    result, (card,) = await run_crew(
+        job_board.run, "board:2027-01-02", deps_at("09:00", day=date(2027, 1, 2)), "job-board"
+    )
+    assert result.outcome == "done" and card["id"] == "job-board"
+
+
 async def test_nothing_before_the_day_starts(tmp_path: Path) -> None:
     ledger = Ledger(tmp_path / "ledger.sqlite3")
     assert await find_at("06:00", ledger) == []
@@ -63,12 +92,12 @@ async def test_the_job_board_shows_every_job_on_one_card() -> None:
     assert result.outcome == "done"
     assert card["id"] == "job-board" and card["title"] == "Job board: Monday 28 December 2026"
     shown = facts(card)
-    assert shown["Jobs"].startswith("12: ") and "3 waiting for a technician" in shown["Jobs"]
-    assert sum(1 for label in shown if label.startswith("Job ")) == 12
+    assert shown["Jobs"].startswith("14: ") and "3 waiting for a technician" in shown["Jobs"]
+    assert sum(1 for label in shown if label.startswith("Job ")) == 14
     assert "No technician booked yet" in shown["Job 20427"]
     (entry,) = card["files"]
     text = base64.b64decode(entry["b64"]).decode("utf-8")
-    assert text.startswith("Job board: Monday 28 December 2026") and text.count("\nJob ") == 12
+    assert text.startswith("Job board: Monday 28 December 2026") and text.count("\nJob ") == 14
 
 
 async def test_asking_again_gives_the_same_card_id() -> None:

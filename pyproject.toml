@@ -23,6 +23,7 @@ select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
 # long regexes and sample answers, and curly quotes on purpose (the checker must handle them)
 "tests/live/*.py" = ["E501", "RUF001"]
 "tests/unit/test_live_cases.py" = ["E501", "RUF001"]
+"tests/live_uat/*.py" = ["E501"]
 
 [tool.mypy]
 strict = true

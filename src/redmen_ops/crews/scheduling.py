@@ -1,0 +1,102 @@
+"""Scheduling crew: proposes a technician and a day for each new job. No model, no writes.
+
+It checks who is free (availability only, for now) and posts one card per job. Staff book the visit in Simpro
+by hand; Redmen Ops never books anything. Once a technician is booked, the job is no longer waiting and the
+look stops listing it.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import timedelta
+
+from redadair_hub_agent import CrewJob, CrewResult, step
+
+from redmen_ops.cards import schedule_card, stopped_card
+from redmen_ops.clock import SYDNEY
+from redmen_ops.crews.common import log_failure
+from redmen_ops.deps import Deps, get_deps
+from redmen_ops.logging_config import get_logger
+from redmen_ops.watch.assemble import safe_text
+from redmen_ops.watch.availability import propose
+from redmen_ops.watch.jobs import JobState, job_lines
+
+log = get_logger(__name__)
+
+KEY = "scheduling"
+CLAIM = "schedule_proposal"
+_REF = re.compile(r"schedule:(\d{1,10})", re.ASCII)
+_WHY = "A job waiting for a technician"
+_FAILED = "Something went wrong proposing a technician. Nothing was changed."
+
+
+async def waiting_job_ids(deps: Deps) -> list[int]:
+    """Jobs with no real technician booked, at the waiting stage, issued recently (rule 2, confirmed by
+    Fernando, 10 Dec 2026), in job-number order."""
+    rules = deps.rules.scheduling
+    today = deps.clock.now().astimezone(SYDNEY).date()
+    oldest = today - timedelta(days=rules.issued_days_back)
+    jobs = {job.id: job for job in await deps.simpro.list_jobs()}
+    found = []
+    for line in await job_lines(deps):
+        job = jobs.get(line.job_id)
+        if job is None or line.state is not JobState.NOT_SCHEDULED or job.stage != rules.waiting_stage:
+            continue
+        if job.date_issued is None or not oldest <= job.date_issued <= today:
+            continue
+        found.append(job.id)
+    return sorted(found)
+
+
+async def find() -> list[dict[str, str]]:
+    """One item per waiting job. The very first read gives nothing: the Hub only notes what its first look
+    finds, so jobs already waiting when Redmen Ops is connected get their proposal from the second look on."""
+    deps = get_deps()
+    if deps.ledger.earlier_finds(KEY) == 0:
+        return []
+    return [{"job": f"schedule:{job_id}", "why": _WHY} for job_id in await waiting_job_ids(deps)]
+
+
+async def run(job: CrewJob) -> CrewResult:
+    match = _REF.fullmatch(job.job) if isinstance(job.job, str) else None
+    if match is None:
+        return CrewResult("failed", "That is not a job this crew knows.")
+    job_id = int(match.group(1))
+    claimed: Deps | None = None
+    try:
+        step("Checking who is free")
+        deps = get_deps()
+        today = deps.clock.now().astimezone(SYDNEY).date()
+        record = await deps.simpro.get_job(job_id)
+        if record is None:
+            stopped_card("That job was not found", "Redmen Ops cannot see a job with that number.", job.job)
+            return CrewResult("done", "That job was not found.")
+        line = next((entry for entry in await job_lines(deps) if entry.job_id == job_id), None)
+        if line is not None and line.state is not JobState.NOT_SCHEDULED:
+            return CrewResult("done", "A technician is already booked on this job.")
+        if not deps.ledger.claim(job_id, CLAIM):
+            return CrewResult("done", "A technician was already proposed for this job.")
+        claimed = deps
+        proposal = await propose(record, today, deps)
+        site = await deps.simpro.get_site(record.site.id)
+        site_name = safe_text(site.name if site is not None else record.site.name)
+        schedule_card(record.model_copy(update={"name": safe_text(record.name)}), site_name, proposal)
+        claimed = None
+        if proposal.day is None:
+            return CrewResult("done", "Nobody is free before the due date.", fingerprint=job.job)
+        return CrewResult("done", "A technician and a day are proposed.", fingerprint=job.job)
+    except Exception as error:
+        log_failure(log, "scheduling", error)
+        try:
+            stopped_card(
+                "Could not propose a technician",
+                "Something went wrong, so nothing was proposed. Schedule this job by hand in Simpro.",
+                job.job,
+                job_number=job_id,
+            )
+        except Exception as second:
+            log_failure(log, "telling staff about a failure", second)
+        return CrewResult("failed", _FAILED)
+    finally:
+        if claimed is not None:  # nothing was posted: let a later look try again
+            claimed.ledger.release(job_id, CLAIM)

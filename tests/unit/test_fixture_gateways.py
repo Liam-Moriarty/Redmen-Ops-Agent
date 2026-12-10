@@ -73,6 +73,12 @@ async def test_plain_lookups() -> None:
     assert (await simpro.get_site(job.site.id)) is not None
 
 
+async def test_the_employees_are_listed() -> None:
+    employees = await at("07:00").list_employees()
+    assert [e.id for e in employees] == [12, 27, 28, 29, 30, 31, 32, 33, 34]
+    assert "PrimaryContact" not in repr(employees) and "0400" not in repr(employees)
+
+
 def test_the_reader_has_no_customer_lookup() -> None:
     # nothing reads a customer record: the method, its route and its model are gone
     assert not hasattr(at("07:00"), "get_customer")

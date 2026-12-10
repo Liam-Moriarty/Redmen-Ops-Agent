@@ -53,6 +53,7 @@ def test_a_route_off_the_list_is_refused() -> None:
         WO + "/mobileSignatures/",
         BASE + "activitySchedules/",
         BASE + "jobWorkOrders/",
+        BASE + "employees/",
     ],
 )
 def test_a_listed_route_passes(path: str) -> None:
@@ -144,6 +145,7 @@ ROUTE_MODELS: dict[str, type[simpro_models._Record]] = {
     "signatures": simpro_models.MobileSignatures,
     "activity_schedules": simpro_models.ActivitySchedule,
     "job_work_orders": simpro_models.WorkOrder,
+    "employees": simpro_models.Employee,
 }
 
 
@@ -170,10 +172,26 @@ def test_the_private_notes_of_a_site_are_refused() -> None:
     assert "PrivateNotes" not in ALLOWED_COLUMNS["sites"]
 
 
-@pytest.mark.parametrize("column", ["Total", "Banking", "Notes", "CustomFields", "Customer", "Stage"])
+@pytest.mark.parametrize("column", ["Total", "Banking", "Notes", "CustomFields", "Customer", "Status"])
 def test_fields_of_a_job_the_code_does_not_read_are_refused(column: str) -> None:
     with pytest.raises(WriteRefused):
         check_request("GET", BASE + "jobs/20417", f"ID,{column}")
+
+
+def test_a_job_may_be_read_with_its_description_and_stage_but_never_its_notes() -> None:
+    check_request("GET", BASE + "jobs/20417", "ID,Description,Stage")
+    check_request("GET", BASE + "jobs/", "ID,Description,Stage")
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "jobs/20417", "ID,Description,Notes")
+
+
+def test_the_employees_may_be_listed_with_four_columns_only() -> None:
+    check_request("GET", BASE + "employees/", "ID,Name,Position,Archived")
+    for column in ("PrimaryContact", "Zones", "Banking"):
+        with pytest.raises(WriteRefused):
+            check_request("GET", BASE + "employees/", f"ID,Name,Position,Archived,{column}")
+    with pytest.raises(WriteRefused):
+        check_request("GET", BASE + "employees/27", "ID")  # one employee is not a route: the list is enough
 
 
 @pytest.mark.parametrize("path", [BASE + "customers/companies/518", BASE + "customers/companies/"])
@@ -183,8 +201,8 @@ def test_the_customer_route_is_refused(path: str) -> None:
 
 
 def test_every_route_has_one_pattern() -> None:
-    assert len(READ_ROUTES) == 11
-    assert len({p.pattern for p in READ_ROUTES}) == 11
+    assert len(READ_ROUTES) == 12
+    assert len({p.pattern for p in READ_ROUTES}) == 12
 
 
 def test_the_list_of_jobs_may_be_read_with_its_listed_columns_only() -> None:
@@ -314,11 +332,31 @@ def test_the_port_has_only_read_methods() -> None:
 WRITING_CALLS = {"post", "put", "patch", "delete", "request", "stream", "send"}
 
 
+# The MCP protocol carries every call, reads included, in a POST. The Simpro UAT client may post, and only
+# there: what it posts is limited to four read tools (tests/security/test_mcp_client.py).
+POSTING_ALLOWED = {"gateways/read_only.py", "gateways/mcp_client.py"}
+
+
+def test_the_mcp_client_posts_once_and_only_a_tools_call() -> None:
+    path = Path(redmen_ops.__file__).parent / "gateways" / "mcp_client.py"
+    text = path.read_text(encoding="utf-8")
+    calls = [
+        node.func.attr
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in WRITING_CALLS
+    ]
+    assert calls == ["post"]
+    only_call = '"method": "tools/call"'
+    assert text.count(only_call) == 1 and '"method":' not in text.replace(only_call, "")
+
+
 def test_no_module_in_src_uses_a_writing_http_call() -> None:
     src = Path(redmen_ops.__file__).parent
     offenders = []
     for path in sorted(src.rglob("*.py")):
-        if path.relative_to(src).as_posix() == "gateways/read_only.py":
+        if path.relative_to(src).as_posix() in POSTING_ALLOWED:
             continue
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (

@@ -6,6 +6,7 @@ services:
     env_file:
       - path: .env
         required: false  # a fresh clone or CI has no .env; the service itself refuses to start without its key
+        # .env also carries the data source and, for a Simpro UAT replay, its five settings (see .env.example)
     ports:
       - "127.0.0.1:8030:8030"
     read_only: true

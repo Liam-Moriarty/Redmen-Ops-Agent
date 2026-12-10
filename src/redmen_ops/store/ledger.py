@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS first_seen (
     schedule_id INTEGER PRIMARY KEY,
     day TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS booked_seen (
+    schedule_id INTEGER PRIMARY KEY,
+    day TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS drafts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     schedule_id INTEGER NOT NULL,
@@ -214,6 +218,17 @@ class Ledger:
         row = self._one("SELECT day FROM first_seen WHERE schedule_id = ?", (schedule_id,))
         if row is None:
             raise RuntimeError("first seen day was not stored")
+        return date.fromisoformat(row[0])
+
+    def booked_seen_on(self, schedule_id: int, today: date) -> date:
+        """The first day Redmen Ops saw this visit booked: stored on the first call, the same after."""
+        self._run(
+            "INSERT OR IGNORE INTO booked_seen (schedule_id, day) VALUES (?, ?)",
+            (schedule_id, today.isoformat()),
+        )
+        row = self._one("SELECT day FROM booked_seen WHERE schedule_id = ?", (schedule_id,))
+        if row is None:
+            raise RuntimeError("the booked day was not stored")
         return date.fromisoformat(row[0])
 
     # drafts ---------------------------------------------------------------------------------------------

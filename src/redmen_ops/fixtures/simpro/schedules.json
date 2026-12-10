@@ -298,5 +298,65 @@
       }
     ],
     "DateModified": "2026-12-26T09:35:00+11:00"
+  },
+  {
+    "ID": 48223,
+    "Type": "job",
+    "Reference": "20429-31571",
+    "Project": "20429, 18846, 31571",
+    "TotalHours": 1.5,
+    "Notes": "",
+    "IsLocked": false,
+    "Staff": {
+      "ID": 34,
+      "Name": "Grace Tolliver",
+      "Type": "employee",
+      "TypeId": 34
+    },
+    "Date": "2027-01-12",
+    "Blocks": [
+      {
+        "Hrs": 1.5,
+        "StartTime": "09:00",
+        "ISO8601StartTime": "2027-01-12T09:00:00+11:00",
+        "EndTime": "10:30",
+        "ISO8601EndTime": "2027-01-12T10:30:00+11:00",
+        "ScheduleRate": {
+          "ID": 1,
+          "Name": "Normal Time"
+        }
+      }
+    ],
+    "DateModified": "2026-12-14T10:00:00+11:00"
+  },
+  {
+    "ID": 48224,
+    "Type": "job",
+    "Reference": "20430-31572",
+    "Project": "20430, 18847, 31572",
+    "TotalHours": 2.0,
+    "Notes": "",
+    "IsLocked": false,
+    "Staff": {
+      "ID": 33,
+      "Name": "Ravi Menon",
+      "Type": "employee",
+      "TypeId": 33
+    },
+    "Date": "2027-01-14",
+    "Blocks": [
+      {
+        "Hrs": 2.0,
+        "StartTime": "08:00",
+        "ISO8601StartTime": "2027-01-14T08:00:00+11:00",
+        "EndTime": "10:00",
+        "ISO8601EndTime": "2027-01-14T10:00:00+11:00",
+        "ScheduleRate": {
+          "ID": 1,
+          "Name": "Normal Time"
+        }
+      }
+    ],
+    "DateModified": "2026-12-21T11:45:00+11:00"
   }
 ]

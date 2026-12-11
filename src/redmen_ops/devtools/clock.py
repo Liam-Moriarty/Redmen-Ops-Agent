@@ -15,9 +15,11 @@ USAGE = "usage: python -m redmen_ops.devtools.clock +MINUTES | reset | show"
 
 
 def _made_up_clock() -> OffsetClock:
-    """The clock the service uses: 07:00 on the kept made-up day (today before the first start) plus the
-    offset. Reads only: it never writes the made-up day."""
-    anchor = read_anchor(load_settings(os.environ).ledger_path.parent) or today_in_sydney()
+    """The clock the service uses: 07:00 on the replay day for a Simpro UAT replay, else on the kept made-up
+    day (today before the first start), plus the offset. Reads only: it never writes the made-up day."""
+    settings = load_settings(os.environ)
+    anchor = settings.replay_day if settings.data_source == "simpro_uat" else None
+    anchor = anchor or read_anchor(settings.ledger_path.parent) or today_in_sydney()
     return OffsetClock(clock_file(), start=made_up_start(anchor))
 
 

@@ -113,3 +113,19 @@ def test_the_cli_runs_as_a_module(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert state.read_text(encoding="utf-8").strip() == "10"
+
+
+def test_show_in_a_replay_prints_the_replay_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # found on dev (11 Dec 2026): the tool printed today's date while the crews used the replay day
+    monkeypatch.setenv("REDMEN_OPS_CLOCK_FILE", str(tmp_path / "clock-offset.txt"))
+    monkeypatch.setenv("REDMEN_OPS_LEDGER_PATH", str(tmp_path / "ledger.sqlite3"))
+    monkeypatch.setenv("REDMEN_OPS_DATA_SOURCE", "simpro_uat")
+    monkeypatch.setenv("SIMPRO_UAT_MCP_URL", "https://mcp.redadair.com.au/simprouat/mcp")
+    monkeypatch.setenv("SIMPRO_UAT_MCP_KEY", "a-key-for-the-test")
+    monkeypatch.setenv("REDMEN_OPS_REPLAY_DAY", "2024-11-20")
+    assert clock_cli.main(["+180"]) == 0
+    capsys.readouterr()
+    assert clock_cli.main(["show"]) == 0
+    assert capsys.readouterr().out.strip().endswith("made-up time now: 2024-11-20T10:00+11:00")

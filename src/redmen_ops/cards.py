@@ -65,6 +65,17 @@ def _fact(label: str, value: str, tone: str = "") -> dict[str, str]:
     return {"label": label, "value": value, "tone": tone}
 
 
+def short_day(d: date) -> str:
+    """For a card title, for example `Wed 20 Nov`: it tells apart the visits of one job."""
+    weekday, day, month, _year = format_day(d).split()
+    return f"{weekday[:3]} {day} {month[:3]}"
+
+
+def site_and_name(site_name: str, job_name: str) -> str:
+    """`site: job name`, or only the site when the job has no name (some Simpro jobs have none)."""
+    return f"{site_name}: {job_name}" if job_name.strip() else site_name
+
+
 def _rules_fact() -> dict[str, str]:
     return _fact("Rules", _rules().version, "muted")
 
@@ -98,7 +109,7 @@ def _post(
         title=redact(title),
         card_id=card_id,
         job=job,
-        facts=[_clean_fact(f) for f in facts],
+        facts=[_clean_fact(f) for f in facts if str(f["value"]).strip()],  # an empty row says nothing
         actions=clean_actions,
         note=redact(note),
         files=clean_files,
@@ -126,7 +137,7 @@ def progress_card(visit: Visit, events: list[VisitEvent], flags: list[str]) -> N
     facts.extend(_fact("Check", flag, "warn") for flag in flags)
     sid = visit.schedule.id
     _post(
-        title=f"{visit.technician_name}: {visit.site_name}",
+        title=f"{visit.technician_name}: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"visit-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
@@ -145,7 +156,7 @@ def draft_card(
     sid = visit.schedule.id
     facts = [*visit_facts(visit, _rules()), *extra_facts, *(_fact("To check", p, "warn") for p in problems)]
     _post(
-        title=f"{_TITLES[kind]}: {visit.site_name}",
+        title=f"{_TITLES[kind]}: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"{kind.value}-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
@@ -160,7 +171,7 @@ def missing_card(visit: Visit, missing: list[str]) -> None:
     sid = visit.schedule.id
     facts = [*visit_facts(visit, _rules()), *(_fact("Missing", m, "warn") for m in missing)]
     _post(
-        title=f"Completed, but something is missing: {visit.site_name}",
+        title=f"Completed, but something is missing: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"check-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
@@ -174,7 +185,7 @@ def return_visit_card(visit: Visit, reason: str) -> None:
     """Replaces the "something is missing" card (same id) once staff say a return visit is needed."""
     sid = visit.schedule.id
     _post(
-        title=f"Return visit needed: {visit.site_name}",
+        title=f"Return visit needed: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"check-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[
@@ -213,7 +224,7 @@ def no_email_card(visit: Visit, kind: DraftKind) -> None:
     Phase 1 sends nothing, so an email that bounces cannot happen yet: that is Phase 2."""
     sid = visit.schedule.id
     _post(
-        title=f"No email on file: {visit.site_name}",
+        title=f"No email on file: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"no-email-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[
@@ -234,7 +245,7 @@ def no_notices_card(visit: Visit, line: str) -> None:
     """No visit notice was drafted because the notes say the client wants none. The line found is shown."""
     sid = visit.schedule.id
     _post(
-        title=f"No notice email: {visit.site_name}",
+        title=f"No notice email: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"no-notices-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[
@@ -251,7 +262,7 @@ def call_ahead_card(visit: Visit, line: str | None) -> None:
     """Too late for a notice email: the technician or the OSA calls the client before going."""
     sid = visit.schedule.id
     _post(
-        title=f"Call before going: {visit.site_name}",
+        title=f"Call before going: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"call-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[
@@ -274,7 +285,7 @@ def closed_card(
     name = _TITLES[kind].removesuffix(" to approve")
     files = [(f"{_FILE_STEMS[kind]}-{sid}.txt", text.encode("utf-8"))] if text is not None else []
     _post(
-        title=f"{verdict}: {name}: {visit.site_name}",
+        title=f"{verdict}: {name}: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"{kind.value}-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[*visit_facts(visit, _rules()), _fact(label, value)],
@@ -318,7 +329,7 @@ def field_notes_card(visit: Visit, notes: FieldNotes) -> None:
     if notes.work_note.strip() and not notes.customer_visible:
         facts.append(_fact("Check", "The technician marked this note as not for the customer", "warn"))
     _post(
-        title=f"Notes from site: {visit.site_name}",
+        title=f"Notes from site: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"notes-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
@@ -339,14 +350,14 @@ def _short_day(day: date | None) -> str:
 
 def _job_fact(line: JobLine) -> dict[str, str]:
     tone = "warn" if line.state is JobState.NOT_SCHEDULED else ""
-    return _fact(f"Job {line.job_id}", f"{line.site_name}: {line.name}. {line.where}", tone)
+    return _fact(f"Job {line.job_id}", f"{site_and_name(line.site_name, line.name)}. {line.where}", tone)
 
 
 def _jobs_text(heading: str, lines: Sequence[JobLine]) -> bytes:
     rows = [heading, ""]
     for line in lines:
         rows.append(f"Job {line.job_id} - {STATE_WORDS[line.state]}")
-        rows.append(f"  {line.site_name}: {line.name}")
+        rows.append(f"  {site_and_name(line.site_name, line.name)}")
         rows.append(f"  {line.where}")
         rows.append(f"  Issued {_short_day(line.issued)}, due {_short_day(line.due)}")
         rows.append("")
@@ -388,7 +399,8 @@ def jobs_to_schedule_card(lines: Sequence[JobLine], day: date) -> None:
     facts = [
         _fact(
             f"Job {line.job_id}",
-            f"{line.site_name}: {line.name}. Issued {_short_day(line.issued)}, due {_short_day(line.due)}",
+            f"{site_and_name(line.site_name, line.name)}. "
+            f"Issued {_short_day(line.issued)}, due {_short_day(line.due)}",
         )
         for line in lines[:BOARD_ROWS]
     ]

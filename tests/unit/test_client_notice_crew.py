@@ -229,7 +229,7 @@ async def test_a_client_with_no_email_gets_no_draft_and_staff_are_told() -> None
     assert result.outcome == "done" and "no email address on file" in result.why
     (card,) = cards
     assert card["id"] == "no-email-48224" and card["icon"] == "decide" and card["actions"] == []
-    assert card["title"] == "No email on file: Bayview Medical Centre - 2 Bayview Terrace"
+    assert card["title"] == "No email on file: Bayview Medical Centre - 2 Bayview Terrace, Thu 14 Jan"
     shown = facts_of(card)
     assert shown["Email"] == "Visit notice"
     assert shown["Why"] == "There is no email address on file for the client, so no email was drafted."
@@ -628,7 +628,7 @@ async def test_a_no_notices_line_stops_the_draft_and_shows_the_line() -> None:
     assert result.outcome == "done" and "no notices" in result.why
     (card,) = cards
     assert card["id"] == "no-notices-48223" and card["icon"] == "decide" and card["files"] == []
-    assert card["title"] == "No notice email: Marrickville Mills - 17 Mills Lane"
+    assert card["title"] == "No notice email: Marrickville Mills - 17 Mills Lane, Tue 12 Jan"
     shown = facts_of(card)
     assert shown["Why"] == "The client asked for no notices."
     assert shown["Found in the notes"] == "The client has asked for no notices before visits"
@@ -673,7 +673,7 @@ async def test_the_call_card_quotes_the_call_request() -> None:
     assert result.outcome == "done"
     (card,) = cards
     assert card["id"] == "call-48214" and card["icon"] == "info" and card["actions"] == []
-    assert card["title"] == "Call before going: Kellett Plumbing Supplies - 22 Bourke Road"
+    assert card["title"] == "Call before going: Kellett Plumbing Supplies - 22 Bourke Road, Mon 28 Dec"
     shown = facts_of(card)
     assert shown["Why"] == "It is too late for a notice email."
     assert shown["Next"] == "The technician or the OSA should call the client before going."

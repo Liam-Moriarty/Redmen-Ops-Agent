@@ -53,11 +53,11 @@ Steps (number them exactly like this):
     - NOTE 14: The OSA pushes the job to complete in Simpro and tells the Key Account Manager (KAM) and the Customer Experience Agent (CEA) by email. Then go to 15.
 15. END: Job Declined by the Client
     - NOTE 15: No visit takes place.
-16. Decision: Did the Client Ask for a Different Date?
-    - NOTE 16: The OSA picks the new day and checks the technician again, then sends a new notice with the updated date.
-    - Yes: go back to 3. No: go to 17.
+16. Decision: Did the Client Ask for a New Notice with More Days?
+    - NOTE 16: If not, the client asked for a different date: the OSA picks the new day, checks the technician again, books it and sends a new notice with the updated date. Other requests are handled case by case, depending on what the client asks.
+    - Yes: go to 17. No (different date): go back to 3.
 17. OSA: Sends a New Notice with More Days
-    - NOTE 17: The client asked for a new notice with more days. Other requests are handled the same way, depending on what the client asks. Then go back to 10.
+    - NOTE 17: Then go back to 10.
 18. OSA: Locks the Job in Simpro and Adds the Site Details
     - NOTE 18: The booking is now final. The OSA adds the parking, access instructions and material location to the job. Then go to 19.
 19. Decision: Is There a Special Instruction in the Job Notes to Call the Client?
@@ -73,6 +73,6 @@ Steps (number them exactly like this):
 Layout hints:
 - Put the four checks (4 to 7) in one vertical column with green "Yes" arrows going down; run every red "No" arrow from 4, 5, 6 and 7 back up into step 3 along the left side.
 - Run the green "Yes" arrow from 10 straight down the right side into step 18.
-- Put the "not approved" steps (11 to 17) in a column to the left of the main line. Place 14 and END 15 at the far left.
-- Run the "Yes" arrow from 16 back up into step 3 along the far left, and the arrow from 17 back up into decision 10.
+- Keep 11, 12, 13 and 16 on the main line. Put 14 and END 15 to the right of 13, and 17 to the left of 16.
+- Run the arrow from 17 up into decision 10 on the left, and the "No" arrow from 16 back up into step 3 along the far left, outside it, so no lines cross.
 - The red "No" arrow from 19 runs down beside step 20 into step 21.

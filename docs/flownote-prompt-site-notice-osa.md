@@ -1,14 +1,17 @@
-# FlowNote prompt: Site Notice, OSA workflow (version 1, 10 Dec 2026)
+# FlowNote prompt: Site Notice, OSA workflow (version 2, 11 Dec 2026)
 
-The ordinary OSA workflow for site notices, to be checked by Brett. It is done by staff only and mentions no automation.
+The ordinary OSA workflow for site notices. It is done by staff only and mentions no automation.
+Version 2 follows the OSA team lead's review of 11 Dec 2026: the notice is mandatory (old steps 9 to 15 removed), a client
+who does not approve is contacted and the job is declined, moved or noticed again, and only the technician calls, only when
+the job notes carry a special instruction. Version 1 is in the git history.
 Paste everything below the line into FlowNote.
 
 ---
 
-Draw a new flowchart titled "SITE NOTICE" (subtitle: "OSA Workflow Chart as of December 2026", Designed By: Fernando Ordiales). Use this style and legend: green rounded box for START / END, pink parallelogram for an action, blue diamond for a decision, green "Yes" arrows, red "No" arrows, and a "SEE NOTE nn" under every step. Keep it top to bottom.
+Draw a new flowchart titled "OSA SITE VISIT NOTICE" (subtitle: "Current Workflow Chart as of December 2026", Designed By: Fernando Ordiales). Use this style and legend: green rounded box for START / END, pink parallelogram for an action, blue diamond for a decision, green "Yes" arrows, red "No" arrows, and a "SEE NOTE nn" under every step. Keep it top to bottom.
 
 Naming rules:
-- Every action step starts with who does it: **OSA:**, **Technician:** or **Technician or OSA:**.
+- Every action step starts with who does it: **OSA:** or **Technician:**.
 - This chart shows the work done by Redmen staff only. Do not add any automated step, system step or software helper.
 - Simpro is where jobs are booked, locked and updated. Notices go to the client by email.
 
@@ -32,42 +35,44 @@ Steps (number them exactly like this):
    - NOTE 07: Any certificate, licence or site induction the job requires is current.
    - Yes: go to 8. No: go back to 3.
 8. OSA: Books the Technician and the Day in Simpro
-   - NOTE 08: All four checks are met. The booking becomes final once the job is locked (step 17).
-9. Decision: Does the Client Want Notices?
-   - NOTE 09: Some clients asked not to receive notices.
-   - Yes: go to 10. No: go to 18 (no notice email).
-10. Decision: Is the Visit More Than 4 Weeks Away?
-    - NOTE 10: Counted in calendar days from today to the visit day.
-    - Yes: go to 11. No: go to 12.
-11. OSA: Waits Until the Visit Is 4 Weeks Away
-    - NOTE 11: No notice is sent yet. When the visit is 4 weeks away, go to 13.
-12. Decision: Is the Visit 2 to 4 Weeks Away?
-    - NOTE 12: The normal notice window: between 14 and 28 days before the visit.
-    - Yes: go to 13. No (less than 2 weeks away): go to 14.
-13. OSA: Sends the Notice to the Client by Email (2 to 4 Weeks Before the Visit)
-    - NOTE 13: The notice names the visit date and the technician. Then go to 16.
-14. Decision: Is There Time to Send the Notice 2 Days After the Job Came In?
-    - NOTE 14: The job came in too late for the 2 to 4 week window. The notice can still go out 2 days after the OSA got the job, if that day is before the visit day.
-    - Yes: go to 15. No: go to 19 (no notice email; the client is called before the visit).
-15. OSA: Sends the Notice to the Client by Email (2 Days After the Job Came In)
-    - NOTE 15: Same notice as step 13. Then go to 16.
-16. Decision: Did the Client Approve the Visit?
-    - NOTE 16: The client replies to the notice to approve the visit.
-    - Yes: go to 17. No reply: go to 17 as well (the visit still goes ahead, because the work was already approved at the sales stage).
-17. OSA: Locks the Job in Simpro and Adds the Site Details
-    - NOTE 17: The booking is now final. The OSA adds the parking, access instructions and material location to the job. Then go to 18.
-18. Decision: Has the Client Asked for a Call Before the Visit?
-    - NOTE 18: The request is noted in the job scope (for example "call me 30 minutes before you set off").
-    - Yes: go to 19. No: go to 20.
-19. Technician or OSA: Calls the Client Before Going
-    - NOTE 19: The technician calls the client before setting off, or asks the OSA to call for them. Then go to 20.
-20. Technician: Sets "Travelling" in Simpro
-    - NOTE 20: The time is logged in Simpro.
-21. END: Technician Arrives On Site
-    - NOTE 21: The technician sets "Onsite" in Simpro and the visit carries on.
+   - NOTE 08: All four checks are met. The booking becomes final once the job is locked (step 18).
+9. OSA: Sends the Notice to the Client by Email
+   - NOTE 09: Every job gets a notice; it is mandatory. The notice names the visit date and the technician.
+10. Decision: Did the Client Approve the Notice?
+    - NOTE 10: The client replies to the notice to approve the visit. The visit does not go ahead without the client's approval.
+    - Yes: go to 18. No: go to 11.
+11. Decision: Did the Client Already Give the Reason in Their Reply?
+    - NOTE 11: Some clients say why in their reply to the notice email.
+    - Yes: go to 13. No: go to 12.
+12. OSA: Contacts the Client to Ask Why
+    - NOTE 12: The OSA asks the client the reason they did not approve the visit. Then go to 13.
+13. Decision: Did the Client Decline the Job?
+    - NOTE 13: The client does not want the job done.
+    - Yes: go to 14. No: go to 16.
+14. OSA: Pushes the Job to Complete and Emails the KAM and the CEA
+    - NOTE 14: The OSA pushes the job to complete in Simpro and tells the Key Account Manager (KAM) and the Customer Experience Agent (CEA) by email. Then go to 15.
+15. END: Job Declined by the Client
+    - NOTE 15: No visit takes place.
+16. Decision: Did the Client Ask for a Different Date?
+    - NOTE 16: The OSA picks the new day and checks the technician again, then sends a new notice with the updated date.
+    - Yes: go back to 3. No: go to 17.
+17. OSA: Sends a New Notice with More Days
+    - NOTE 17: The client asked for a new notice with more days. Other requests are handled the same way, depending on what the client asks. Then go back to 10.
+18. OSA: Locks the Job in Simpro and Adds the Site Details
+    - NOTE 18: The booking is now final. The OSA adds the parking, access instructions and material location to the job. Then go to 19.
+19. Decision: Is There a Special Instruction in the Job Notes to Call the Client?
+    - NOTE 19: A call before the visit is made only when the job notes carry a special instruction (for example "call me 30 minutes before you set off").
+    - Yes: go to 20. No: go to 21.
+20. Technician: Calls the Client Before Going
+    - NOTE 20: The technician makes the call, not the OSA. Then go to 21.
+21. Technician: Sets "Travelling" in Simpro
+    - NOTE 21: The time is logged in Simpro.
+22. END: Technician Arrives On Site
+    - NOTE 22: The technician sets "Onsite" in Simpro and the visit carries on.
 
 Layout hints:
 - Put the four checks (4 to 7) in one vertical column with green "Yes" arrows going down; run every red "No" arrow from 4, 5, 6 and 7 back up into step 3 along the left side.
-- Lay out the two notice paths side by side: 2 to 4 weeks (left: 10, 11, 12, 13) and 2 days after the job came in (right: 14, 15). Both join at decision 16.
-- The "No notices" red arrow from 9 runs down the far left into decision 18.
-- The red "No" arrow from 14 runs down the far right into step 19.
+- Run the green "Yes" arrow from 10 straight down the right side into step 18.
+- Put the "not approved" steps (11 to 17) in a column to the left of the main line. Place 14 and END 15 at the far left.
+- Run the "Yes" arrow from 16 back up into step 3 along the far left, and the arrow from 17 back up into decision 10.
+- The red "No" arrow from 19 runs down beside step 20 into step 21.

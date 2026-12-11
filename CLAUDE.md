@@ -477,6 +477,22 @@ The repository is on a personal free plan, so before merging check that every `c
 - Not known yet: what "NOTES FORM OSA - EVERY JOB" holds (perhaps the call request or a confirmed visit), what the "R"
   ending on a script code means, and whether fire trips (alarm call-outs) get a notice at all.
 
+## The OSA team lead's review of the OSA notice chart (meeting with Fernando, 11 Dec 2026)
+Chart: `flownote-osa-site-visit-notice-flowchart.pdf`, prompt `docs/flownote-prompt-site-notice-osa.md` (version 2 drawn to this).
+- **The notice is mandatory.** There is no "client does not want notices" path, and the timing decisions (old steps 9 to 15) were
+  removed from the chart of today's process.
+- **No approval, no visit.** If the client does not approve the notice, the OSA contacts the client to ask why (some clients
+  say why in their reply). Then: the client declines the job, and the OSA pushes the job to complete and emails the KAM (Key
+  Account Manager) and the CEA (Customer Experience Agent); or the client asks for a different date, and a new notice goes out
+  with the updated date; or the client asks for a new notice with more days. More outcomes can be added, depending on the
+  client's request.
+- **The call before the visit:** only when the job notes carry a special instruction, and the technician calls, not the OSA.
+- **This conflicts with design decision 6** (the visit goes ahead with no approval) and with decision 9 (notice timing). Those
+  are decisions for our proposal; whether they change is Fernando's call. Not decided yet.
+- Our reading, to confirm: "a different date" sends the OSA back to picking the day and checking the technician; "a new notice
+  with more days" may mean more notice ahead of the visit; the notice timing (2 to 4 weeks) still applies even though it is off
+  the chart; a client who never replies is treated as "not approved".
+
 ## Rules carried over
 - No secrets in code or git. No Gemini API keys (company policy): Vertex AI with ADC, project `gemini-api-keys-1`.
 - Never change the Hub's UI; use its own cards (draft as a file on an `approve` card, facts, links, buttons).

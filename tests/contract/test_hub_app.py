@@ -72,7 +72,7 @@ def test_the_hub_agent_declares_what_it_is() -> None:
     [
         ("", "redmen-ops", "Redmen Ops"),
         ("main", "redmen-ops", "Redmen Ops"),
-        ("dev", "redmen-ops-dev", "Redmen Ops (dev)"),
+        ("dev", "redmen-ops-devs", "Redmen Ops (dev)"),  # redmen-ops-dev is stuck in the Hub as removed
         ("stage", "redmen-ops-stage", "Redmen Ops (stage)"),
     ],
 )

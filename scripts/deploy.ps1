@@ -45,6 +45,7 @@ function Set-ComposeVariables([string]$Name, [string]$Image, [string]$Tag) {
     $env:REDMEN_OPS_TAG = $Tag
     $env:REDMEN_OPS_HOST_PORT = [string]$ports[$Name]
     $env:REDMEN_OPS_ENV_FILE = ".env.$Name"
+    $env:REDMEN_OPS_ENVIRONMENT = $Name
 }
 
 function Show-Status([string]$Name) {

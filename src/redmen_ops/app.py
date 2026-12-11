@@ -33,16 +33,25 @@ LOOKS: list[tuple[str, str, Callable[..., Any]]] = [
 ]
 
 
+def hub_identity(environment: str) -> tuple[str, str]:
+    """The key and name the Hub knows this agent by. The Hub allows one agent per key, so dev and stage get
+    their own; production (main) and a run by hand keep "redmen-ops" (Fernando, 11 Dec 2026)."""
+    if environment in ("dev", "stage"):
+        return f"redmen-ops-{environment}", f"Redmen Ops ({environment})"
+    return "redmen-ops", "Redmen Ops"
+
+
 def build(captain_agent: Any = None) -> HubAgent:
     """Assemble the Hub agent. Pass a stand-in chat agent in tests; by default the real Captain is built."""
     settings = get_settings()
     rules = load_rules()
     agent = captain_agent if captain_agent is not None else build_captain()
+    key, name = hub_identity(settings.environment)
     return HubAgent(
         captain=captain(
             agent,
-            key="redmen-ops",
-            name="Redmen Ops",
+            key=key,
+            name=name,
             department=settings.department,
             leads=list(settings.leads),
             description=(

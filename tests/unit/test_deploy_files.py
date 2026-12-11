@@ -92,3 +92,11 @@ def test_deploy_script_is_powershell_5_safe():
     assert "&&" not in text and "||" not in text
     assert "ghcr.io/liam-moriarty" not in text
     assert "image.env" in text
+
+
+def test_each_environment_tells_the_container_its_name():
+    # the agent's Hub key depends on it: dev and stage must not reuse production's agent
+    env = load_compose()["services"]["redmen-ops"]["environment"]
+    assert env["REDMEN_OPS_ENVIRONMENT"] == "${REDMEN_OPS_ENVIRONMENT}"
+    deploy = (ROOT / "scripts" / "deploy.ps1").read_text(encoding="utf-8")
+    assert "$env:REDMEN_OPS_ENVIRONMENT = $Name" in deploy

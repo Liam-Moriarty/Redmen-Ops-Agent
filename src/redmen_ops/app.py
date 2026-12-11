@@ -33,11 +33,17 @@ LOOKS: list[tuple[str, str, Callable[..., Any]]] = [
 ]
 
 
+# The Hub allows one agent per key and never frees the key of an agent it removed, so a key cannot be
+# reused once its agent is removed. "redmen-ops-dev" was removed in the Hub on 11 Dec 2026, so dev uses
+# "redmen-ops-devs" (Fernando).
+HUB_KEYS = {"dev": "redmen-ops-devs", "stage": "redmen-ops-stage"}
+
+
 def hub_identity(environment: str) -> tuple[str, str]:
-    """The key and name the Hub knows this agent by. The Hub allows one agent per key, so dev and stage get
-    their own; production (main) and a run by hand keep "redmen-ops" (Fernando, 11 Dec 2026)."""
-    if environment in ("dev", "stage"):
-        return f"redmen-ops-{environment}", f"Redmen Ops ({environment})"
+    """The key and name the Hub knows this agent by. Dev and stage get their own; production (main) and a
+    run by hand keep "redmen-ops" (Fernando, 11 Dec 2026)."""
+    if environment in HUB_KEYS:
+        return HUB_KEYS[environment], f"Redmen Ops ({environment})"
     return "redmen-ops", "Redmen Ops"
 
 

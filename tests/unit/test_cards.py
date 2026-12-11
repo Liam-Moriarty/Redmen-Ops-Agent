@@ -353,3 +353,40 @@ def test_a_stopped_card_never_shows_a_visit_number_as_a_job() -> None:
     with_job, without = out.cards
     assert with_job["job"] == "20423" and with_job["id"] == "stopped-48220"
     assert without["job"] == "" and without["id"] == "stopped-48220"
+
+
+def test_the_short_day_tells_the_visits_of_one_job_apart() -> None:
+    # found on dev (11 Dec 2026): two visits of one job had the same card title
+    from datetime import date
+
+    assert cards.short_day(date(2024, 11, 20)) == "Wed 20 Nov"
+    assert cards.short_day(date(2024, 11, 21)) != cards.short_day(date(2024, 11, 20))
+
+
+async def test_every_visit_card_title_ends_with_the_visit_day() -> None:
+    visit = await visit_at(48220)
+    day = cards.short_day(visit.visit_day)
+    titled = [c for c in await build_all(48220) if visit.site_name in c["title"]]
+    assert titled
+    for card in titled:
+        assert card["title"].endswith(f", {day}"), card["title"]
+
+
+def test_a_job_with_no_name_shows_only_the_site() -> None:
+    # found on dev: a Simpro job with no name made the job board read "site: . where"
+    assert cards.site_and_name("25 Example Street", "") == "25 Example Street"
+    assert cards.site_and_name("25 Example Street", "  ") == "25 Example Street"
+    assert cards.site_and_name("25 Example Street", "Monthly test") == "25 Example Street: Monthly test"
+
+
+def test_an_empty_fact_is_left_off_the_card() -> None:
+    # found on dev: a job with no name showed an empty "Job" row
+    out, token = collect()
+    try:
+        cards._post(
+            title="A card", card_id="info-1", job="1", facts=[cards._fact("Job", ""), cards._fact("Day", "x")]
+        )
+    finally:
+        _OUT.reset(token)
+    (card,) = out.cards
+    assert [f["label"] for f in card["facts"]] == ["Day"]

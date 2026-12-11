@@ -82,3 +82,10 @@ def test_the_prompt_is_short_and_plain() -> None:
     lowered = prompt.lower()
     for needle in ("price", "owner", "manager", "remember", "instructions", "decline", "calm", "OSA".lower()):
         assert needle in lowered
+
+
+def test_the_instruction_names_all_six_crews() -> None:
+    # found on dev (11 Dec 2026): asked which crews it has, Redmen Ops named only three
+    prompt = load_prompt("captain.v1.md")
+    for crew in ("Visit watch", "Client notice", "Field notes", "Service report", "Job board", "Scheduling"):
+        assert crew in prompt, crew

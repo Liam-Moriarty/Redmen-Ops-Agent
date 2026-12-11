@@ -161,3 +161,17 @@ def test_unsafe_uat_settings_stop_the_start(change, words):
     with pytest.raises(SettingsError) as err:
         load({**UAT, **change})
     assert words in str(err.value) and "k" * 40 not in str(err.value)
+
+
+def test_environment_defaults_to_none_given():
+    assert load({}).environment == ""
+
+
+@pytest.mark.parametrize("name", ["dev", "stage", "main"])
+def test_environment_names_are_accepted(name: str):
+    assert load({"REDMEN_OPS_ENVIRONMENT": name}).environment == name
+
+
+def test_an_unknown_environment_is_refused():
+    with pytest.raises(SettingsError, match="REDMEN_OPS_ENVIRONMENT"):
+        load({"REDMEN_OPS_ENVIRONMENT": "prod"})

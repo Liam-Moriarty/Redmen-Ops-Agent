@@ -25,6 +25,7 @@ services:
       REDMEN_OPS_PORT: "8030"
       REDMEN_OPS_PUBLIC_URL: http://host.docker.internal:${REDMEN_OPS_HOST_PORT}/a2a
       REDMEN_OPS_LEDGER_PATH: /data/ledger.sqlite3
+      REDMEN_OPS_ENVIRONMENT: ${REDMEN_OPS_ENVIRONMENT}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8030/a2a/card')"]
       interval: 30s

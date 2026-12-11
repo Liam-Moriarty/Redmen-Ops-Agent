@@ -405,7 +405,9 @@ A release is the numbered version that goes to production. Fernando sets the num
    `read:packages` right. Then run `docker login ghcr.io -u <your GitHub user name>` and paste the token as the password.
 2. **Register two new agents in the Hub** (dev and stage), exactly as in "Set or change HUB_AGENT_KEY", using
    `http://host.docker.internal:8050/a2a` for dev and `http://host.docker.internal:8040/a2a` for stage. Production keeps its
-   existing agent on port 8030. Each environment has its own key.
+   existing agent on port 8030. Each environment has its own key. The Hub knows an agent by its key, so dev shows itself as
+   "Redmen Ops (dev)" (`redmen-ops-dev`) and stage as "Redmen Ops (stage)" (`redmen-ops-stage`); production stays "Redmen Ops"
+   (`redmen-ops`). `deploy.ps1` sets this (`REDMEN_OPS_ENVIRONMENT`), so nothing is typed by hand.
 3. **Make the three settings files.** Copy `.env.dev.example`, `.env.stage.example` and `.env.main.example` to `.env.dev`,
    `.env.stage` and `.env.main`. Fill in each one's own `HUB_AGENT_KEY`. These files are never committed. Do not change
    `REDMEN_OPS_PORT` to move the host port; `deploy.ps1` does that.

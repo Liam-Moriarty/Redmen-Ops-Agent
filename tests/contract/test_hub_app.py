@@ -13,6 +13,7 @@ from redadair_hub_agent import HubAgent
 from redadair_hub_agent import check as kit_check
 
 from redmen_ops.app import LOOKS, build
+from redmen_ops.settings import reset_settings
 
 pytestmark = pytest.mark.filterwarnings("ignore:Using `httpx` with `starlette.testclient`")
 
@@ -64,6 +65,30 @@ def test_the_hub_agent_declares_what_it_is() -> None:
         ("scheduling", 10),
     ]
     assert app.version == "0.1.0"
+
+
+@pytest.mark.parametrize(
+    ("environment", "key", "name"),
+    [
+        ("", "redmen-ops", "Redmen Ops"),
+        ("main", "redmen-ops", "Redmen Ops"),
+        ("dev", "redmen-ops-dev", "Redmen Ops (dev)"),
+        ("stage", "redmen-ops-stage", "Redmen Ops (stage)"),
+    ],
+)
+def test_each_environment_is_its_own_agent_in_the_hub(
+    monkeypatch: pytest.MonkeyPatch, environment: str, key: str, name: str
+) -> None:
+    # the Hub knows an agent by its key, so dev and stage must not reuse production's (Fernando, 11 Dec 2026)
+    monkeypatch.setenv("REDMEN_OPS_ENVIRONMENT", environment)
+    reset_settings()
+    try:
+        app = build(captain_agent=stub_agent())
+    finally:
+        monkeypatch.delenv("REDMEN_OPS_ENVIRONMENT")
+        reset_settings()
+    assert (app.captain.key, app.captain.name) == (key, name)
+    assert app.crews[0].key == "visit-watch"  # crew keys belong to the agent and stay the same
 
 
 def test_it_declares_no_writes_and_takes_no_files() -> None:

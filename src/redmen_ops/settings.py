@@ -34,6 +34,8 @@ class Settings(BaseModel):
     ledger_path: Path
     fixture_dir: Path
     version: str
+    # which deployment this is (deploy.ps1 sets it); "" when run by hand. Picks the agent's Hub key and name.
+    environment: Literal["", "dev", "stage", "main"] = ""
     # read and checked only when data_source is simpro_uat; empty, 1, None and 10 otherwise
     simpro_uat_url: str = ""
     simpro_uat_key: SecretStr = SecretStr("")
@@ -44,6 +46,7 @@ class Settings(BaseModel):
 
 UAT_HOST = "mcp.redadair.com.au"
 UAT_MAX_VISITS_LIMIT = 50
+ENVIRONMENTS = ("", "dev", "stage", "main")
 
 
 class _UatSettings(NamedTuple):
@@ -92,6 +95,9 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     if data_source not in ("fixture", "simpro_uat"):
         raise SettingsError("REDMEN_OPS_DATA_SOURCE must be 'fixture' or 'simpro_uat'")
     uat = _uat_settings(get) if data_source == "simpro_uat" else None
+    environment = env.get("REDMEN_OPS_ENVIRONMENT", "")
+    if environment not in ENVIRONMENTS:
+        raise SettingsError("REDMEN_OPS_ENVIRONMENT must be dev, stage, main or empty")
     port = get("REDMEN_OPS_PORT", "8030")
     leads = get("REDMEN_OPS_LEADS", "admin,test_users")
     try:
@@ -108,6 +114,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
             ledger_path=Path(get("REDMEN_OPS_LEDGER_PATH", "/data/ledger.sqlite3")),
             fixture_dir=Path(get("REDMEN_OPS_FIXTURE_DIR", str(Path(__file__).parent / "fixtures"))),
             version=get("REDMEN_OPS_VERSION", "0.1.0"),
+            environment=cast(Literal["", "dev", "stage", "main"], environment),
             simpro_uat_url=uat.url if uat else "",
             simpro_uat_key=uat.key if uat else SecretStr(""),
             simpro_uat_company=uat.company if uat else 1,

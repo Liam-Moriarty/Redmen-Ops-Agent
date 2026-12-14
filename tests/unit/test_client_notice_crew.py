@@ -3,11 +3,12 @@ import base64
 import json
 import logging
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
 import pytest
-from helpers import assert_only_a_failure_card, deps_at, run_crew, run_decision
+from helpers import assert_only_a_failure_card, deps_at, hub_collection, run_crew, run_decision
 from redadair_hub_agent import Decision
 
 from redmen_ops.crews import client_notice
@@ -142,6 +143,7 @@ async def test_the_draft_is_saved_and_the_claim_is_released_if_drafting_breaks(
 
 async def test_on_the_way_is_drafted_once_per_visit() -> None:
     deps = deps_at("08:45")
+    deps.ledger.set_approval(48213, "approved", "Jane Doe")  # "on the way" needs the client's approval
     r1, cards = await run("48213:on_the_way", deps)
     r2, cards2 = await run("48213:on_the_way", deps)
     assert r1.outcome == "needs_a_person" and cards[-1]["id"] == "on_the_way-48213"
@@ -291,6 +293,7 @@ async def test_a_visit_that_is_gone_gives_done_and_a_stopped_card() -> None:
 
 async def test_no_card_holds_contact_details() -> None:
     deps = deps_at("08:45")
+    deps.ledger.set_approval(48213, "approved", "Jane Doe")  # "on the way" needs the client's approval
     _, cards = await run("48217:visit_notice", deps)
     _, more = await run("48213:on_the_way", deps)
     _, gone = await run("48217:visit_notice", deps)
@@ -311,8 +314,9 @@ async def test_draft_is_good_marks_it_and_sends_nothing() -> None:
     draft = deps.ledger.latest_draft(48217, "visit_notice")
     assert draft is not None and draft.status == "good"
     assert result.outcome == "done" and result.why == "Marked as good. Staff send it by hand."
-    c = cards[-1]
+    c = cards[0]  # then the "Waiting for the client" card
     assert c["id"] == "visit_notice-48217" and c["icon"] == "done" and c["actions"] == []
+    assert [card["id"] for card in cards] == ["visit_notice-48217", "waiting-48217-1"]
     assert c["title"].startswith("Approved: Visit notice: ")
     assert facts_of(c)["Next"] == "Staff send this email by hand. Nothing was sent by Redmen Ops."
     assert c["files"][0]["name"] == "visit-notice-48217.txt"
@@ -501,6 +505,7 @@ async def test_a_cancelled_visit_notice_gives_its_claim_back(monkeypatch: pytest
 
 async def test_a_broken_on_the_way_draft_gives_its_claim_back(monkeypatch: pytest.MonkeyPatch) -> None:
     deps = deps_at("08:45")
+    deps.ledger.set_approval(48213, "approved", "Jane Doe")  # "on the way" needs the client's approval
     monkeypatch.setattr(client_notice, "first_draft", raising(ValueError("x")))
     failed, _ = await run("48213:on_the_way", deps)
     assert failed.outcome == "failed"
@@ -657,3 +662,380 @@ async def test_a_moved_visit_with_no_notice_gets_no_email() -> None:
     result, cards = await run("48217:visit_moved:2027-01-11", later)
     assert result.outcome == "done" and cards == []
     assert result.why == 'No "visit moved" email: the client was never sent a notice for this visit.'
+
+
+# ---- the client's reply (agentic notice flow, Task 9) ----
+
+
+class ReaderRunner:
+    """A stand-in for the reply reader: always gives `answer`, and keeps the prompts it was sent."""
+
+    def __init__(self, answer: dict[str, Any]) -> None:
+        self.answer = answer
+        self.prompts: list[str] = []
+
+    async def __call__(
+        self, agent: Any, text: str, *, app_name: str, user_id: str = "hub", session_id: str = ""
+    ) -> str:
+        self.prompts.append(text)
+        return json.dumps(self.answer)
+
+
+class EditedDescription:
+    """The made-up reader with one job's description replaced (a call request in the notes)."""
+
+    def __init__(self, inner: Any, job_id: int, description: str) -> None:
+        self._inner = inner
+        self._job_id = job_id
+        self._description = description
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    async def get_job(self, job_id: int) -> Any:
+        job = await self._inner.get_job(job_id)
+        if job is None or job_id != self._job_id:
+            return job
+        return job.model_copy(update={"description": self._description})
+
+
+CALL_NOTE = "Please call before going to site."
+NEWER = "A newer notice was sent. Use the latest card."
+ANSWERED = "This reply was already answered."
+
+
+def press(card: str, name: str, *, fields: dict[str, str] | None = None, note: str = "") -> Decision:
+    value: dict[str, Any] = {}
+    if fields is not None:
+        value["fields"] = fields
+    if note:
+        value["note"] = note
+    return Decision(
+        crew="client_notice",
+        job=card,
+        card=card,
+        decision=name,
+        value=value,
+        who={"name": "Jane Doe"},
+        approved=False,
+    )
+
+
+async def answer(deps: Deps, d: Decision) -> tuple[Any, list[dict[str, Any]], list[tuple[str, str]]]:
+    """Answer a card as the Hub does; also gives the crews it asked to run."""
+    set_deps(deps)
+    try:
+        with hub_collection() as out:
+            result = await client_notice.on_decision(d)
+    finally:
+        set_deps(None)
+    return result, list(out.cards), [(r["crew"], r["job"]) for r in out.crew_requests]
+
+
+async def notice_sent(deps: Deps, sid: int = 48217) -> list[dict[str, Any]]:
+    """Draft the visit notice and mark it good (staff sent it): the cards of the marking."""
+    await draft_notice(deps, f"{sid}:visit_notice")
+    result, cards, _ = await answer(deps, press(f"visit_notice-{sid}", "good"))
+    assert result.outcome == "done"
+    return cards
+
+
+async def replied(
+    deps: Deps, reply: str = "Yes, that day is fine.", outcome: str = "approved", sid: int = 48217
+) -> list[dict[str, Any]]:
+    client_notice.set_runner(ReaderRunner({"outcome": outcome, "reason": None, "date": None}))
+    result, cards, _ = await answer(
+        deps, press(f"waiting-{sid}-{deps.ledger.current_round(sid)}", "replied", fields={"reply": reply})
+    )
+    assert result.outcome == "needs_a_person", result.why
+    return cards
+
+
+async def test_marking_the_notice_sent_posts_the_waiting_card() -> None:
+    deps = deps_at("08:45")
+    cards = await notice_sent(deps)
+    assert [c["id"] for c in cards] == ["visit_notice-48217", "waiting-48217-1"]
+    assert cards[-1]["title"].startswith("Waiting for the client: ")
+    assert deps.ledger.get_approval(48217) == "waiting"
+
+
+async def test_needs_changes_and_not_needed_post_no_waiting_card() -> None:
+    deps = deps_at("08:45")
+    await draft_notice(deps)
+    _, cards, _ = await answer(deps, press("visit_notice-48217", "not_needed", note="x"))
+    assert [c["id"] for c in cards] == ["visit_notice-48217"]
+    assert deps.ledger.get_approval(48217) is None
+
+
+async def test_pasted_reply_is_redacted_saved_and_read() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    runner = ReaderRunner({"outcome": "approved", "reason": None, "date": None})
+    client_notice.set_runner(runner)
+    reply = "Yes, that is fine. Call me on 0400 555 027 or tom.whelan@harbourstreetdental.example"
+    d = press("waiting-48217-1", "replied", fields={"reply": reply})
+    result, cards, requests = await answer(deps, d)
+    assert result.outcome == "needs_a_person" and requests == []
+    saved = deps.ledger.latest_reply(48217, 1)
+    assert saved is not None and "Yes, that is fine." in saved
+    assert not contains_phone(saved) and not contains_email(saved)
+    assert len(runner.prompts) == 1
+    assert not contains_phone(runner.prompts[0]) and not contains_email(runner.prompts[0])
+    (card,) = cards
+    assert card["id"] == "reply-48217-1" and facts_of(card)["Crew's reading"] == "Approved"
+    assert text_of(card) == saved
+    assert deps.ledger.get_approval(48217) == "waiting"  # the reading changes nothing by itself
+
+
+async def test_a_blank_reply_is_refused() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    client_notice.set_runner(ReaderRunner({"outcome": "approved", "reason": None, "date": None}))
+    result, cards, _ = await answer(deps, press("waiting-48217-1", "replied", fields={"reply": "   "}))
+    assert result.outcome == "failed" and cards == []
+    assert deps.ledger.latest_reply(48217, 1) is None
+
+
+@pytest.mark.parametrize(
+    ("button", "fields", "approval", "round_", "card_ids", "requests"),
+    [
+        ("approved", None, "approved", 1, ["approved-48217"], []),
+        ("ask_why", None, "waiting", 1, ["ask_why-48217"], []),
+        ("declined", None, "declined", 1, ["declined-48217"], []),
+        (
+            "new_date",
+            {"new_date": "2027-01-20"},
+            "waiting",
+            2,
+            [],
+            [("scheduling", "reschedule:20421:2027-01-20")],
+        ),
+        ("more_notice", None, "waiting", 2, ["visit_notice-48217"], []),
+        ("not_clear", None, "waiting", 1, ["waiting-48217-1"], []),
+    ],
+)
+async def test_each_outcome_does_what_the_spec_says(
+    button: str,
+    fields: dict[str, str] | None,
+    approval: str,
+    round_: int,
+    card_ids: list[str],
+    requests: list[tuple[str, str]],
+) -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "We have moved offices and no longer need this service.", "declined")
+    result, cards, asked = await answer(deps, press("reply-48217-1", button, fields=fields))
+    assert result.outcome in ("done", "needs_a_person"), result.why
+    assert deps.ledger.get_approval(48217) == approval
+    assert deps.ledger.current_round(48217) == round_
+    assert [c["id"] for c in cards] == card_ids
+    assert asked == requests
+    if button == "ask_why":
+        draft = deps.ledger.latest_draft(48217, "ask_why", 1)
+        assert draft is not None and draft.status == "waiting"
+    if button == "declined":
+        draft = deps.ledger.latest_draft(48217, "declined", 1)
+        assert draft is not None and "no longer need this service" in draft.text
+    if button == "more_notice":
+        new = deps.ledger.latest_draft(48217, "visit_notice", 2)
+        assert new is not None and new.status == "waiting"
+        assert "Monday 11 January 2027" in new.text  # the same visit day
+
+
+async def test_declined_by_phone_quotes_the_staff_note() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    d = press("waiting-48217-1", "declined_by_phone", note="Client changed provider, rang 0400 555 027")
+    result, cards, _ = await answer(deps, d)
+    assert result.outcome == "needs_a_person"
+    assert [c["id"] for c in cards] == ["declined-48217"]
+    draft = deps.ledger.latest_draft(48217, "declined")
+    assert draft is not None and "Client changed provider" in draft.text and "0400" not in draft.text
+    assert deps.ledger.get_approval(48217) == "declined"
+
+
+async def test_approved_by_phone_approves() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    result, cards, _ = await answer(deps, press("waiting-48217-1", "approved_by_phone"))
+    assert result.outcome == "done" and [c["id"] for c in cards] == ["approved-48217"]
+    assert deps.ledger.get_approval(48217) == "approved"
+
+
+async def test_marking_the_ask_why_email_sent_posts_a_new_waiting_card() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "No.", "not_approved")
+    await answer(deps, press("reply-48217-1", "ask_why"))
+    result, cards, _ = await answer(deps, press("ask_why-48217", "good"))
+    assert result.outcome == "done"
+    assert [c["id"] for c in cards] == ["ask_why-48217", "waiting-48217-1"]
+    # the client's answer is pasted and read the same way, and can still be answered
+    await replied(deps, "We are closed for renovation that week.", "declined")
+    final, _, _ = await answer(deps, press("reply-48217-1", "declined"))
+    assert final.outcome == "needs_a_person" and deps.ledger.get_approval(48217) == "declined"
+
+
+async def test_marking_the_declined_email_good_posts_nothing_more() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await answer(deps, press("waiting-48217-1", "declined_by_phone", note="Not needed"))
+    result, cards, _ = await answer(deps, press("declined-48217", "good"))
+    assert result.outcome == "done" and [c["id"] for c in cards] == ["declined-48217"]
+    assert facts_of(cards[0])["Next"] == "Push the job to complete in Simpro and send this email."
+
+
+@pytest.mark.parametrize(
+    ("card", "second"),
+    [
+        ("reply-48217-1", "approved"),
+        ("reply-48217-1", "declined"),
+        ("reply-48217-1", "ask_why"),
+        ("reply-48217-1", "not_clear"),
+        ("reply-48217-1", "more_notice"),
+        ("waiting-48217-1", "approved_by_phone"),
+        ("waiting-48217-1", "declined_by_phone"),
+        ("waiting-48217-1", "replied"),
+    ],
+)
+async def test_a_second_press_changes_nothing(card: str, second: str) -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps)
+    first, _, _ = await answer(deps, press("reply-48217-1", "approved"))
+    assert first.outcome == "done"
+    fields = {"reply": "Actually no."} if second == "replied" else None
+    result, cards, asked = await answer(deps, press(card, second, fields=fields, note="x"))
+    assert result.outcome == "done" and result.why == ANSWERED
+    assert cards == [] and asked == []
+    assert deps.ledger.get_approval(48217) == "approved" and deps.ledger.current_round(48217) == 1
+    assert deps.ledger.latest_draft(48217, "declined") is None
+
+
+@pytest.mark.parametrize(
+    ("card", "button"),
+    [
+        ("reply-48217-1", "approved"),
+        ("reply-48217-1", "declined"),
+        ("reply-48217-1", "not_clear"),
+        ("waiting-48217-1", "approved_by_phone"),
+        ("waiting-48217-1", "replied"),
+    ],
+)
+async def test_an_old_round_card_changes_nothing(card: str, button: str) -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "Can you give us more notice?", "more_notice")
+    await answer(deps, press("reply-48217-1", "more_notice"))
+    assert deps.ledger.current_round(48217) == 2
+    fields = {"reply": "Yes fine."} if button == "replied" else None
+    result, cards, asked = await answer(deps, press(card, button, fields=fields))
+    assert result.outcome == "done" and result.why == NEWER
+    assert cards == [] and asked == []
+    assert deps.ledger.get_approval(48217) == "waiting"
+    assert deps.ledger.latest_reply(48217, 2) is None
+
+
+async def test_a_round_two_notice_marked_sent_posts_the_round_two_waiting_card() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "More notice please.", "more_notice")
+    await answer(deps, press("reply-48217-1", "more_notice"))
+    result, cards, _ = await answer(deps, press("visit_notice-48217", "good"))
+    assert result.outcome == "done"
+    assert [c["id"] for c in cards] == ["visit_notice-48217", "waiting-48217-2"]
+    round_one = deps.ledger.latest_draft(48217, "visit_notice", 1)
+    assert round_one is not None and round_one.status == "good"
+
+
+async def test_a_new_date_needs_a_date_after_today() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps)
+    for value in ("2026-12-28", "not a day"):
+        result, cards, asked = await answer(
+            deps, press("reply-48217-1", "new_date", fields={"new_date": value})
+        )
+        assert result.outcome == "failed" and cards == [] and asked == []
+    assert deps.ledger.current_round(48217) == 1
+    ok, _, _ = await answer(deps, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-20"}))
+    assert ok.outcome == "done"  # a refused date did not use up the answer
+
+
+async def moved_later() -> Deps:
+    """48217 seen at 07:00, then moved by 10:30 (to Monday 11 January 2027)."""
+    first = deps_at("07:00")
+    await detect_events(first)
+    return deps_at("10:30", ledger=first.ledger)
+
+
+async def test_client_asked_move_gets_a_new_notice_not_visit_moved() -> None:
+    later = await moved_later()
+    await notice_sent(later)
+    await replied(later, "Could you come on the 11th of January instead?", "new_date")
+    await answer(later, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-11"}))
+    assert later.ledger.pending_new_date(48217)
+    result, cards = await run("48217:visit_moved:2027-01-11", later)
+    assert result.outcome == "needs_a_person"
+    assert [c["id"] for c in cards] == ["visit_notice-48217"]
+    new = later.ledger.latest_draft(48217, "visit_notice", 2)
+    assert new is not None and "Monday 11 January 2027" in new.text
+    assert later.ledger.latest_draft(48217, "visit_moved") is None
+    assert later.ledger.get_approval(48217) == "waiting"
+    again, more = await run("48217:visit_moved:2027-01-11", later)
+    assert again.outcome == "done" and more == []
+    assert later.ledger.latest_draft(48217, "visit_moved") is None
+
+
+async def test_redmen_move_after_approval_gets_visit_moved_and_keeps_approval() -> None:
+    later = await moved_later()
+    await notice_sent(later)
+    await replied(later)
+    await answer(later, press("reply-48217-1", "approved"))
+    result, cards = await run("48217:visit_moved:2027-01-11", later)
+    assert result.outcome == "needs_a_person" and [c["id"] for c in cards] == ["visit_moved-48217"]
+    assert later.ledger.get_approval(48217) == "approved"
+    assert later.ledger.current_round(48217) == 1
+
+
+async def test_urgent_job_needs_no_approval_and_gets_on_the_way() -> None:
+    # 48219: a call-out (urgent) on 30 Dec; its notes are given a call request
+    base = deps_at("08:45")
+    deps = replace(base, simpro=EditedDescription(base.simpro, 20422, CALL_NOTE))
+    result, cards = await run("48219:visit_notice", deps)
+    assert result.outcome == "needs_a_person"
+    assert [c["id"] for c in cards] == ["visit_notice-48219", "call-48219"]
+    assert facts_of(cards[0])["Approval"] == "Urgent job: no approval needed"
+    assert deps.ledger.get_approval(48219) == "approved"
+    marked, closed, _ = await answer(deps, press("visit_notice-48219", "good"))
+    assert marked.outcome == "done" and [c["id"] for c in closed] == ["visit_notice-48219"]  # no waiting card
+    assert "Urgent job: no approval needed" in facts_of(closed[0])["Next"]
+    # 48214: an urgent repair that set off at 07:50, with nothing in the ledger: "on the way" is drafted
+    way, way_cards = await run("48214:on_the_way", deps_at("08:00"))
+    assert way.outcome == "needs_a_person" and way_cards[-1]["id"] == "on_the_way-48214"
+
+
+async def test_no_on_the_way_draft_without_approval() -> None:
+    deps = deps_at("08:45")
+    result, cards = await run("48213:on_the_way", deps)
+    assert result.outcome == "done" and deps.ledger.latest_draft(48213, "on_the_way") is None
+    (card,) = cards
+    assert card["id"] == "info-48213" and card["title"].startswith('No "on the way" email: ')
+    assert facts_of(card)["Why"] == "The technician set off, but the client has not approved this visit."
+    again, more = await run("48213:on_the_way", deps)
+    assert again.outcome == "done" and more == []
+
+
+@pytest.mark.parametrize("notes_ask", [True, False])
+async def test_call_card_on_approval_only_when_the_notes_ask(notes_ask: bool) -> None:
+    base = deps_at("08:45")
+    deps = replace(base, simpro=EditedDescription(base.simpro, 20421, CALL_NOTE)) if notes_ask else base
+    await notice_sent(deps)
+    result, cards, _ = await answer(deps, press("waiting-48217-1", "approved_by_phone"))
+    assert result.outcome == "done"
+    expected = ["approved-48217", "call-48217"] if notes_ask else ["approved-48217"]
+    assert [c["id"] for c in cards] == expected
+    if notes_ask:
+        assert facts_of(cards[-1])["Call request in the notes"] == "Please call before going to site"
+    assert deps.ledger.is_claimed(48217, "call_ahead") is notes_ask

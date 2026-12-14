@@ -5,6 +5,10 @@ The first draft is a fixed template and makes no model call. The model is used o
 
 The visit notice follows the notice timing (`watch/notice_timing.py`): every booked visit gets one, and its
 item appears on the day the notice should go out.
+
+The client's reply (agentic notice flow): once staff mark a notice as sent, a "Waiting for the client" card
+takes the pasted reply; the crew reads it (one model call, checked in code) and staff press the outcome. The
+reading never changes anything by itself. No approval, no "on the way" email; urgent jobs need no approval.
 """
 
 from __future__ import annotations
@@ -13,27 +17,35 @@ import re
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from redadair_hub_agent import CrewJob, CrewResult, Decision, step
+from redadair_hub_agent import CrewJob, CrewResult, Decision, request_crew, step
 
 from redmen_ops.cards import (
+    approved_card,
+    call_ahead_card,
     draft_card,
     info_card,
     no_email_card,
+    reading_card,
     stopped_card,
+    waiting_card,
 )
 from redmen_ops.clock import SYDNEY, hhmm
 from redmen_ops.crews.common import (
+    ANSWER_FAILED,
     NO_EMAIL_CHECK,
     Revision,
     RunnerHolder,
     answer_draft,
+    cleaned_note,
     log_failure,
     match_card,
     tell_staff_it_failed,
+    who_name,
 )
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import (
     BOOKED_EARLIER,
+    CALL_AHEAD,
     BadJobRef,
     DraftKind,
     EventKind,
@@ -42,10 +54,13 @@ from redmen_ops.domain.job_ref import (
 from redmen_ops.domain.simpro_models import Job, Schedule
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_checklist import check_notice
-from redmen_ops.drafting.notice_templates import first_draft, notice_facts
+from redmen_ops.drafting.notice_templates import first_draft, format_day, notice_facts
+from redmen_ops.drafting.reply_reader import clean_reply, read_reply
 from redmen_ops.logging_config import get_logger
+from redmen_ops.store.ledger import Draft
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import VisitEvent, detect_events, find_for
+from redmen_ops.watch.notes import call_request_line
 from redmen_ops.watch.notice_timing import NoticePlan, NoticeWhen, plan_notice
 
 log = get_logger(__name__)
@@ -58,7 +73,16 @@ KINDS = frozenset(
         DraftKind.VISIT_MOVED.value,
     }
 )
-_CARD = re.compile(r"(visit_notice|on_the_way|no_longer_on_the_way|visit_moved)-(\d{1,10})")
+_CARD = re.compile(r"(visit_notice|on_the_way|no_longer_on_the_way|visit_moved|ask_why|declined)-(\d{1,10})")
+_WAITING = re.compile(r"waiting-(\d{1,10})-(\d{1,4})")
+_REPLY = re.compile(r"reply-(\d{1,10})-(\d{1,4})")
+URGENT = "Urgent job: no approval needed"
+URGENT_BY = "urgent job"  # who "approved" an urgent visit, in the ledger
+NOT_APPROVED_WHY = "The technician set off, but the client has not approved this visit."
+NEWER = "A newer notice was sent. Use the latest card."
+ANSWERED = "This reply was already answered."
+_SENT_NEXT = "Staff send this email by hand. Nothing was sent by Redmen Ops."
+_REASON_LINE = re.compile(r'^Reason given by the client: "(.*)"$', re.MULTILINE)
 NO_EMAIL = "no_email"  # staff were told the client has no email address on file
 _NEEDS_AN_EMAIL = frozenset({DraftKind.VISIT_NOTICE, DraftKind.ON_THE_WAY, DraftKind.VISIT_MOVED})
 _FAILED = "Something went wrong drafting this email. Nothing was changed."
@@ -138,13 +162,32 @@ async def _draft_and_post(
     new_day: date | None = None,
     old_day: date | None = None,
     extra: list[dict[str, str]] | None = None,
+    *,
+    reason: str | None = None,
+    round_: int = 1,
 ) -> None:
-    text = first_draft(kind, visit, deps.rules, new_day, old_day)
-    facts = notice_facts(kind, visit, new_day, old_day)
+    text = first_draft(kind, visit, deps.rules, new_day, old_day, reason)
+    facts = notice_facts(kind, visit, new_day, old_day, reason)
     problems = check_notice(text, facts)
     passed = problems == []
-    deps.ledger.save_draft(visit.schedule.id, kind.value, text, passed, problems)
+    deps.ledger.save_draft(visit.schedule.id, kind.value, text, passed, problems, round_)
     draft_card(visit, kind, text, passed, problems, [*_extra_facts(visit), *(extra or [])])
+
+
+def _urgent_fact() -> dict[str, str]:
+    return {"label": "Approval", "value": URGENT, "tone": "info"}
+
+
+def _call_card_once(deps: Deps, visit: Visit) -> None:
+    """The "Call before going" card, once per visit, when the notes ask for a call."""
+    line = call_request_line(visit, deps.rules.notice)
+    if line is not None:
+        _post_once(deps, visit.schedule.id, CALL_AHEAD, lambda: call_ahead_card(visit, line))
+
+
+def _approved(deps: Deps, visit: Visit) -> bool:
+    """An "on the way" email may be drafted: the client approved, or the job is urgent."""
+    return deps.rules.is_urgent(visit.job) or deps.ledger.get_approval(visit.schedule.id) == "approved"
 
 
 def _post_once(deps: Deps, sid: int, claim: str, post: Callable[[], None]) -> bool:
@@ -191,6 +234,8 @@ async def run(job: CrewJob) -> CrewResult:
         extra: list[dict[str, str]] = []
         new_day: date | None = None
         old_day: date | None = None
+        round_ = 1
+        urgent = False
 
         if earlier and visit.statuses:  # the technician has already set off: a notice would be too late
             return CrewResult("done", "The visit is already under way, so no visit notice was drafted.")
@@ -203,6 +248,9 @@ async def run(job: CrewJob) -> CrewResult:
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", "The visit notice for this visit was already drafted.")
             claimed = (deps, sid, kind.value)
+            urgent = deps.rules.is_urgent(visit.job)
+            if urgent:
+                extra.append(_urgent_fact())
             done_text = "A visit notice is ready to check."
         elif kind is DraftKind.ON_THE_WAY:
             events = await detect_events(deps)
@@ -232,6 +280,10 @@ async def run(job: CrewJob) -> CrewResult:
                     claimed = None
                 reason = "the technician is no longer on the way" if stopped else "the status is too old"
                 return CrewResult("done", f'No "on the way" email was drafted: {reason}.')
+            if not _approved(deps, visit):  # no approval, no visit: staff are told once, nothing is drafted
+                title = f'No "on the way" email: {visit.site_name}'
+                _post_once(deps, sid, kind.value, lambda: info_card(visit, title, NOT_APPROVED_WHY))
+                return CrewResult("done", 'No "on the way" email was drafted: the client has not approved.')
             if not deps.ledger.claim(sid, kind.value):
                 return CrewResult("done", 'The "on the way" email for this visit was already drafted.')
             claimed = (deps, sid, kind.value)
@@ -254,21 +306,33 @@ async def run(job: CrewJob) -> CrewResult:
             old_day = deps.ledger.first_seen_day(sid, visit.visit_day)
             if old_day == new_day:
                 return CrewResult("done", "The visit day did not change.")
-            if deps.ledger.latest_draft(sid, DraftKind.VISIT_NOTICE.value) is None:
+            latest = deps.ledger.latest_draft(sid, DraftKind.VISIT_NOTICE.value)
+            if latest is None:
                 # rule 3 (confirmed by Fernando, 10 Dec 2026): nothing to correct when no notice was drafted
                 return CrewResult(
                     "done", 'No "visit moved" email: the client was never sent a notice for this visit.'
                 )
-            if not deps.ledger.claim(sid, kind.value):
-                return CrewResult("done", 'The "visit moved" email for this visit was already drafted.')
-            claimed = (deps, sid, kind.value)
-            done_text = 'A "visit moved" email is ready to check.'
+            if deps.ledger.pending_new_date(sid):
+                # the client asked for this date: the round's new notice replaces a "visit moved" email
+                kind, new_day, old_day = DraftKind.VISIT_NOTICE, None, None
+                round_ = deps.ledger.current_round(sid)
+                done_text = "A new visit notice for the new day is ready to check."
+            elif latest.round > 1 and format_day(visit.visit_day) in latest.text:
+                return CrewResult("done", "The client's newest notice already names this day.")
+            else:
+                if not deps.ledger.claim(sid, kind.value):
+                    return CrewResult("done", 'The "visit moved" email for this visit was already drafted.')
+                claimed = (deps, sid, kind.value)
+                done_text = 'A "visit moved" email is ready to check.'
 
         no_email = _no_email(deps, visit, kind)
         if no_email is not None:
             return no_email  # the email's own claim is given back below: staff can ask again later
-        await _draft_and_post(deps, visit, kind, new_day, old_day, extra)
+        await _draft_and_post(deps, visit, kind, new_day, old_day, extra, round_=round_)
         claimed = None
+        if urgent:  # no approval wait: the visit goes ahead, and the call card comes now if the notes ask
+            deps.ledger.set_approval(sid, "approved", URGENT_BY)
+            _call_card_once(deps, visit)
         return CrewResult("needs_a_person", done_text, fingerprint=job.job)
     except Exception as error:
         log_failure(log, "client notice", error)
@@ -285,7 +349,7 @@ def _days(deps: Deps, visit: Visit, kind: DraftKind) -> tuple[date | None, date 
     return visit.visit_day, deps.ledger.first_seen_day(visit.schedule.id, visit.visit_day)
 
 
-async def on_decision(d: Decision) -> CrewResult:
+async def _answer_draft_card(d: Decision) -> CrewResult:
     match = match_card(_CARD, d.card)
     if match is None:
         return CrewResult("failed", "That card is not one of this crew's drafts.")
@@ -293,7 +357,8 @@ async def on_decision(d: Decision) -> CrewResult:
 
     def plan(deps: Deps, visit: Visit) -> Revision:
         new_day, old_day = _days(deps, visit, kind)
-        facts = notice_facts(kind, visit, new_day, old_day)
+        reason = _declined_reason(deps, sid) if kind is DraftKind.DECLINED else None
+        facts = notice_facts(kind, visit, new_day, old_day, reason)
         return Revision(facts, lambda t: check_notice(t, facts), _extra_facts(visit))
 
     return await answer_draft(
@@ -301,9 +366,177 @@ async def on_decision(d: Decision) -> CrewResult:
         kind,
         sid,
         load_visit=lambda deps, sid: assemble_visit(sid, deps),
-        next_text="Staff send this email by hand. Nothing was sent by Redmen Ops.",
+        next_text=lambda deps, visit: _next_text(deps, visit, kind),
         plan=plan,
         runner=_runner,
         log=log,
         label="client notice decision",
+        after_good=_after_good(who_name(d)),
     )
+
+
+async def on_decision(d: Decision) -> CrewResult:
+    waiting = match_card(_WAITING, d.card)
+    if waiting is not None:
+        return await _answer_reply_card(d, int(waiting.group(1)), int(waiting.group(2)), on_waiting=True)
+    reply = match_card(_REPLY, d.card)
+    if reply is not None:
+        return await _answer_reply_card(d, int(reply.group(1)), int(reply.group(2)), on_waiting=False)
+    return await _answer_draft_card(d)
+
+
+def _next_text(deps: Deps, visit: Visit, kind: DraftKind) -> str:
+    if kind is DraftKind.DECLINED:
+        return "Push the job to complete in Simpro and send this email."
+    if kind is DraftKind.ASK_WHY:
+        return "Staff send this email or phone the client. Nothing was sent by Redmen Ops."
+    if kind is DraftKind.VISIT_NOTICE and deps.rules.is_urgent(visit.job):
+        return f"{_SENT_NEXT} {URGENT}."
+    return _SENT_NEXT
+
+
+def _declined_reason(deps: Deps, sid: int) -> str | None:
+    """The client's reason as the declined draft quotes it, so a changed draft keeps the same quote."""
+    draft = deps.ledger.latest_draft(sid, DraftKind.DECLINED.value)
+    found = _REASON_LINE.search(draft.text) if draft is not None else None
+    return found.group(1) if found else None
+
+
+def _after_good(who: str) -> Callable[[Deps, Visit, Draft], None]:
+    """Once staff mark a visit notice or a "why" email as sent, the visit waits for the client's answer.
+
+    Urgent jobs never wait. A draft from an older round posts nothing: a newer notice has replaced it."""
+
+    def after(deps: Deps, visit: Visit, draft: Draft) -> None:
+        sid = visit.schedule.id
+        if draft.kind not in (DraftKind.VISIT_NOTICE.value, DraftKind.ASK_WHY.value):
+            return
+        if deps.rules.is_urgent(visit.job) or draft.round != deps.ledger.current_round(sid):
+            return
+        if draft.kind == DraftKind.VISIT_NOTICE.value and draft.round == 1:
+            deps.ledger.set_approval(sid, "waiting", who)
+        elif deps.ledger.get_approval(sid) != "waiting":
+            return  # the client's answer already came another way
+        waiting_card(visit, draft.round)
+
+    return after
+
+
+# ---- the client's reply: the "Waiting for the client" card and the reading card ----
+
+
+async def _answer_reply_card(d: Decision, sid: int, round_: int, *, on_waiting: bool) -> CrewResult:
+    """Only the current round's cards are answered, and only while the visit waits for the client.
+
+    The pasted reply is never logged: only its cleaned, redacted text is saved, read and shown."""
+    visit: Visit | None = None
+    try:
+        deps = get_deps()
+        visit = await assemble_visit(sid, deps)
+        if visit is None:
+            return CrewResult("failed", "This visit is no longer booked. Nothing was changed.")
+        if round_ != deps.ledger.current_round(sid):
+            return CrewResult("done", NEWER)
+        state = deps.ledger.get_approval(sid)
+        if state is None:
+            return CrewResult("failed", "This visit is not waiting for the client. Nothing was changed.")
+        if state != "waiting":
+            return CrewResult("done", ANSWERED)
+        if on_waiting:
+            return await _on_waiting(d, deps, visit, round_)
+        return await _on_reading(d, deps, visit, round_)
+    except Exception as error:
+        log_failure(log, "client reply", error)
+        tell_staff_it_failed(visit, f"{sid}:{DraftKind.VISIT_NOTICE.value}", log)
+        return CrewResult("failed", ANSWER_FAILED)
+
+
+def _field(d: Decision, key: str) -> str:
+    fields = (d.value or {}).get("fields")
+    value = fields.get(key) if isinstance(fields, dict) else None
+    return value if isinstance(value, str) else ""
+
+
+async def _on_waiting(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResult:
+    sid = visit.schedule.id
+    if d.decision == "replied":
+        text = clean_reply(_field(d, "reply"), deps.rules.notice).strip()
+        if not text:
+            return CrewResult("failed", "Please paste the client's reply.")
+        deps.ledger.save_reply(sid, round_, text)
+        step("Reading the client's reply")
+        today = deps.clock.now().astimezone(SYDNEY).date()
+        reading = await read_reply(text, today, deps.rules, runner=_runner.current)
+        reading_card(visit, round_, reading, text)
+        return CrewResult("needs_a_person", "The client's reply was read. Staff choose the outcome.")
+    if d.decision not in ("approved_by_phone", "declined_by_phone"):
+        return CrewResult("done", "Noted.")
+    if not deps.ledger.answer_reply(sid, round_):
+        return CrewResult("done", ANSWERED)
+    if d.decision == "approved_by_phone":
+        return _approve(deps, visit, who_name(d))
+    return await _decline(deps, visit, round_, who_name(d), cleaned_note(d) or None)
+
+
+def _asked_date(d: Decision, today: date) -> date | None:
+    try:
+        day = date.fromisoformat(_field(d, "new_date").strip())
+    except ValueError:
+        return None
+    return day if day > today else None
+
+
+async def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResult:
+    sid = visit.schedule.id
+    who = who_name(d)
+    if d.decision == "not_clear":  # nothing changes: a clearer reply can be pasted later
+        waiting_card(visit, round_)
+        return CrewResult("done", "Nothing was changed. Paste a clearer reply when it comes.")
+    if d.decision == "ask_why":  # the round stays open: the client's answer is pasted on a new waiting card
+        if deps.ledger.latest_draft(sid, DraftKind.ASK_WHY.value, round_) is not None:
+            return CrewResult("done", ANSWERED)
+        await _draft_and_post(deps, visit, DraftKind.ASK_WHY, round_=round_)
+        return CrewResult("needs_a_person", 'A "why" email is ready to check.')
+    asked_for: date | None = None
+    if d.decision == "new_date":
+        asked_for = _asked_date(d, deps.clock.now().astimezone(SYDNEY).date())
+        if asked_for is None:  # checked before the answer is used up
+            return CrewResult("failed", "Please pick the date the client asked for, after today.")
+    if d.decision not in ("approved", "declined", "new_date", "more_notice"):
+        return CrewResult("done", "Noted.")
+    if not deps.ledger.answer_reply(sid, round_):
+        return CrewResult("done", ANSWERED)
+    if d.decision == "approved":
+        return _approve(deps, visit, who)
+    if d.decision == "declined":
+        return await _decline(deps, visit, round_, who, deps.ledger.latest_reply(sid, round_))
+    if asked_for is not None:
+        deps.ledger.start_round(sid, "new_date")
+        deps.ledger.set_approval(sid, "waiting", who)
+        request_crew(
+            "scheduling",
+            f"reschedule:{visit.job.id}:{asked_for.isoformat()}",
+            why="The client asked for a different date",
+        )
+        return CrewResult(
+            "done",
+            "The Scheduling crew will propose a technician for the date the client asked for. "
+            "Once staff book it in Simpro, a new notice is drafted.",
+        )
+    new_round = deps.ledger.start_round(sid, "more_notice")  # the same visit day, a new notice
+    deps.ledger.set_approval(sid, "waiting", who)
+    await _draft_and_post(deps, visit, DraftKind.VISIT_NOTICE, round_=new_round)
+    return CrewResult("needs_a_person", "A new visit notice for the same day is ready to check.")
+
+
+def _approve(deps: Deps, visit: Visit, who: str) -> CrewResult:
+    deps.ledger.set_approval(visit.schedule.id, "approved", who)
+    approved_card(visit)
+    _call_card_once(deps, visit)
+    return CrewResult("done", "Approved. Lock the job in Simpro.")
+
+
+async def _decline(deps: Deps, visit: Visit, round_: int, who: str, reason: str | None) -> CrewResult:
+    deps.ledger.set_approval(visit.schedule.id, "declined", who)
+    await _draft_and_post(deps, visit, DraftKind.DECLINED, reason=reason, round_=round_)
+    return CrewResult("needs_a_person", "The email to the KAM and the CEA is ready to check.")

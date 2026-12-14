@@ -29,6 +29,8 @@ NO_EMAIL_WARNING = "No email address on file for the site contact"
 NO_EMAIL_CHECK = {"label": "Check", "value": NO_EMAIL_WARNING, "tone": "warn"}
 
 LoadVisit = Callable[[Deps, int], Awaitable[Visit | None]]
+AfterGood = Callable[[Deps, Visit, Draft], None]
+NextText = str | Callable[[Deps, Visit], str]
 
 
 class RunnerHolder:
@@ -155,13 +157,17 @@ async def answer_draft(
     sid: int,
     *,
     load_visit: LoadVisit,
-    next_text: str,
+    next_text: NextText,
     plan: Plan,
     runner: RunnerHolder,
     log: logging.Logger,
     label: str,
+    after_good: AfterGood | None = None,
 ) -> CrewResult:
-    """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered."""
+    """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered.
+
+    `next_text` may depend on the visit. `after_good` runs once the draft is marked good and the visit is
+    known."""
     visit: Visit | None = None
     try:
         deps = get_deps()
@@ -177,7 +183,10 @@ async def answer_draft(
         if d.decision == "good":
             deps.ledger.set_draft_status(draft.id, "good", who)
             if visit is not None:
-                closed_card(visit, kind, "Approved", "Next", next_text, draft.text)
+                text = next_text if isinstance(next_text, str) else next_text(deps, visit)
+                closed_card(visit, kind, "Approved", "Next", text, draft.text)
+                if after_good is not None:
+                    after_good(deps, visit, draft)
             return CrewResult("done", "Marked as good. Staff send it by hand.")
         if d.decision == "not_needed":
             deps.ledger.set_draft_status(draft.id, "not_needed", who)

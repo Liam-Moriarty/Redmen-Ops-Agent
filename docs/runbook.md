@@ -126,16 +126,18 @@ or reset its seen items there, then wait one look before moving the clock.
   <site>", proposes the earliest working day on which someone is free and up to three technicians. It checks **who is
   free only**: the card says skills, tools and gear, and certificates and licences are not checked yet. Staff book the
   visit in Simpro; Redmen Ops books nothing. If nobody is free before the due date the card says "Schedule by hand".
-- **Visit notices follow the notice timing.** A notice card appears on the day the notice should go out (4 weeks before
+- **Visit notices follow the notice timing.** **(Replaced on 15 Dec 2026.)** A notice card appears on the day the notice should go out (4 weeks before
   the visit at the earliest; straight away 2 to 4 weeks before; 2 days after the job came in when it is closer; a weekend
   day moves to the Monday). When even that does not fit, there is no notice email: a "Call before going" card tells
-  staff the technician or the OSA should call, and quotes a call request from the notes if one is there.
-- **"No notices".** A line in the site's public notes or the job description saying the client wants no notices stops
+  staff the technician or the OSA should call, and quotes a call request from the notes if one is there. **(Removed on
+  15 Dec 2026: every job gets a notice; see the next section.)**
+- **"No notices".** **(Removed on 15 Dec 2026.)** A line in the site's public notes or the job description saying the client wants no notices stops
   the notice: the "No notice email" card shows the line and has one button, "Draft the notice anyway". The same client
   gets no "on the way" or "visit moved" email either, unless staff press that button.
 - **No email on file** (edge case 7). When a client email would be drafted and there is no email address on file, no
   email is drafted and one "No email on file" card tells staff at once, so they can phone or fix the address in Simpro
-  and ask Redmen Ops again. A bounce cannot happen in Phase 1 (nothing is sent): Phase 2.
+  and ask Redmen Ops again. A bounce cannot happen in Phase 1 (nothing is sent): Phase 2. Since 15 December 2026 a
+  visit notice with no email on file also gets a "Waiting for the client" card with only the phone buttons.
 - The values are in the `[notice]` and `[scheduling]` tables of `src/redmen_ops/rules/rules.v1.toml`.
 
 Since 15 December 2026 the "too late" call card and "no notices" are gone, and the Scheduling crew also checks
@@ -173,6 +175,19 @@ the Hub (no crew was added).
     follows (not a "visit moved" email), and the visit waits for the client again.
   - **More notice**: a new notice for the same day, to check and send; mark it sent and a new waiting card follows.
   - **Not clear**: nothing changes; a new waiting card takes a clearer reply later.
+- **Staff can always record the client's answer while the visit waits for it.** When no notice went out by email (no
+  email address on file, or staff marked the notice **Not needed**, for example because they phoned), the waiting card
+  has only **Approved by phone** and **Declined by phone**. A "why" email marked Not needed gives a waiting card for the
+  same notice. **Different date** posts the waiting card for the new notice at once (it names the date asked for), so a
+  phone answer can be recorded before the visit is moved; the new notice, once sent, posts no second card. One waiting
+  card per notice.
+- **"Visit moved" names the day the client was last told**: the day of the newest notice staff marked as sent (after a
+  client-asked move, the client's day), not the day Redmen Ops first saw.
+- **A date asked for after the due date** is searched from that date (`days_ahead_without_due` days); the proposal card
+  says "The date asked for is after the due date".
+- **A required licence nobody holds** (or that ran out before the search starts) gives "Schedule this job by hand" with
+  the licence under "Looked for".
+- **A new notice (more notice or a different date)** can be warned about again 2 working days before the visit.
 - **Pressing twice, or on an old card, changes nothing**: the card answers "This reply was already answered." or "A
   newer notice was sent. Use the latest card."
 - **No approval, no visit.** A visit still waiting 2 working days before it (`approval_warning_days`) gets one "No

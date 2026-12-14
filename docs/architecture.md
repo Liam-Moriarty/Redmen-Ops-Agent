@@ -176,10 +176,13 @@ reads the made-up `fixtures/whiteboard/qualifications.json`; `NoWhiteboard` answ
 Simpro UAT replay uses. `factory.py` picks one with the Simpro reader; `deps.whiteboard` holds it.
 
 **The Scheduling crew** (`watch/availability.py`, `propose`). Each job kind in the rules file names its `skills` and
-`licences` (empty for `general`). With a list, the technicians missing a skill are dropped once, before any day;
-nobody left gives "Schedule this job by hand" with what was looked for. Then day by day from `first_day`: 2 weeks
+`licences` (empty for `general`). With a list, the technicians missing a skill, or a licence (absent, or run out before
+the first day tried), are dropped once, before any day; nobody left gives "Schedule this job by hand" with what was
+looked for. Then day by day from `first_day`: 2 weeks
 ahead (`[notice] window_min_days`), or tomorrow for an urgent job or a due date closer than that, or the date the
-client asked for; working days only, up to the due date (or `days_ahead_without_due`). On each day a technician must
+client asked for; working days only, up to the due date (or `days_ahead_without_due`). A date asked for after the due
+date is searched for `days_ahead_without_due` days from that date (`Proposal.after_due`), and the card says "The date
+asked for is after the due date". On each day a technician must
 hold every licence unexpired that day and pass `CHECKS` (no absence, booked hours below a full day). The gear hook
 (`no_gear_record`) answers "not checked" and never blocks. With no list (`None`) the crew falls back to availability
 and the card says "Skills, certificate and licence: not checked (no list)"; it never says nobody qualifies because the
@@ -190,20 +193,28 @@ list is missing. A second reference, `reschedule:<job>:<date>`, comes from the C
 4 weeks or less: straight away (`SEND`), a weekend send day moved to the Monday when that is still before the visit.
 The visit day reached: `PASSED`, no notice. There is no "too late" and no "no notices" path.
 
-**Rounds and the approval state** (`store/ledger.py`, schema 3). A visit's first notice is round 1. "More notice" and
+**Rounds and the approval state** (`store/ledger.py`, schema 4). A visit's first notice is round 1. "More notice" and
 "Different date" start a new round (table `notice_rounds`, with its reason); drafts carry a `round` column. Pasted
 replies are kept per round (table `replies`, the redacted text and the checked reason), and a round's reply is answered
 once (table `reply_answers`). Table `approvals` holds one state per visit: `waiting`, `approved` or `declined`, who
-pressed it and when. Claim kinds stay per visit and kind; a round is never a digit in a kind.
+pressed it and when. Claim kinds stay per visit and kind; a round is never a digit in a kind. Since schema 4 a draft
+keeps the `day` its visit notice named, and table `waiting_cards` keeps one "Waiting for the client" card per visit and
+round (a card with every button may follow a phone-only one once). "More notice" starts its round and saves its notice in
+one transaction (`start_round_with_draft`).
 
 **The reply loop** (`crews/client_notice.py`, `drafting/reply_reader.py`, `prompts/reply_reader.v1.md`).
 1. Staff press "Draft is good" on a visit notice once it is sent: the state becomes `waiting` and the card
    `waiting-<visit>-<round>` appears. Urgent jobs get no waiting card. A "why" email marked sent posts a new waiting card
-   for the same round.
+   for the same round. **Staff can always record the answer while approval is open** (controller ruling 11): a notice
+   that cannot be drafted (no email on file) or that staff mark "Not needed" opens the wait with a phone-only waiting card
+   (Approved by phone, Declined by phone); a later notice marked "Not needed" does the same for its round; a "why" email
+   marked "Not needed" posts a waiting card for the round. "Different date" posts the new round's waiting card at once,
+   and the new notice marked sent posts no second one.
 2. "Client replied" carries a long text field. `on_decision` cleans the text, removes any contact detail the Hub missed,
    cuts it to `reply_max_chars`, reads it, posts the reading card `reply-<visit>-<round>` with the reply as its text
    file, then saves the reply. Nothing goes through the chat or its screen.
-3. The reader is one model call with no tool and no history. The reply is wrapped as untrusted data. Code checks the
+3. The reader is one model call with no tool and no history. The reply is wrapped as untrusted data; today's date is
+   written by the code before the wrapped reply, so "next Tuesday" can become a date. Code checks the
    answer: an unknown outcome is "not clear"; the reason is kept only if it is in the reply word for word (whole
    words, the client's own casing); a date only for "different date", only if it is a working day after today. Any
    failure is "not clear". The reading changes nothing.
@@ -212,11 +223,13 @@ pressed it and when. Claim kinds stay per visit and kind; a round is never a dig
    answered."). It then posts its cards, changes the state, and records the answer, so a failure part way changes
    nothing and the same button can be pressed again.
 5. A visit moved by the client's request gets a new notice in the new round, not a "visit moved" email
-   (`pending_new_date`). A move Redmen makes still gets the "visit moved" email, and an approval is kept.
+   (`pending_new_date`). A move Redmen makes still gets the "visit moved" email, and an approval is kept. Its old day
+   is the day of the newest notice staff marked as sent (the client's day after a client-asked move), or the first day
+   seen when no notice kept its day.
 
 **After the state** (`watch/approval.py`). `needs_warning`: a visit still `waiting`, not urgent, from
 `approval_warning_days` working days before the visit, gives one `no-approval-<visit>` card (claim `no_approval`, once
-per visit, so a later round is not warned again). "On the way" is drafted only for an approved or urgent visit; otherwise
+per visit; a new round, from "More notice" or "Different date", gives the claim back so its day can be warned about). "On the way" is drafted only for an approved or urgent visit; otherwise
 the Travelling status gives one information card. An urgent visit is set `approved` (by "urgent job") when its notice is
 drafted, and its call card comes then.
 
@@ -225,7 +238,8 @@ drafted, and its call card comes then.
 | Card | When | Buttons |
 |---|---|---|
 | `visit_notice-<visit>` "Visit notice to approve" | The notice day; again for a new round | Draft is good, Needs changes, Not needed |
-| `waiting-<visit>-<round>` "Waiting for the client" | A notice or a "why" email marked sent (not urgent jobs) | Client replied (paste box), Approved by phone, Declined by phone (note) |
+| `waiting-<visit>-<round>` "Waiting for the client" | A notice or a "why" email marked sent; "Different date" pressed (not urgent jobs) | Client replied (paste box), Approved by phone, Declined by phone (note) |
+| `waiting-<visit>-<round>`, phone only | No email on file for the notice, or the notice (or "why" email: every button) marked Not needed | Approved by phone, Declined by phone (note) |
 | `reply-<visit>-<round>` "The client replied" | A reply pasted | Approved, Not approved ask why, Declined, Different date (date box), More notice, Not clear |
 | `ask_why-<visit>` "Why was the visit not approved" email | Not approved, ask why | The three draft buttons |
 | `declined-<visit>` "Email to the KAM and the CEA" | Declined, or declined by phone | The three draft buttons; next step: push the job to complete in Simpro |

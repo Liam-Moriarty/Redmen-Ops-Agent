@@ -35,6 +35,23 @@ All notable changes to this project are recorded here, following [Keep a Changel
 - Made-up records: the Whiteboard list (`fixtures/whiteboard/qualifications.json`); job 20417 now asks for a call
   before arrival.
 
+### Fixed (15 Dec 2026): after the final review of the agentic notice flow
+- **Staff can always record the client's answer while the visit waits for it.** A visit notice that cannot go out (no
+  email on file) or that staff mark "Not needed" now starts the wait with a "Waiting for the client" card that has only
+  "Approved by phone" and "Declined by phone"; the same for a later notice marked "Not needed". A "why" email marked "Not
+  needed" gives a waiting card. "Different date" posts the new notice's waiting card at once (one per notice). Urgent
+  jobs still get none.
+- **"Visit moved"** now names the day of the newest notice staff marked as sent as the old day (after a client-asked
+  move, the client's day), not the day first seen. Ledger schema 4: each draft keeps the day its notice named, and a
+  table keeps one waiting card per notice.
+- **More notice** starts the new round and saves its notice in one write: a failure leaves no half-started round.
+- A new round can be warned about again ("No approval yet").
+- **Scheduling:** a date the client asked for after the due date is searched from that date, and the card says so; a
+  required licence nobody holds gives "Schedule this job by hand" with the licence looked for.
+- **Job kinds** match their keywords as whole words ("fault" no longer matches "default"; a plural still matches).
+- **The reply reader** is told today's date (outside the client's reply), so "next Tuesday" can become a date; the code
+  still checks the date.
+
 ### Removed (15 Dec 2026)
 - The "Call before going" card for a job too late for a notice, and the `late_gap_days` and `min_days_before_visit`
   rules: every job now gets a notice, and the call card follows the client's approval.

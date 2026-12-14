@@ -47,7 +47,7 @@ def run_service(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
 def test_the_hub_agent_declares_what_it_is() -> None:
     app = build(captain_agent=stub_agent())
     assert isinstance(app, HubAgent)
-    assert app.captain.key == "redmen-ops" and app.captain.name == "Redmen Ops"
+    assert app.captain.key == "redmen-ops-main" and app.captain.name == "Redmen Ops"
     assert [c.key for c in app.crews] == [
         "visit-watch",
         "client-notice",
@@ -70,8 +70,8 @@ def test_the_hub_agent_declares_what_it_is() -> None:
 @pytest.mark.parametrize(
     ("environment", "key", "name"),
     [
-        ("", "redmen-ops", "Redmen Ops"),
-        ("main", "redmen-ops", "Redmen Ops"),
+        ("", "redmen-ops-main", "Redmen Ops"),  # redmen-ops is stuck in the Hub as removed
+        ("main", "redmen-ops-main", "Redmen Ops"),
         ("dev", "redmen-ops-devs", "Redmen Ops (dev)"),  # redmen-ops-dev is stuck in the Hub as removed
         ("stage", "redmen-ops-stage", "Redmen Ops (stage)"),
     ],

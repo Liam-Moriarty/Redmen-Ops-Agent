@@ -35,16 +35,18 @@ LOOKS: list[tuple[str, str, Callable[..., Any]]] = [
 
 # The Hub allows one agent per key and never frees the key of an agent it removed, so a key cannot be
 # reused once its agent is removed. "redmen-ops-dev" was removed in the Hub on 11 Dec 2026, so dev uses
-# "redmen-ops-devs" (Fernando).
+# "redmen-ops-devs" (Fernando). "redmen-ops" was removed in the Hub on 15 Dec 2026, so production (main) and
+# a run by hand use "redmen-ops-main".
 HUB_KEYS = {"dev": "redmen-ops-devs", "stage": "redmen-ops-stage"}
+MAIN_KEY = "redmen-ops-main"
 
 
 def hub_identity(environment: str) -> tuple[str, str]:
     """The key and name the Hub knows this agent by. Dev and stage get their own; production (main) and a
-    run by hand keep "redmen-ops" (Fernando, 11 Dec 2026)."""
+    run by hand use MAIN_KEY, shown as "Redmen Ops"."""
     if environment in HUB_KEYS:
         return HUB_KEYS[environment], f"Redmen Ops ({environment})"
-    return "redmen-ops", "Redmen Ops"
+    return MAIN_KEY, "Redmen Ops"
 
 
 def build(captain_agent: Any = None) -> HubAgent:

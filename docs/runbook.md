@@ -475,7 +475,7 @@ A release is the numbered version that goes to production. Fernando sets the num
    `http://host.docker.internal:8050/a2a` for dev and `http://host.docker.internal:8040/a2a` for stage. Production keeps its
    existing agent on port 8030. Each environment has its own key. The Hub knows an agent by its key, so dev shows itself as
    "Redmen Ops (dev)" (`redmen-ops-devs`) and stage as "Redmen Ops (stage)" (`redmen-ops-stage`); production stays "Redmen Ops"
-   (`redmen-ops`). `deploy.ps1` sets this (`REDMEN_OPS_ENVIRONMENT`), so nothing is typed by hand.
+   (`redmen-ops-main`; the first key, `redmen-ops`, was removed in the Hub on 15 Dec 2026 and cannot be used again). `deploy.ps1` sets this (`REDMEN_OPS_ENVIRONMENT`), so nothing is typed by hand.
    The Hub never frees the key of an agent it has removed, so a removed agent cannot be connected again under the same key:
    `redmen-ops-dev` was removed on 11 Dec 2026, which is why dev uses `redmen-ops-devs`. Copy the key the Hub shows on Connect
    into the settings file at once: it is shown only once.

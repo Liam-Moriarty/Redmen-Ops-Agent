@@ -279,3 +279,16 @@ async def test_a_gear_check_returning_false_moves_to_the_next_day() -> None:
     first = MONDAY + timedelta(days=1)
     got = await proposal_with(FakeSimpro(TEAM), gear=lambda j, d: d != first)
     assert got.day == first + timedelta(days=1) and got.gear_checked
+
+
+def test_shifted_start_past_due_date_falls_back_to_tomorrow() -> None:
+    rules = deps_at("07:00").rules
+    today = date(2026, 12, 26)  # day 14 is Sat 9 Jan, shifted to Mon 11 Jan; the job is due Sun 10 Jan
+    assert first_day(job(date(2027, 1, 10), "General visit"), today, rules) == date(2026, 12, 27)
+
+
+def test_asked_for_date_in_the_past_starts_tomorrow() -> None:
+    rules = deps_at("07:00").rules
+    assert first_day(job(None, "General visit"), MONDAY, rules, asked_for=MONDAY - timedelta(days=3)) == date(
+        2026, 12, 29
+    )

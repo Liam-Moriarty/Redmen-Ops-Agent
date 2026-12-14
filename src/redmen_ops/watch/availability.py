@@ -86,14 +86,17 @@ def no_gear_record(job: Job, day: date) -> bool | None:
 
 
 def first_day(job: Job, today: date, rules: Rules, asked_for: date | None = None) -> date:
-    """Where the search starts: the day asked for; tomorrow if urgent or due soon; else 2 weeks ahead."""
+    """The search start, never before tomorrow: as asked, or tomorrow if urgent/soon, else 2 weeks on."""
+    tomorrow = today + timedelta(days=1)
     if asked_for is not None:
-        return asked_for
+        return max(asked_for, tomorrow)
     earliest = today + timedelta(days=rules.notice.window_min_days)
     if rules.is_urgent(job) or (job.due_date is not None and job.due_date < earliest):
-        return today + timedelta(days=1)
+        return tomorrow
     while earliest.weekday() not in rules.scheduling.working_days:
         earliest += timedelta(days=1)
+    if job.due_date is not None and earliest > job.due_date:
+        return tomorrow  # the weekend pushed the start past the due date
     return earliest
 
 
@@ -134,9 +137,11 @@ async def propose(
             e for e in technicians if e.id in by_staff and qualifies(by_staff[e.id], skills, (), today)
         ]
         if not technicians:
-            return Proposal(job.id, None, (), True, False, True, required)
+            return Proposal(
+                job.id, None, (), qualifications_checked=True, nobody_qualifies=True, required=required
+            )
     if not days:
-        return Proposal(job.id, None, (), checked, False, False, required)
+        return Proposal(job.id, None, (), qualifications_checked=checked, required=required)
     schedules = await deps.simpro.list_schedules(days[0], days[-1])  # read once for the whole range
     gear_checked = False
     for day in days:
@@ -158,4 +163,6 @@ async def propose(
         return Proposal(
             job.id, day, tuple(free[: rules.propose_count]), checked, gear_checked, False, required
         )
-    return Proposal(job.id, None, (), checked, gear_checked, False, required)
+    return Proposal(
+        job.id, None, (), qualifications_checked=checked, gear_checked=gear_checked, required=required
+    )

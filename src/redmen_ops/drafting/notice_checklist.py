@@ -162,16 +162,25 @@ _QUOTE_EXEMPT: tuple[Rule, ...] = (_clock_time, _price, _promise, _link, _questi
 _REASON_LINE = "Reason given by the client:"
 
 
-def _without_reason(plain: str) -> str:
-    return "\n".join(line for line in plain.split("\n") if not line.startswith(_REASON_LINE))
+def _split_reason(plain: str, facts: Facts) -> tuple[str, list[str]]:
+    """The text without the one exact quoted-reason line, and a problem if that line is not exactly right."""
+    reason = facts.get("reason") or "No reason given"
+    expected = plain_text(f'{_REASON_LINE} "{reason}"')
+    lines = plain.split("\n")
+    marked = [line for line in lines if line.startswith(_REASON_LINE)]
+    if marked != [expected]:
+        return plain, ["The line quoting the client's reason was changed."]
+    return "\n".join(line for line in lines if line != expected), []
 
 
 def check_notice(text: str, facts: Facts) -> list[str]:
     """Problems in plain words; an empty list means the draft passes."""
     plain = plain_text(text)
-    declined = facts.get("kind") == "declined"
     problems = [p for rule in EXACT_RULES for p in rule(text, facts)]
+    outside = plain
+    if facts.get("kind") == "declined":
+        outside, quote_problems = _split_reason(plain, facts)
+        problems += quote_problems
     for rule in CONTENT_RULES:
-        seen = _without_reason(plain) if declined and rule in _QUOTE_EXEMPT else plain
-        problems += rule(seen, facts)
+        problems += rule(outside if rule in _QUOTE_EXEMPT else plain, facts)
     return problems

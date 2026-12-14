@@ -49,18 +49,16 @@ def clean_reply(text: str, rules: NoticeRules) -> str:
     )
 
 
-def _words(text: str) -> str:
-    return _SPACES.sub(" ", text).strip().lower()
-
-
 def _checked_reason(value: Any, reply: str) -> str | None:
-    """The reason only if the client wrote it, word for word (case and spacing aside)."""
+    """The reason only if the client wrote it as whole words; returned in the client's own wording."""
     if not isinstance(value, str):
         return None
-    reason = _SPACES.sub(" ", value).strip()
-    if not reason or _words(reason) not in _words(reply):
+    words = value.split()
+    if not words:
         return None
-    return reason
+    pattern = r"(?<!\w)" + r"\s+".join(re.escape(w) for w in words) + r"(?!\w)"
+    found = re.search(pattern, _SPACES.sub(" ", reply), re.IGNORECASE)
+    return found.group(0) if found else None
 
 
 def _checked_day(value: Any, today: date, working_days: tuple[int, ...]) -> date | None:
@@ -81,11 +79,8 @@ def check_reading(
         outcome = Outcome(str(raw.get("outcome")))
     except ValueError:
         return NOT_CLEAR
-    return ReplyReading(
-        outcome,
-        _checked_reason(raw.get("reason"), reply),
-        _checked_day(raw.get("date"), today, working_days),
-    )
+    day = _checked_day(raw.get("date"), today, working_days) if outcome is Outcome.NEW_DATE else None
+    return ReplyReading(outcome, _checked_reason(raw.get("reason"), reply), day)
 
 
 @cache
@@ -108,7 +103,7 @@ def _parse(answer: str) -> dict[str, Any] | None:
         text = fenced.group(1)
     try:
         data = json.loads(text)
-    except ValueError:
+    except Exception:  # a ValueError, or a RecursionError from deeply nested text
         return None
     return data if isinstance(data, dict) else None
 
@@ -125,4 +120,7 @@ async def read_reply(reply: str, today: date, rules: Rules, runner: AdkRunner = 
     raw = _parse(answer)
     if raw is None:
         return NOT_CLEAR
-    return check_reading(raw, text, today, rules.scheduling.working_days)
+    try:
+        return check_reading(raw, text, today, rules.scheduling.working_days)
+    except Exception:
+        return NOT_CLEAR

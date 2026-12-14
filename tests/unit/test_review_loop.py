@@ -32,6 +32,7 @@ PROMPTS = [
     "report_writer.v1.md",
     "report_checker.v1.md",
     "report_reviser.v1.md",
+    "reply_reader.v1.md",
 ]
 
 

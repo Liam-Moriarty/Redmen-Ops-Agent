@@ -22,6 +22,7 @@ from pydantic import SecretStr
 from redmen_ops.clock import SYDNEY
 from redmen_ops.crews import client_notice, field_notes, scheduling, service_report, visit_watch
 from redmen_ops.deps import Deps, set_deps
+from redmen_ops.gateways.fixture_whiteboard import NoWhiteboard
 from redmen_ops.gateways.mcp_client import ALLOWED_TOOLS, McpReader
 from redmen_ops.gateways.uat_simpro import UatForms, UatSimpro
 from redmen_ops.guardrails.redact import contains_email, contains_phone
@@ -90,7 +91,9 @@ async def test_a_live_replay_of_20_november_2024() -> None:
     )
     clock = HandClock()
     simpro = NarrowUat(mcp, clock, REPLAY, MAX_VISITS)
-    deps = Deps(simpro, UatForms(), Ledger(Path(mkdtemp()) / "ledger.sqlite3"), clock, load_rules())
+    deps = Deps(
+        simpro, UatForms(), Ledger(Path(mkdtemp()) / "ledger.sqlite3"), clock, load_rules(), NoWhiteboard()
+    )
 
     # shapes: the visits of the day, their jobs and sites translate, and the timeline gives statuses
     clock.at = "23:59"

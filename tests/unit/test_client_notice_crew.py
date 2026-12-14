@@ -615,7 +615,14 @@ async def test_find_waits_for_a_visit_more_than_four_weeks_away() -> None:
         clock = FixedClock(day, "09:00")
         base = deps_at("09:00")
         simpro = FixtureSimpro(FIXTURES, clock=clock, anchor=date(2026, 12, 28))
-        return Deps(simpro=simpro, forms=base.forms, ledger=base.ledger, clock=clock, rules=base.rules)
+        return Deps(
+            simpro=simpro,
+            forms=base.forms,
+            ledger=base.ledger,
+            clock=clock,
+            rules=base.rules,
+            whiteboard=base.whiteboard,
+        )
 
     # 48223 is on 12 Jan: 29 days away on 14 Dec (wait), 28 days away on 15 Dec (its notice is due)
     assert not any(j.startswith("48223:") for j in await find_with(on(date(2026, 12, 14))))

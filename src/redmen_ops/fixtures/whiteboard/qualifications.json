@@ -1,0 +1,107 @@
+[
+  {
+    "StaffID": 27,
+    "Skills": {
+      "Confined space ticket": true,
+      "Monthly testing: panels": true,
+      "Monthly testing: pumps / sprinklers": true,
+      "Level 1 / Level 2 portable service (no light test)": true,
+      "Level 1 / Level 2 portable service, including light test": true,
+      "Portable repairs": true,
+      "Hydrant flow test": true,
+      "Sprinkler flow test": true,
+      "Annual detector test": true
+    },
+    "Licences": [{"Name": "Confined space ticket", "Expires": "2027-12-28"}]
+  },
+  {
+    "StaffID": 28,
+    "Skills": {
+      "Confined space ticket": true,
+      "Monthly testing: panels": true,
+      "Monthly testing: pumps / sprinklers": true,
+      "Level 1 / Level 2 portable service (no light test)": true,
+      "Level 1 / Level 2 portable service, including light test": true,
+      "Portable repairs": true,
+      "Hydrant flow test": true,
+      "Sprinkler flow test": true,
+      "Annual detector test": true
+    },
+    "Licences": [{"Name": "Confined space ticket", "Expires": "2027-12-28"}]
+  },
+  {
+    "StaffID": 29,
+    "Skills": {
+      "Confined space ticket": true,
+      "Monthly testing: panels": true,
+      "Monthly testing: pumps / sprinklers": false,
+      "Level 1 / Level 2 portable service (no light test)": true,
+      "Level 1 / Level 2 portable service, including light test": true,
+      "Portable repairs": true,
+      "Hydrant flow test": true,
+      "Sprinkler flow test": true,
+      "Annual detector test": true
+    },
+    "Licences": [{"Name": "Confined space ticket", "Expires": "2027-12-28"}]
+  },
+  {
+    "StaffID": 30,
+    "Skills": {
+      "Confined space ticket": false,
+      "Monthly testing: panels": false,
+      "Monthly testing: pumps / sprinklers": true,
+      "Level 1 / Level 2 portable service (no light test)": false,
+      "Level 1 / Level 2 portable service, including light test": false,
+      "Portable repairs": false,
+      "Hydrant flow test": false,
+      "Sprinkler flow test": true,
+      "Annual detector test": false
+    },
+    "Licences": []
+  },
+  {
+    "StaffID": 31,
+    "Skills": {
+      "Confined space ticket": true,
+      "Monthly testing: panels": true,
+      "Monthly testing: pumps / sprinklers": true,
+      "Level 1 / Level 2 portable service (no light test)": true,
+      "Level 1 / Level 2 portable service, including light test": true,
+      "Portable repairs": true,
+      "Hydrant flow test": true,
+      "Sprinkler flow test": true,
+      "Annual detector test": true
+    },
+    "Licences": [{"Name": "Confined space ticket", "Expires": "2026-12-31"}]
+  },
+  {
+    "StaffID": 32,
+    "Skills": {
+      "Confined space ticket": false,
+      "Monthly testing: panels": true,
+      "Monthly testing: pumps / sprinklers": false,
+      "Level 1 / Level 2 portable service (no light test)": false,
+      "Level 1 / Level 2 portable service, including light test": false,
+      "Portable repairs": false,
+      "Hydrant flow test": false,
+      "Sprinkler flow test": false,
+      "Annual detector test": false
+    },
+    "Licences": []
+  },
+  {
+    "StaffID": 33,
+    "Skills": {
+      "Confined space ticket": false,
+      "Monthly testing: panels": true,
+      "Monthly testing: pumps / sprinklers": false,
+      "Level 1 / Level 2 portable service (no light test)": false,
+      "Level 1 / Level 2 portable service, including light test": false,
+      "Portable repairs": false,
+      "Hydrant flow test": false,
+      "Sprinkler flow test": false,
+      "Annual detector test": false
+    },
+    "Licences": []
+  }
+]

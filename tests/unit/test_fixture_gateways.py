@@ -209,7 +209,14 @@ async def test_a_restart_on_a_later_day_moves_no_visit(
     ledger = Ledger(tmp_path / "data" / "ledger.sqlite3")
 
     def deps() -> Deps:
-        return Deps(factory.get_simpro(), factory.get_forms(), ledger, factory.get_clock(), load_rules())
+        return Deps(
+            factory.get_simpro(),
+            factory.get_forms(),
+            ledger,
+            factory.get_clock(),
+            load_rules(),
+            factory.get_whiteboard(),
+        )
 
     monkeypatch.setattr(factory, "today_in_sydney", lambda: date(2026, 12, 28))
     first = await detect_events(deps())
@@ -243,3 +250,28 @@ def test_factory_gives_the_fixture_readers_in_phase_1() -> None:
     assert now.date() == datetime.now(UTC).astimezone(SYDNEY).date()
     factory.reset_gateways()
     assert factory.get_simpro() is not simpro
+
+
+async def test_fixture_whiteboard_reads_every_technician() -> None:
+    from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard
+
+    rows = await FixtureWhiteboard(FIXTURES, anchor=DAY).list_qualifications()
+    assert rows is not None
+    assert sorted(r.staff_id for r in rows) == list(range(27, 34))
+    for row in rows:
+        assert row.skills and all(isinstance(v, bool) for v in row.skills.values())
+    by_id = {r.staff_id: r for r in rows}
+    assert by_id[27].skills["Monthly testing: pumps / sprinklers"] is True
+    assert by_id[29].skills["Monthly testing: pumps / sprinklers"] is False
+    (licence,) = by_id[31].licences
+    assert licence.name == "Confined space ticket" and licence.expires == DAY + timedelta(days=3)
+
+
+async def test_the_whiteboard_dates_move_with_the_anchor() -> None:
+    from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard
+
+    later = DAY + timedelta(days=10)
+    rows = await FixtureWhiteboard(FIXTURES, anchor=later).list_qualifications()
+    assert rows is not None
+    (licence,) = next(r for r in rows if r.staff_id == 31).licences
+    assert licence.expires == later + timedelta(days=3)

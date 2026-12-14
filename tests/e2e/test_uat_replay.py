@@ -24,6 +24,7 @@ from pydantic import SecretStr
 from redmen_ops.clock import SYDNEY
 from redmen_ops.crews import client_notice, field_notes, scheduling, service_report, visit_watch
 from redmen_ops.deps import Deps, set_deps
+from redmen_ops.gateways.fixture_whiteboard import NoWhiteboard
 from redmen_ops.gateways.mcp_client import ALLOWED_TOOLS, McpReader
 from redmen_ops.gateways.uat_simpro import UatForms, UatSimpro
 from redmen_ops.guardrails.redact import contains_email, contains_phone
@@ -122,6 +123,7 @@ async def the_replay() -> Replay:
             ledger=Ledger(Path(mkdtemp()) / "ledger.sqlite3"),
             clock=clock,
             rules=load_rules(),
+            whiteboard=NoWhiteboard(),
         )
         model = NoModel()
         client_notice.set_runner(model)

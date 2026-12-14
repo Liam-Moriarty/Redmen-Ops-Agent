@@ -20,8 +20,9 @@ from pathlib import Path
 from redmen_ops.clock import SYDNEY, Clock, OffsetClock
 from redmen_ops.gateways.fixture_forms import FixtureForms
 from redmen_ops.gateways.fixture_simpro import HANDED_OVER_FILE, FixtureSimpro
+from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard, NoWhiteboard
 from redmen_ops.gateways.mcp_client import McpReader
-from redmen_ops.gateways.ports import FormsReader, SimproReader
+from redmen_ops.gateways.ports import FormsReader, QualificationsReader, SimproReader
 from redmen_ops.gateways.uat_simpro import UatForms, UatSimpro
 from redmen_ops.settings import Settings, SettingsError, get_settings
 
@@ -95,17 +96,22 @@ def check_source(directory: Path, source: str) -> None:
         (directory / SOURCE_FILE).write_text(f"{source}\n", encoding="utf-8")
 
 
-def _build_uat(settings: Settings) -> tuple[SimproReader, FormsReader, Clock]:
+def _build_uat(settings: Settings) -> tuple[SimproReader, FormsReader, QualificationsReader, Clock]:
     replay_day = settings.replay_day
     if replay_day is None:  # the settings refuse this already; kept so the type is narrowed
         raise SettingsError("REDMEN_OPS_REPLAY_DAY must be a date such as 2024-11-20")
     clock = OffsetClock(state_file=clock_file(), start=made_up_start(replay_day))
     mcp = McpReader(settings.simpro_uat_url, settings.simpro_uat_key, settings.simpro_uat_company)
-    return UatSimpro(mcp, clock, replay_day, settings.uat_max_visits), UatForms(), clock
+    return (
+        UatSimpro(mcp, clock, replay_day, settings.uat_max_visits),
+        UatForms(),
+        NoWhiteboard(),
+        clock,
+    )
 
 
 @lru_cache(maxsize=1)
-def _build() -> tuple[SimproReader, FormsReader, Clock]:
+def _build() -> tuple[SimproReader, FormsReader, QualificationsReader, Clock]:
     settings = get_settings()
     check_source(settings.ledger_path.parent, source_marker(settings))
     if settings.data_source == "simpro_uat":
@@ -120,6 +126,7 @@ def _build() -> tuple[SimproReader, FormsReader, Clock]:
             handed_over=settings.ledger_path.parent / HANDED_OVER_FILE,
         ),
         FixtureForms(settings.fixture_dir, anchor=anchor),
+        FixtureWhiteboard(settings.fixture_dir, anchor=anchor),
         clock,
     )
 
@@ -132,8 +139,12 @@ def get_forms() -> FormsReader:
     return _build()[1]
 
 
-def get_clock() -> Clock:
+def get_whiteboard() -> QualificationsReader:
     return _build()[2]
+
+
+def get_clock() -> Clock:
+    return _build()[3]
 
 
 def reset_gateways() -> None:

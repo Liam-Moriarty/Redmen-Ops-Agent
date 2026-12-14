@@ -99,3 +99,13 @@ def test_the_same_source_starts_again(data: Path, monkeypatch: pytest.MonkeyPatc
     factory.get_simpro()
     use(monkeypatch, UAT)
     assert isinstance(factory.get_simpro(), UatSimpro)
+
+
+async def test_uat_has_no_whiteboard(data: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    use(monkeypatch, UAT)
+    assert await factory.get_whiteboard().list_qualifications() is None
+
+
+async def test_the_fixture_source_has_a_whiteboard(data: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(factory, "today_in_sydney", lambda: date(2026, 12, 28))
+    assert await factory.get_whiteboard().list_qualifications()

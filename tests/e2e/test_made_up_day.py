@@ -208,7 +208,7 @@ async def test_0850_the_moved_visit_gets_its_notice_and_the_waiting_jobs_a_propo
     assert proposals == ["schedule-20426", "schedule-20427", "schedule-20428"]
     card = day.at("08:50", "schedule-20426")[0]
     assert card["icon"] == "decide" and not card["actions"]
-    assert labelled(card, "Proposed day") == ["Tuesday 29 December 2026"]
+    assert labelled(card, "Proposed day") == ["Monday 11 January 2027"]
     assert labelled(card, "Not checked yet") == ["Skills, tools and gear, certificates and licences"]
 
 

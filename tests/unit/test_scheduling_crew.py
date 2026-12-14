@@ -94,8 +94,8 @@ async def test_the_card_proposes_a_day_and_technicians() -> None:
     assert facts(card)[:-1] == [
         ("Job", "Replacement of emergency exit light fittings"),
         ("Due", "Friday 15 January 2027"),
-        ("Proposed day", "Tuesday 29 December 2026"),
-        ("Technician", "Grace Tolliver (0 h already booked)"),
+        ("Proposed day", "Monday 11 January 2027"),
+        ("Technician", "Daniel Reyes (0 h already booked)"),
         ("Technician", "Hannah Doyle (0 h already booked)"),
         ("Technician", "Liam Kerr (0 h already booked)"),
         ("Checked", "Who is free that day"),

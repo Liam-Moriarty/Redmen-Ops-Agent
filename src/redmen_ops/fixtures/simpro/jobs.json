@@ -3,7 +3,7 @@
     "ID": 20417,
     "Type": "Service",
     "Name": "Monthly fire detection and sprinkler test",
-    "Description": "<p>Monthly AS 1851 routine service.</p>",
+    "Description": "<p>Monthly AS 1851 routine service.</p><p>Please phone before arrival so reception can open the plant room.</p>",
     "Notes": "",
     "Customer": {
       "ID": 518,

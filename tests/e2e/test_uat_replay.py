@@ -198,6 +198,31 @@ async def test_no_card_holds_a_contact_detail_or_the_key() -> None:
         assert KEY not in text and "Made Up Street" not in text and "slow to pay" not in text
 
 
+async def test_with_no_whiteboard_list_the_schedule_card_says_skills_were_not_checked() -> None:
+    """A replay has no Whiteboard list: the Scheduling crew falls back to availability only and says so. It
+    never says nobody qualifies because the list is missing. A fresh reader keeps the shared replay as is."""
+    clock = HandClock()
+    deps = Deps(
+        simpro=UatSimpro(
+            McpReader(URL, SecretStr(KEY), 1, transport=FakeMcp(uat_answers)), clock, REPLAY, 10
+        ),
+        forms=UatForms(),
+        ledger=Ledger(Path(mkdtemp()) / "ledger.sqlite3"),
+        clock=clock,
+        rules=load_rules(),
+        whiteboard=NoWhiteboard(),
+    )
+    # the sprinkler test needs a skill; staff answered "Different date" on its client's reply
+    result, made = await run_crew(scheduling.run, "reschedule:417526:2024-11-25", deps, "scheduling")
+    assert result.outcome == "done"
+    (card,) = made
+    assert card["id"] == "schedule-417526" and card["title"] != "Schedule this job by hand"
+    facts = {f["label"]: f["value"] for f in card["facts"]}
+    assert facts["Skills, certificate and licence"] == "not checked (no list)"
+    assert "skills, certificate or licence" not in json.dumps(card)
+    assert facts["Not checked yet"] == "Tools and gear"
+
+
 async def test_no_run_failed_and_only_the_four_reads_were_called() -> None:
     replay = await the_replay()
     assert not [o for t in TIMES for o in replay.outcomes[t] if o[2] not in ("done", "needs_a_person")]

@@ -259,8 +259,18 @@ def call_ahead_card(visit: Visit, line: str) -> None:
     )
 
 
-def waiting_card(visit: Visit, round_: int) -> None:
-    """The notice went out: staff paste the client's reply here, or record an answer given by phone."""
+WAITING_NEXT = "Paste the client's reply when it arrives, or record an answer given by phone."
+WAITING_PHONE_NEXT = "No notice was sent by email. Record the client's answer given by phone."
+
+
+def waiting_card(
+    visit: Visit, round_: int, *, phone_only: bool = False, asked_for: date | None = None
+) -> None:
+    """Staff paste the client's reply here, or record an answer given by phone.
+
+    `phone_only`: no notice went out by email (no email on file, or staff marked it not needed), so there
+    is no reply to paste: only the two phone answers. `asked_for`: the round is for a date the client asked
+    for, not booked yet."""
     sid = visit.schedule.id
     reply_field = {
         "key": "reply",
@@ -269,6 +279,8 @@ def waiting_card(visit: Visit, round_: int) -> None:
         "required": True,
         "hint": "Paste the reply. Remove email addresses and phone numbers first.",
     }
+    replied = {"decision": "replied", "label": "Client replied", "input": "fields", "fields": [reply_field]}
+    asked = [_fact("Date the client asked for", format_day(asked_for))] if asked_for is not None else []
     _post(
         title=f"Waiting for the client: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"waiting-{sid}-{round_}",
@@ -276,10 +288,11 @@ def waiting_card(visit: Visit, round_: int) -> None:
         facts=[
             *visit_facts(visit, _rules()),
             _fact("Notice", f"Notice {round_}"),
-            _fact("Next", "Paste the client's reply when it arrives, or record an answer given by phone."),
+            *asked,
+            _fact("Next", WAITING_PHONE_NEXT if phone_only else WAITING_NEXT),
         ],
         actions=[
-            {"decision": "replied", "label": "Client replied", "input": "fields", "fields": [reply_field]},
+            *([] if phone_only else [replied]),
             {"decision": "approved_by_phone", "label": "Approved by phone"},
             {"decision": "declined_by_phone", "label": "Declined by phone", "input": "note"},
         ],

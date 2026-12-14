@@ -99,9 +99,10 @@ def post_revision(
     round_: int = 1,
 ) -> CrewResult:
     """Save the reviewed text as a new waiting draft of the same notice round, and post it under the same
-    card id."""
+    card id. A visit notice keeps the day it names (the visit's day, as the review's facts give it)."""
+    day = visit.visit_day if kind is DraftKind.VISIT_NOTICE else None
     deps.ledger.save_draft(
-        visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems, round_
+        visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems, round_, day=day
     )
     applied = outcome.staff_note_applied is True
     note_fact = (
@@ -167,11 +168,12 @@ async def answer_draft(
     log: logging.Logger,
     label: str,
     after_good: AfterGood | None = None,
+    after_not_needed: AfterGood | None = None,
 ) -> CrewResult:
     """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered.
 
     `next_text` may depend on the visit. `after_good` runs once the draft is marked good and the visit is
-    known."""
+    known; `after_not_needed` once it is closed as not needed and the visit is known."""
     visit: Visit | None = None
     try:
         deps = get_deps()
@@ -196,6 +198,8 @@ async def answer_draft(
             deps.ledger.set_draft_status(draft.id, "not_needed", who)
             if visit is not None:
                 closed_card(visit, kind, "Not needed", "Why", cleaned_note(d) or "No reason given")
+                if after_not_needed is not None:
+                    after_not_needed(deps, visit, draft)
             return CrewResult("done", "Closed as not needed.")
         return await revise_draft(d, deps, draft, kind, visit, plan=plan, runner=runner.current, log=log)
     except Exception as error:

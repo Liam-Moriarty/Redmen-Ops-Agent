@@ -229,8 +229,12 @@ async def test_a_client_with_no_email_gets_no_draft_and_staff_are_told() -> None
     deps = deps_at("08:45")
     result, cards = await run("48224:visit_notice", deps)
     assert result.outcome == "done" and "no email address on file" in result.why
-    (card,) = cards
+    card, waiting = cards
     assert card["id"] == "no-email-48224" and card["icon"] == "decide" and card["actions"] == []
+    # no notice can go out, but approval is open: staff record the client's answer by phone
+    assert waiting["id"] == "waiting-48224-1"
+    assert [a["decision"] for a in waiting["actions"]] == ["approved_by_phone", "declined_by_phone"]
+    assert deps.ledger.get_approval(48224) == "waiting"
     assert card["title"] == "No email on file: Bayview Medical Centre - 2 Bayview Terrace, Thu 14 Jan"
     shown = facts_of(card)
     assert shown["Email"] == "Visit notice"
@@ -330,7 +334,7 @@ async def test_not_needed_closes_it_with_the_cleaned_reason() -> None:
     draft = deps.ledger.latest_draft(48217, "visit_notice")
     assert draft is not None and draft.status == "not_needed"
     assert result.outcome == "done" and result.why == "Closed as not needed."
-    c = cards[-1]
+    c = cards[0]
     assert c["id"] == "visit_notice-48217" and c["files"] == [] and c["actions"] == []
     assert c["title"].startswith("Not needed: Visit notice: ")
     assert "0400" not in facts_of(c)["Why"] and facts_of(c)["Why"].startswith("Client rang")
@@ -342,7 +346,7 @@ async def test_not_needed_with_no_note_says_so() -> None:
     _, cards = await run_decision(
         client_notice.on_decision, decision("48217:visit_notice", "not_needed"), deps
     )
-    assert facts_of(cards[-1])["Why"] == "No reason given"
+    assert facts_of(cards[0])["Why"] == "No reason given"
 
 
 async def test_needs_changes_runs_the_review_with_the_staff_note() -> None:
@@ -763,12 +767,16 @@ async def test_marking_the_notice_sent_posts_the_waiting_card() -> None:
     assert deps.ledger.get_approval(48217) == "waiting"
 
 
-async def test_needs_changes_and_not_needed_post_no_waiting_card() -> None:
+async def test_a_notice_marked_not_needed_still_lets_staff_record_the_answer_by_phone() -> None:
     deps = deps_at("08:45")
     await draft_notice(deps)
-    _, cards, _ = await answer(deps, press("visit_notice-48217", "not_needed", note="x"))
-    assert [c["id"] for c in cards] == ["visit_notice-48217"]
-    assert deps.ledger.get_approval(48217) is None
+    _, cards, _ = await answer(deps, press("visit_notice-48217", "not_needed", note="phoned instead"))
+    assert [c["id"] for c in cards] == ["visit_notice-48217", "waiting-48217-1"]
+    assert [a["decision"] for a in cards[1]["actions"]] == ["approved_by_phone", "declined_by_phone"]
+    assert deps.ledger.get_approval(48217) == "waiting"
+    result, approved, _ = await answer(deps, press("waiting-48217-1", "approved_by_phone"))
+    assert result.outcome == "done" and [c["id"] for c in approved] == ["approved-48217"]
+    assert deps.ledger.get_approval(48217) == "approved"
 
 
 async def test_pasted_reply_is_redacted_saved_and_read() -> None:
@@ -811,7 +819,7 @@ async def test_a_blank_reply_is_refused() -> None:
             {"new_date": "2027-01-20"},
             "waiting",
             2,
-            [],
+            ["waiting-48217-2"],
             [("scheduling", "reschedule:20421:2027-01-20")],
         ),
         ("more_notice", None, "waiting", 2, ["visit_notice-48217"], []),
@@ -994,15 +1002,46 @@ async def test_client_asked_move_gets_a_new_notice_not_visit_moved() -> None:
     assert later.ledger.latest_draft(48217, "visit_moved") is None
 
 
+def notice_sent_for(deps: Deps, sid: int, day: date, round_: int = 1) -> None:
+    """A visit notice for `day`, marked as sent by staff (the made-up records cannot move a visit twice)."""
+    draft_id = deps.ledger.save_draft(sid, "visit_notice", "earlier notice", True, [], round_, day=day)
+    deps.ledger.set_draft_status(draft_id, "good", "Jane Doe")
+
+
 async def test_redmen_move_after_approval_gets_visit_moved_and_keeps_approval() -> None:
     later = await moved_later()
-    await notice_sent(later)
-    await replied(later)
-    await answer(later, press("reply-48217-1", "approved"))
+    notice_sent_for(later, 48217, date(2027, 1, 6))  # the client was told Wednesday 6 January
+    later.ledger.set_approval(48217, "approved", "Jane Doe")
     result, cards = await run("48217:visit_moved:2027-01-11", later)
     assert result.outcome == "needs_a_person" and [c["id"] for c in cards] == ["visit_moved-48217"]
+    assert "Wednesday 6 January 2027" in text_of(cards[0])
     assert later.ledger.get_approval(48217) == "approved"
     assert later.ledger.current_round(48217) == 1
+
+
+async def test_a_notice_that_already_names_the_new_day_needs_no_visit_moved_email() -> None:
+    later = await moved_later()  # first seen on 28 December, now on 11 January
+    await notice_sent(later)  # the notice drafted after the move names 11 January
+    result, cards = await run("48217:visit_moved:2027-01-11", later)
+    assert result.outcome == "done" and cards == [] and result.why == "The visit day did not change."
+
+
+async def test_a_redmen_move_after_a_client_asked_move_starts_from_the_clients_day() -> None:
+    # the client asked for Wednesday 6 January; its round-2 notice was sent; then Redmen moved the visit
+    later = await moved_later()
+    notice_sent_for(later, 48217, date(2026, 12, 28))
+    later.ledger.start_round(48217, "new_date")
+    notice_sent_for(later, 48217, date(2027, 1, 6), round_=2)
+    later.ledger.set_approval(48217, "approved", "Jane Doe")
+    result, cards = await run("48217:visit_moved:2027-01-11", later)
+    assert result.outcome == "needs_a_person", result.why
+    (card,) = cards
+    assert card["id"] == "visit_moved-48217" and card["actions"]
+    text = text_of(card)
+    assert "Wednesday 6 January 2027" in text and "Monday 11 January 2027" in text
+    assert "28 December" not in text
+    moved = later.ledger.latest_draft(48217, "visit_moved")
+    assert moved is not None and moved.passed  # the checklist checks the same, right, old day
 
 
 async def test_urgent_job_needs_no_approval_and_gets_on_the_way() -> None:
@@ -1251,3 +1290,135 @@ async def test_the_look_skips_a_no_approval_item_already_claimed() -> None:
     finally:
         set_deps(None)
     assert "48223:no_approval" not in {i["job"] for i in items}
+
+
+# ---- final fix pass: staff can always record the client's answer while approval is open (ruling 11) ----
+
+PHONE_ONLY = ["approved_by_phone", "declined_by_phone"]
+EVERY_BUTTON = ["replied", "approved_by_phone", "declined_by_phone"]
+
+
+def buttons(card: dict[str, Any]) -> list[str]:
+    return [a["decision"] for a in card["actions"]]
+
+
+async def test_no_email_posts_one_phone_only_waiting_card_and_a_phone_answer_approves() -> None:
+    deps = deps_at("08:45")
+    await run("48224:visit_notice", deps)
+    again, more = await run("48224:visit_notice", deps)  # staff asked again: no second waiting card
+    assert again.outcome == "done" and more == []
+    result, cards, _ = await answer(deps, press("waiting-48224-1", "approved_by_phone"))
+    assert result.outcome == "done" and [c["id"] for c in cards] == ["approved-48224"]
+    assert deps.ledger.get_approval(48224) == "approved"
+    late, none = await run("48224:visit_notice", deps)  # an answer given is never undone
+    assert late.outcome == "done" and none == [] and deps.ledger.get_approval(48224) == "approved"
+
+
+async def test_no_email_then_declined_by_phone_drafts_the_email_to_the_kam_and_the_cea() -> None:
+    deps = deps_at("08:45")
+    await run("48224:visit_notice", deps)
+    d = press("waiting-48224-1", "declined_by_phone", note="Client has closed the practice")
+    result, cards, _ = await answer(deps, d)
+    assert result.outcome == "needs_a_person" and [c["id"] for c in cards] == ["declined-48224"]
+    assert deps.ledger.get_approval(48224) == "declined"
+
+
+async def test_a_full_waiting_card_follows_once_the_notice_goes_out_after_all() -> None:
+    deps = deps_at("08:45")
+    await run("48224:visit_notice", deps)  # no email: phone-only card
+    deps.ledger.save_draft(48224, "visit_notice", "Hello", True, [], day=date(2027, 1, 14))  # email added
+    result, cards, _ = await answer(deps, press("visit_notice-48224", "good"))
+    assert result.outcome == "done"
+    assert [c["id"] for c in cards] == ["visit_notice-48224", "waiting-48224-1"]
+    assert buttons(cards[1]) == EVERY_BUTTON
+
+
+async def test_a_different_date_posts_the_new_rounds_waiting_card_at_once() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "Could you come on the 20th of January?", "new_date")
+    result, cards, _ = await answer(
+        deps, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-20"})
+    )
+    assert result.outcome == "done"
+    (waiting,) = cards
+    assert waiting["id"] == "waiting-48217-2" and buttons(waiting) == EVERY_BUTTON
+    assert facts_of(waiting)["Date the client asked for"] == "Wednesday 20 January 2027"
+    # the client confirms by phone before anything is moved in Simpro
+    ok, approved, _ = await answer(deps, press("waiting-48217-2", "approved_by_phone"))
+    assert ok.outcome == "done" and [c["id"] for c in approved] == ["approved-48217"]
+    assert deps.ledger.get_approval(48217) == "approved"
+
+
+async def test_the_new_dates_notice_marked_sent_posts_no_second_waiting_card() -> None:
+    later = await moved_later()
+    await notice_sent(later)
+    await replied(later, "Could you come on the 11th of January instead?", "new_date")
+    _, first, _ = await answer(later, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-11"}))
+    assert [c["id"] for c in first] == ["waiting-48217-2"]
+    await run("48217:visit_moved:2027-01-11", later)
+    result, cards, _ = await answer(later, press("visit_notice-48217", "good"))
+    assert result.outcome == "done" and [c["id"] for c in cards] == ["visit_notice-48217"]
+
+
+async def test_a_round_two_notice_marked_not_needed_posts_its_phone_only_waiting_card() -> None:
+    deps = deps_at("08:45")
+    await round_two_notice(deps)
+    result, cards, _ = await answer(deps, press("visit_notice-48217", "not_needed", note="phoned"))
+    assert result.outcome == "done"
+    assert [c["id"] for c in cards] == ["visit_notice-48217", "waiting-48217-2"]
+    assert buttons(cards[1]) == PHONE_ONLY
+    ok, _, _ = await answer(deps, press("waiting-48217-2", "approved_by_phone"))
+    assert ok.outcome == "done" and deps.ledger.get_approval(48217) == "approved"
+
+
+async def test_an_ask_why_email_marked_not_needed_posts_a_waiting_card() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "No.", "not_approved")
+    await answer(deps, press("reply-48217-1", "ask_why"))
+    result, cards, _ = await answer(deps, press("ask_why-48217", "not_needed", note="phoned them"))
+    assert result.outcome == "done"
+    assert [c["id"] for c in cards] == ["ask_why-48217", "waiting-48217-1"]
+    assert buttons(cards[1]) == EVERY_BUTTON
+    ok, _, _ = await answer(deps, press("waiting-48217-1", "declined_by_phone", note="Not wanted"))
+    assert ok.outcome == "needs_a_person" and deps.ledger.get_approval(48217) == "declined"
+
+
+async def test_an_urgent_notice_marked_not_needed_posts_no_waiting_card() -> None:
+    deps = deps_at("08:45")
+    await run("48219:visit_notice", deps)
+    _, cards, _ = await answer(deps, press("visit_notice-48219", "not_needed"))
+    assert [c["id"] for c in cards] == ["visit_notice-48219"]
+    assert deps.ledger.get_approval(48219) == "approved"
+
+
+async def test_more_notice_leaves_no_half_started_round_when_the_save_fails() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "More notice please.", "more_notice")
+    deps.ledger._conn.execute(
+        "CREATE TRIGGER no_drafts BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+    )
+    failed, _, _ = await answer(deps, press("reply-48217-1", "more_notice"))
+    assert failed.outcome == "failed"
+    assert deps.ledger.current_round(48217) == 1 and not deps.ledger.reply_answered(48217, 1)
+    assert deps.ledger.latest_draft(48217, "visit_notice", 2) is None
+    deps.ledger._conn.execute("DROP TRIGGER no_drafts")
+    again, _, _ = await answer(deps, press("reply-48217-1", "more_notice"))
+    assert again.outcome == "needs_a_person" and deps.ledger.current_round(48217) == 2
+    new = deps.ledger.latest_draft(48217, "visit_notice", 2)
+    assert new is not None and new.day == date(2027, 1, 11)
+
+
+@pytest.mark.parametrize(
+    ("button", "fields"), [("more_notice", None), ("new_date", {"new_date": "2027-01-20"})]
+)
+async def test_a_new_round_can_be_warned_about_again(button: str, fields: dict[str, str] | None) -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    deps.ledger.claim(48217, "no_approval")  # staff were warned about the first notice
+    await replied(deps, "Not that day, please.", "new_date")
+    result, _, _ = await answer(deps, press("reply-48217-1", button, fields=fields))
+    assert result.outcome in ("done", "needs_a_person"), result.why
+    assert not deps.ledger.is_claimed(48217, "no_approval")

@@ -426,9 +426,13 @@ async def test_pressing_each_button_once() -> None:
         client_notice.on_decision, decision(other, "not_needed", note="client already told"), deps
     )
     assert result.outcome == "done"
-    assert cards[-1]["icon"] == "done" and labelled(cards[-1], "Why") == ["client already told"]
+    assert cards[0]["icon"] == "done" and labelled(cards[0], "Why") == ["client already told"]
     closed = day.ledger.latest_draft(sid, "visit_notice")
     assert closed is not None and closed.status == "not_needed"
+    # approval stays open: the visit waits, and staff record the client's answer by phone
+    assert cards[-1]["id"] == f"waiting-{sid}-1"
+    assert [a["decision"] for a in cards[-1]["actions"]] == ["approved_by_phone", "declined_by_phone"]
+    assert day.ledger.get_approval(sid) == "waiting"
 
     # The visit is finished on check-48216: a report is drafted that says what was not recorded
     result, cards = await run_decision(
@@ -652,6 +656,11 @@ async def test_loop_a_notice_for_every_visit_and_staff_wait_for_the_client() -> 
         for sid in (48213, 48214, 48215, 48216, 48217, 48218, 48219, 48220, 48222, 48223)
     ]
     assert "no-email-48221" in first and "no-email-48224" in first  # edge case 7: no email on file
+    # no notice can go out to them, but each visit waits for the client: staff record the answer by phone
+    for sid in (48221, 48224):
+        (phone,) = [c for c in story.looks["2026-12-21 09:00"] if c["id"] == f"waiting-{sid}-1"]
+        assert [a["decision"] for a in phone["actions"]] == ["approved_by_phone", "declined_by_phone"]
+        assert story.ledger.get_approval(sid) == "waiting"
     for sid in (48213, 48215, 48216, 48217, 48220, 48223):
         (sent, waiting) = story.cards_of(f"sent {sid}")
         assert sent["id"] == f"visit_notice-{sid}" and sent["icon"] == "done"
@@ -718,7 +727,9 @@ async def test_loop_a_different_date_gives_a_proposal_then_a_new_notice_not_a_mo
     (reading,) = story.cards_of("other day pasted")
     assert labelled(reading, "Date asked for") == ["Monday 11 January 2027"]
     result, cards, asked = story.presses["other day"]
-    assert result.outcome == "done" and cards == []
+    # the new round's waiting card comes at once, so a phone answer can be recorded before any move
+    assert result.outcome == "done" and ids(cards) == ["waiting-48217-2"]
+    assert labelled(cards[0], "Date the client asked for") == ["Monday 11 January 2027"]
     assert asked == [
         {
             "crew": "scheduling",
@@ -729,13 +740,17 @@ async def test_loop_a_different_date_gives_a_proposal_then_a_new_notice_not_a_mo
     (proposal,) = story.looks["reschedule"]
     assert proposal["id"] == "schedule-20421"
     assert labelled(proposal, "For a new date the client asked for") == ["Monday 11 January 2027"]
+    # the job was due on 31 December: the search runs from the date asked for, and the card says so
+    assert labelled(proposal, "Proposed day") == ["Monday 11 January 2027"]
+    assert labelled(proposal, "Check") == ["The date asked for is after the due date"]
     # once the visit is moved in Simpro, the next look drafts a new notice for the new day, in round 2
     moved = [c for c in story.looks["2026-12-28 07:55"] if c["id"] == "visit_notice-48217"]
     assert len(moved) == 1 and "Monday 11 January 2027" in text_of(moved[0])
     assert not [c for c in story.all_cards() if c["id"] == "visit_moved-48217"]
     latest = story.ledger.latest_draft(48217, "visit_notice")
     assert latest is not None and latest.round == 2
-    assert ids(story.cards_of("sent new day 48217")) == ["visit_notice-48217", "waiting-48217-2"]
+    # its waiting card came with the "Different date" answer
+    assert ids(story.cards_of("sent new day 48217")) == ["visit_notice-48217"]
 
 
 async def test_loop_more_notice_gives_a_new_notice_for_the_same_day() -> None:
@@ -754,7 +769,8 @@ async def test_loop_no_reply_gives_one_warning_two_working_days_before() -> None
     story = await the_story()
     # Thursday 24 December: the visits of 28 December the client has not approved
     warned = sorted(i for i in ids(story.looks["2026-12-24 07:00"]) if i.startswith("no-approval-"))
-    assert warned == ["no-approval-48217", "no-approval-48220"]
+    # 48221 had no email on file: no notice, but it still waits for the client's answer by phone
+    assert warned == ["no-approval-48217", "no-approval-48220", "no-approval-48221"]
     # Friday 8 January: 48223 (Tuesday 12 January) was never answered
     (card,) = [c for c in story.looks["2027-01-08 07:00"] if c["id"] == "no-approval-48223"]
     assert card["title"].startswith("No approval yet: ") and "does not go ahead" in " ".join(

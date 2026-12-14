@@ -429,6 +429,22 @@ async def test_the_waiting_card_has_the_round_in_its_id_and_one_fields_button() 
     assert card["actions"][2]["input"] == "note" and "input" not in card["actions"][1]
 
 
+async def test_a_phone_only_waiting_card_offers_only_the_phone_answers() -> None:
+    visit = await visit_at(48213)
+    (card,) = posted(lambda: cards.waiting_card(visit, 1, phone_only=True))
+    assert card["id"] == "waiting-48213-1" and card["icon"] == "decide"
+    assert [a["decision"] for a in card["actions"]] == ["approved_by_phone", "declined_by_phone"]
+    assert shown(card)["Next"] == cards.WAITING_PHONE_NEXT
+    assert not [a for a in card["actions"] if a.get("input") == "fields"]
+
+
+async def test_a_waiting_card_for_a_date_the_client_asked_for_says_so() -> None:
+    visit = await visit_at(48213)
+    (card,) = posted(lambda: cards.waiting_card(visit, 2, asked_for=date(2027, 1, 20)))
+    assert shown(card)["Date the client asked for"] == "Wednesday 20 January 2027"
+    assert len(card["actions"]) == 3
+
+
 async def test_the_reading_card_has_the_outcome_buttons_and_the_redacted_reply() -> None:
     visit = await visit_at(48213)
     reading = ReplyReading(Outcome.NEW_DATE, "Call tom@example.com on 0400 555 027", date(2027, 2, 3))

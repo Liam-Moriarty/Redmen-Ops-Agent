@@ -46,6 +46,8 @@ _TITLES = {
     DraftKind.NO_LONGER_ON_THE_WAY: '"No longer on the way" email to approve',
     DraftKind.VISIT_MOVED: '"Visit moved" email to approve',
     DraftKind.SERVICE_REPORT: "Service report to approve",
+    DraftKind.ASK_WHY: '"Why was the visit not approved" email to approve',
+    DraftKind.DECLINED: "Email to the KAM and the CEA to approve",
 }
 _FILE_STEMS = {
     DraftKind.VISIT_NOTICE: "visit-notice",
@@ -53,6 +55,8 @@ _FILE_STEMS = {
     DraftKind.NO_LONGER_ON_THE_WAY: "no-longer-on-the-way",
     DraftKind.VISIT_MOVED: "visit-moved",
     DraftKind.SERVICE_REPORT: "service-report",
+    DraftKind.ASK_WHY: "ask-why",
+    DraftKind.DECLINED: "declined",
 }
 
 

@@ -8,9 +8,11 @@ from collections.abc import Callable
 from redmen_ops.drafting.common_rules import LINK, PRICE, SIGN_OFF, SYSTEM, old_header_problems
 from redmen_ops.guardrails.redact import contains_email, contains_phone, plain_text
 
-__all__ = ["MAX_CHARS", "RULES", "SIGN_OFF", "check_notice"]
+__all__ = ["DECLINED_TO", "MAX_CHARS", "RULES", "SIGN_OFF", "check_notice"]
 
 MAX_CHARS = 1800
+DECLINED_TO = "The KAM and the CEA (staff add the addresses)"
+_NO_TECHNICIAN_KINDS = ("ask_why", "declined")
 
 _CLOCK = re.compile(
     r"\b\d{1,2}[:.]\d{2}\b"
@@ -39,7 +41,12 @@ Rule = Callable[[str, Facts], list[str]]
 def _to_and_subject(text: str, facts: Facts) -> list[str]:
     lines = text.split("\n")
     problems = []
-    if lines[0] != f"To: [{facts['contact_name']}, {facts['site_name']}]":
+    expected = (
+        f"To: {DECLINED_TO}"
+        if facts.get("kind") == "declined"
+        else f"To: [{facts['contact_name']}, {facts['site_name']}]"
+    )
+    if lines[0] != expected:
         problems.append("The To line was changed.")
     if len(lines) < 2 or not lines[1].startswith("Subject:"):
         problems.append("The subject line is missing.")
@@ -81,13 +88,17 @@ def _system_wording(text: str, facts: Facts) -> list[str]:
 
 def _facts_known(text: str, facts: Facts) -> list[str]:
     """An empty fact would make every "is it in the text" check pass, so it is a problem itself."""
+    kind = facts.get("kind")
     needed = [
-        ("technician_name", "The technician's name is not known."),
         ("contact_name", "The contact's name is not known."),
         ("site_name", "The site name is not known."),
         ("visit_day", "The visit day is not known."),
     ]
-    if facts.get("kind") == "visit_moved":
+    if kind not in _NO_TECHNICIAN_KINDS:
+        needed.insert(0, ("technician_name", "The technician's name is not known."))
+    if kind == "declined":
+        needed.append(("job_number", "The job number is not known."))
+    if kind == "visit_moved":
         needed += [("old_day", "The old day is not known."), ("new_day", "The new day is not known.")]
     return [sentence for key, sentence in needed if not facts.get(key)]
 
@@ -95,13 +106,15 @@ def _facts_known(text: str, facts: Facts) -> list[str]:
 def _technician_and_days(text: str, facts: Facts) -> list[str]:
     problems = []
     name = facts.get("technician_name", "")
-    if name and name not in text:
-        problems.append("The technician's name is missing.")
     kind = facts.get("kind", "")
+    if name and kind not in _NO_TECHNICIAN_KINDS and name not in text:
+        problems.append("The technician's name is missing.")
     if kind == "visit_moved":
         needed = [("old day", facts.get("old_day", "")), ("new day", facts.get("new_day", ""))]
-    elif kind == "visit_notice":
+    elif kind in ("visit_notice", "ask_why", "declined"):
         needed = [("visit day", facts.get("visit_day", ""))]
+        if kind == "declined":
+            needed.append(("job number", facts.get("job_number", "")))
     else:
         needed = []
     for label, value in needed:

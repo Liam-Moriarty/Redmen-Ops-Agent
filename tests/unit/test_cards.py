@@ -128,9 +128,12 @@ async def test_the_file_names_and_titles_of_every_kind() -> None:
         "no-longer-on-the-way-48213.txt",
         "visit-moved-48213.txt",
         "service-report-48213.txt",
+        "ask-why-48213.txt",
+        "declined-48213.txt",
     ]
     assert out.cards[1]["title"].startswith('"On the way" email to approve: ')
     assert out.cards[4]["title"].startswith("Service report to approve: ")
+    assert out.cards[6]["title"].startswith("Email to the KAM and the CEA to approve: ")
 
 
 def test_no_button_asks_for_an_approval_that_writes() -> None:

@@ -282,3 +282,25 @@ async def test_an_empty_fact_is_a_problem(key: str, sentence: str) -> None:
 async def test_an_empty_moved_day_is_a_problem(key: str, sentence: str) -> None:
     text, facts = await _moved()
     assert sentence in check_notice(text, {**facts, key: ""})
+
+
+async def test_the_declined_email_must_hold_the_job_number() -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason="Not needed.")
+    facts = notice_facts(DraftKind.DECLINED, visit, reason="Not needed.")
+    assert not check_notice(text, facts)
+    assert "The job number is missing." in check_notice(text.replace(str(visit.job.id), "x"), facts)
+
+
+async def test_the_declined_to_line_must_be_untouched() -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES)
+    changed = text.replace("The KAM and the CEA (staff add the addresses)", "Someone else")
+    assert "The To line was changed." in check_notice(changed, notice_facts(DraftKind.DECLINED, visit))
+
+
+@pytest.mark.parametrize("extra", ["We will be there at 9:00.", "We guarantee a visit.", "It costs $50."])
+async def test_the_why_email_keeps_the_clock_promise_and_price_rules(extra: str) -> None:
+    visit = await visit_at(48213)
+    text = _with(first_draft(DraftKind.ASK_WHY, visit, RULES), extra)
+    assert check_notice(text, notice_facts(DraftKind.ASK_WHY, visit))

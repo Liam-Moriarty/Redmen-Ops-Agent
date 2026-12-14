@@ -26,6 +26,8 @@ class DraftKind(StrEnum):
     NO_LONGER_ON_THE_WAY = "no_longer_on_the_way"
     VISIT_MOVED = "visit_moved"
     SERVICE_REPORT = "service_report"
+    ASK_WHY = "ask_why"
+    DECLINED = "declined"
 
 
 # A visit that was already booked when Redmen Ops was connected: it gets its visit notice under this name,

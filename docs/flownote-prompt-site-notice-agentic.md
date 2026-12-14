@@ -10,17 +10,6 @@ Paste everything below the line into FlowNote.
 
 Draw a new flowchart titled "SITE VISIT NOTICE WITH REDMEN OPS" (subtitle: "Proposed Agentic Workflow Chart as of December 2026", Designed By: Fernando Ordiales). Use the same style as the "OSA SITE VISIT NOTICE" chart: green rounded box for START / END, blue diamond for a decision, green "Yes" arrows, red "No" arrows, and a "SEE NOTE nn" under every step. Actions come in two colours: **pink parallelogram for an action by an agent** (Redmen Ops or a crew) and **light yellow parallelogram for an action by staff or the technician**. Put both in the legend. Keep it top to bottom. The chart is for readers who are not technical but know the Hub, Hub Buddy, Captains and crews.
 
-Add a "WHO'S WHO" panel beside the chart:
-- **The Hub:** Redadair's work app. Staff chat with the agents there, and every draft or question from an agent arrives as a card with buttons.
-- **Hub Buddy:** the Hub's general helper. Staff can ask Buddy about any job; Buddy passes the question to Redmen Ops.
-- **Redmen Ops (Captain):** the one agent for site visits that staff talk to. It hands each job to its crews and puts their work in front of staff.
-- **Scheduling Crew:** picks a technician and a day for a new job and checks the pick.
-- **Client Notice Crew:** drafts every email to the client, reads the replies and the job notes.
-- **Visit Watch Crew:** watches each job in Simpro and spots when the technician's status changes.
-- **Job Board Crew:** keeps the job board: one card with every job's progress, plus a list of jobs still to schedule each morning at 07:00.
-- **Staff (Human in the Loop):** decide, book and lock jobs in Simpro, and send every email. Nothing reaches a client without staff.
-- Ground rules: the agents only read Simpro (they never book, lock or change anything in it); the agents only draft (they never send an email).
-
 Naming rules:
 - Never write "Agent" in a step. Every automated step names who does it: **Redmen Ops (Captain)** or one of its crews.
 - Steps done by staff say **"Staff (Human in the Loop):"**. Steps done by the technician say **"Technician:"**.

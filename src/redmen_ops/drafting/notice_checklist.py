@@ -157,8 +157,21 @@ CONTENT_RULES: tuple[Rule, ...] = (
 RULES: tuple[Rule, ...] = EXACT_RULES + CONTENT_RULES
 
 
+# The declined email quotes the client's own words, so these rules do not read the quoted line.
+_QUOTE_EXEMPT: tuple[Rule, ...] = (_clock_time, _price, _promise, _link, _question)
+_REASON_LINE = "Reason given by the client:"
+
+
+def _without_reason(plain: str) -> str:
+    return "\n".join(line for line in plain.split("\n") if not line.startswith(_REASON_LINE))
+
+
 def check_notice(text: str, facts: Facts) -> list[str]:
     """Problems in plain words; an empty list means the draft passes."""
     plain = plain_text(text)
+    declined = facts.get("kind") == "declined"
     problems = [p for rule in EXACT_RULES for p in rule(text, facts)]
-    return problems + [p for rule in CONTENT_RULES for p in rule(plain, facts)]
+    for rule in CONTENT_RULES:
+        seen = _without_reason(plain) if declined and rule in _QUOTE_EXEMPT else plain
+        problems += rule(seen, facts)
+    return problems

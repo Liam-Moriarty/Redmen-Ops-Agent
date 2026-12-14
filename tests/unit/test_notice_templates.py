@@ -165,3 +165,12 @@ async def test_a_contact_detail_in_the_reason_never_reaches_the_draft() -> None:
     assert "0400" not in text
     assert "tom@x.example" not in text
     assert not check_notice(text, notice_facts(DraftKind.DECLINED, visit, reason=reason))
+
+
+async def test_a_long_reason_is_cut_and_a_multi_line_reason_is_one_line() -> None:
+    visit = await visit_at(48213)
+    long = first_draft(DraftKind.DECLINED, visit, RULES, reason="a" * 700)
+    assert "a" * 600 in long
+    assert "a" * 601 not in long
+    multi = first_draft(DraftKind.DECLINED, visit, RULES, reason="Line one.\n\n  Line two.\nLine three.")
+    assert 'Reason given by the client: "Line one. Line two. Line three."' in multi

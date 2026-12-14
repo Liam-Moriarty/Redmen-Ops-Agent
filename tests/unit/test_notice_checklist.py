@@ -304,3 +304,18 @@ async def test_the_why_email_keeps_the_clock_promise_and_price_rules(extra: str)
     visit = await visit_at(48213)
     text = _with(first_draft(DraftKind.ASK_WHY, visit, RULES), extra)
     assert check_notice(text, notice_facts(DraftKind.ASK_WHY, visit))
+
+
+@pytest.mark.parametrize("reason", ["Why do you need this?", "we close at 5pm", "it costs too much, $50"])
+async def test_the_declined_email_may_quote_any_reason_as_given(reason: str) -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason=reason)
+    assert reason in text
+    assert not check_notice(text, notice_facts(DraftKind.DECLINED, visit, reason=reason))
+
+
+@pytest.mark.parametrize("extra", ["We start at 9:00.", "It costs $50.", "We guarantee it."])
+async def test_the_declined_email_still_checks_the_text_outside_the_quote(extra: str) -> None:
+    visit = await visit_at(48213)
+    text = _with(first_draft(DraftKind.DECLINED, visit, RULES, reason="Not needed."), extra)
+    assert check_notice(text, notice_facts(DraftKind.DECLINED, visit, reason="Not needed."))

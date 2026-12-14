@@ -140,3 +140,27 @@ def test_notice_rules_have_reply_and_warning_values() -> None:
     notice = load_rules().notice
     assert notice.reply_max_chars == 4000
     assert notice.approval_warning_days == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("Default panel settings check", "general"),  # "fault" inside "default" is not the word fault
+        ("Alarmist signage review", "general"),  # "alarm" inside another word is not the word alarm
+        ("Sprinklered building walk-through", "general"),
+        ("Panel fault", "repair"),
+        ("Faults on level 2", "repair"),  # a plural is the same word
+        ("Call-out to the pump room", "repair"),
+        ("Call out to the pump room", "repair"),
+        ("Urgent call  out", "repair"),  # spaces between the words do not matter
+        ("Fire trip at reception", "repair"),
+        ("Monthly alarm test", "fire_detection_test"),
+        ("Sprinklers: monthly test", "sprinkler_test"),
+    ],
+)
+async def test_keywords_match_whole_words_only(name: str, kind: str) -> None:
+    deps = deps_at("10:30")
+    job = await deps.simpro.get_job(20418)
+    assert job is not None
+    plain = job.model_copy(update={"name": name, "tags": []})
+    assert deps.rules.job_kind_of(plain) == kind

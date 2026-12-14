@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
 from datetime import time
@@ -12,6 +13,13 @@ from redmen_ops.domain.simpro_models import Job
 
 RULES_FILE = Path(__file__).with_name("rules.v1.toml")
 _FALLBACK = "general"
+
+
+def _keyword_pattern(word: str) -> re.Pattern[str]:
+    """A keyword as a whole word (a plural "s" allowed; any spaces between its words), case-blind:
+    "fault" matches "Panel faults" but never "default"."""
+    body = r"\s+".join(re.escape(part) for part in word.lower().split())
+    return re.compile(rf"(?<![a-z0-9]){body}s?(?![a-z0-9])")
 
 
 @dataclass(frozen=True)
@@ -68,7 +76,7 @@ class Rules:
         return [
             name
             for name, kind in self.job_kinds.items()
-            if any(word.lower() in text for word in kind.keywords)
+            if any(_keyword_pattern(word).search(text) for word in kind.keywords if word.strip())
         ]
 
     def job_kind_of(self, job: Job) -> str:

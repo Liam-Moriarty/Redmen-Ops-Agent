@@ -96,9 +96,13 @@ def post_revision(
     kind: DraftKind,
     outcome: ReviewOutcome,
     extra_facts: Sequence[dict[str, Any]],
+    round_: int = 1,
 ) -> CrewResult:
-    """Save the reviewed text as a new waiting draft and post it under the same card id."""
-    deps.ledger.save_draft(visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems)
+    """Save the reviewed text as a new waiting draft of the same notice round, and post it under the same
+    card id."""
+    deps.ledger.save_draft(
+        visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems, round_
+    )
     applied = outcome.staff_note_applied is True
     note_fact = (
         {"label": "Staff note", "value": "Applied", "tone": "info"}
@@ -148,7 +152,7 @@ async def revise_draft(
         )
     if revision.hold:
         outcome = replace(outcome, passed=False)
-    return post_revision(deps, visit, kind, outcome, revision.extra_facts)
+    return post_revision(deps, visit, kind, outcome, revision.extra_facts, draft.round)
 
 
 async def answer_draft(

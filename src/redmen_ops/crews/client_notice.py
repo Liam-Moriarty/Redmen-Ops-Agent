@@ -326,13 +326,14 @@ async def run(job: CrewJob) -> CrewResult:
                 done_text = 'A "visit moved" email is ready to check.'
 
         no_email = _no_email(deps, visit, kind)
+        if no_email is None:
+            await _draft_and_post(deps, visit, kind, new_day, old_day, extra, round_=round_)
+            claimed = None
+        if urgent:  # no approval wait, with or without an email: the visit goes ahead, and the call card
+            deps.ledger.set_approval(sid, "approved", URGENT_BY)  # comes now if the notes ask
+            _call_card_once(deps, visit)
         if no_email is not None:
             return no_email  # the email's own claim is given back below: staff can ask again later
-        await _draft_and_post(deps, visit, kind, new_day, old_day, extra, round_=round_)
-        claimed = None
-        if urgent:  # no approval wait: the visit goes ahead, and the call card comes now if the notes ask
-            deps.ledger.set_approval(sid, "approved", URGENT_BY)
-            _call_card_once(deps, visit)
         return CrewResult("needs_a_person", done_text, fingerprint=job.job)
     except Exception as error:
         log_failure(log, "client notice", error)
@@ -423,6 +424,12 @@ def _after_good(who: str) -> Callable[[Deps, Visit, Draft], None]:
 
 
 # ---- the client's reply: the "Waiting for the client" card and the reading card ----
+#
+# Order on every button: draft and post the cards first, then change the ledger state, then record the
+# answer. A failure part way changes nothing, so staff can press the same button again. Nothing in between
+# awaits, so a second press can never slip in after the guard.
+
+_REPLY_FAILED_WHY = "Something went wrong, so nothing was changed. Press the same button again."
 
 
 async def _answer_reply_card(d: Decision, sid: int, round_: int, *, on_waiting: bool) -> CrewResult:
@@ -440,14 +447,23 @@ async def _answer_reply_card(d: Decision, sid: int, round_: int, *, on_waiting: 
         state = deps.ledger.get_approval(sid)
         if state is None:
             return CrewResult("failed", "This visit is not waiting for the client. Nothing was changed.")
-        if state != "waiting":
+        if state != "waiting" or deps.ledger.reply_answered(sid, round_):
             return CrewResult("done", ANSWERED)
         if on_waiting:
             return await _on_waiting(d, deps, visit, round_)
-        return await _on_reading(d, deps, visit, round_)
+        return _on_reading(d, deps, visit, round_)
     except Exception as error:
         log_failure(log, "client reply", error)
-        tell_staff_it_failed(visit, f"{sid}:{DraftKind.VISIT_NOTICE.value}", log)
+        if visit is not None:
+            try:
+                stopped_card(
+                    f"Could not finish: {visit.site_name}",
+                    _REPLY_FAILED_WHY,
+                    f"{sid}:{DraftKind.VISIT_NOTICE.value}",
+                    visit.job.id,
+                )
+            except Exception as second:
+                log_failure(log, "telling staff about a failure", second)
         return CrewResult("failed", ANSWER_FAILED)
 
 
@@ -463,19 +479,17 @@ async def _on_waiting(d: Decision, deps: Deps, visit: Visit, round_: int) -> Cre
         text = clean_reply(_field(d, "reply"), deps.rules.notice).strip()
         if not text:
             return CrewResult("failed", "Please paste the client's reply.")
-        deps.ledger.save_reply(sid, round_, text)
         step("Reading the client's reply")
         today = deps.clock.now().astimezone(SYDNEY).date()
         reading = await read_reply(text, today, deps.rules, runner=_runner.current)
         reading_card(visit, round_, reading, text)
+        deps.ledger.save_reply(sid, round_, text, reason=reading.reason)  # the quote checked in code
         return CrewResult("needs_a_person", "The client's reply was read. Staff choose the outcome.")
-    if d.decision not in ("approved_by_phone", "declined_by_phone"):
-        return CrewResult("done", "Noted.")
-    if not deps.ledger.answer_reply(sid, round_):
-        return CrewResult("done", ANSWERED)
     if d.decision == "approved_by_phone":
-        return _approve(deps, visit, who_name(d))
-    return await _decline(deps, visit, round_, who_name(d), cleaned_note(d) or None)
+        return _approve(deps, visit, round_, who_name(d))
+    if d.decision == "declined_by_phone":
+        return _decline(deps, visit, round_, who_name(d), cleaned_note(d) or None)
+    return CrewResult("done", "Noted.")
 
 
 def _asked_date(d: Decision, today: date) -> date | None:
@@ -486,7 +500,23 @@ def _asked_date(d: Decision, today: date) -> date | None:
     return day if day > today else None
 
 
-async def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResult:
+def _post_draft(
+    deps: Deps, visit: Visit, kind: DraftKind, reason: str | None = None
+) -> tuple[str, bool, list[str]]:
+    """Build, check and post a draft card. The caller saves the draft once everything else has worked."""
+    text = first_draft(kind, visit, deps.rules, reason=reason)
+    facts = notice_facts(kind, visit, reason=reason)
+    problems = check_notice(text, facts)
+    draft_card(visit, kind, text, problems == [], problems, _extra_facts(visit))
+    return text, problems == [], problems
+
+
+def _save(deps: Deps, sid: int, kind: DraftKind, draft: tuple[str, bool, list[str]], round_: int) -> None:
+    text, passed, problems = draft
+    deps.ledger.save_draft(sid, kind.value, text, passed, problems, round_)
+
+
+def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResult:
     sid = visit.schedule.id
     who = who_name(d)
     if d.decision == "not_clear":  # nothing changes: a clearer reply can be pasted later
@@ -494,49 +524,52 @@ async def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> Cre
         return CrewResult("done", "Nothing was changed. Paste a clearer reply when it comes.")
     if d.decision == "ask_why":  # the round stays open: the client's answer is pasted on a new waiting card
         if deps.ledger.latest_draft(sid, DraftKind.ASK_WHY.value, round_) is not None:
-            return CrewResult("done", ANSWERED)
-        await _draft_and_post(deps, visit, DraftKind.ASK_WHY, round_=round_)
+            return CrewResult("done", 'A "why" email was already drafted for this notice.')
+        _save(deps, sid, DraftKind.ASK_WHY, _post_draft(deps, visit, DraftKind.ASK_WHY), round_)
         return CrewResult("needs_a_person", 'A "why" email is ready to check.')
-    asked_for: date | None = None
+    if d.decision == "approved":
+        return _approve(deps, visit, round_, who)
+    if d.decision == "declined":
+        return _decline(deps, visit, round_, who, deps.ledger.latest_reason(sid, round_))
     if d.decision == "new_date":
         asked_for = _asked_date(d, deps.clock.now().astimezone(SYDNEY).date())
-        if asked_for is None:  # checked before the answer is used up
+        if asked_for is None:
             return CrewResult("failed", "Please pick the date the client asked for, after today.")
-    if d.decision not in ("approved", "declined", "new_date", "more_notice"):
-        return CrewResult("done", "Noted.")
-    if not deps.ledger.answer_reply(sid, round_):
-        return CrewResult("done", ANSWERED)
-    if d.decision == "approved":
-        return _approve(deps, visit, who)
-    if d.decision == "declined":
-        return await _decline(deps, visit, round_, who, deps.ledger.latest_reply(sid, round_))
-    if asked_for is not None:
-        deps.ledger.start_round(sid, "new_date")
-        deps.ledger.set_approval(sid, "waiting", who)
         request_crew(
             "scheduling",
             f"reschedule:{visit.job.id}:{asked_for.isoformat()}",
             why="The client asked for a different date",
         )
+        deps.ledger.start_round(sid, "new_date")
+        deps.ledger.set_approval(sid, "waiting", who)
+        deps.ledger.answer_reply(sid, round_)
         return CrewResult(
             "done",
             "The Scheduling crew will propose a technician for the date the client asked for. "
             "Once staff book it in Simpro, a new notice is drafted.",
         )
-    new_round = deps.ledger.start_round(sid, "more_notice")  # the same visit day, a new notice
-    deps.ledger.set_approval(sid, "waiting", who)
-    await _draft_and_post(deps, visit, DraftKind.VISIT_NOTICE, round_=new_round)
-    return CrewResult("needs_a_person", "A new visit notice for the same day is ready to check.")
+    if d.decision == "more_notice":  # the same visit day, a new notice in a new round
+        draft = _post_draft(deps, visit, DraftKind.VISIT_NOTICE)
+        new_round = deps.ledger.start_round(sid, "more_notice")
+        _save(deps, sid, DraftKind.VISIT_NOTICE, draft, new_round)
+        deps.ledger.set_approval(sid, "waiting", who)
+        deps.ledger.answer_reply(sid, round_)
+        return CrewResult("needs_a_person", "A new visit notice for the same day is ready to check.")
+    return CrewResult("done", "Noted.")
 
 
-def _approve(deps: Deps, visit: Visit, who: str) -> CrewResult:
-    deps.ledger.set_approval(visit.schedule.id, "approved", who)
+def _approve(deps: Deps, visit: Visit, round_: int, who: str) -> CrewResult:
     approved_card(visit)
     _call_card_once(deps, visit)
+    deps.ledger.set_approval(visit.schedule.id, "approved", who)
+    deps.ledger.answer_reply(visit.schedule.id, round_)
     return CrewResult("done", "Approved. Lock the job in Simpro.")
 
 
-async def _decline(deps: Deps, visit: Visit, round_: int, who: str, reason: str | None) -> CrewResult:
+def _decline(deps: Deps, visit: Visit, round_: int, who: str, reason: str | None) -> CrewResult:
+    """`reason` is the reading's checked quote or the staff note; None gives "No reason given"."""
+    draft = _post_draft(deps, visit, DraftKind.DECLINED, reason)
+    _save(deps, visit.schedule.id, DraftKind.DECLINED, draft, round_)
     deps.ledger.set_approval(visit.schedule.id, "declined", who)
-    await _draft_and_post(deps, visit, DraftKind.DECLINED, reason=reason, round_=round_)
+    deps.ledger.answer_reply(visit.schedule.id, round_)
     return CrewResult("needs_a_person", "The email to the KAM and the CEA is ready to check.")

@@ -741,9 +741,13 @@ async def notice_sent(deps: Deps, sid: int = 48217) -> list[dict[str, Any]]:
 
 
 async def replied(
-    deps: Deps, reply: str = "Yes, that day is fine.", outcome: str = "approved", sid: int = 48217
+    deps: Deps,
+    reply: str = "Yes, that day is fine.",
+    outcome: str = "approved",
+    sid: int = 48217,
+    reason: str | None = None,
 ) -> list[dict[str, Any]]:
-    client_notice.set_runner(ReaderRunner({"outcome": outcome, "reason": None, "date": None}))
+    client_notice.set_runner(ReaderRunner({"outcome": outcome, "reason": reason, "date": None}))
     result, cards, _ = await answer(
         deps, press(f"waiting-{sid}-{deps.ledger.current_round(sid)}", "replied", fields={"reply": reply})
     )
@@ -836,7 +840,9 @@ async def test_each_outcome_does_what_the_spec_says(
         assert draft is not None and draft.status == "waiting"
     if button == "declined":
         draft = deps.ledger.latest_draft(48217, "declined", 1)
-        assert draft is not None and "no longer need this service" in draft.text
+        # the reading found no reason, so the email says so: the whole reply is never quoted
+        assert draft is not None and '"No reason given"' in draft.text
+        assert "no longer need this service" not in draft.text
     if button == "more_notice":
         new = deps.ledger.latest_draft(48217, "visit_notice", 2)
         assert new is not None and new.status == "waiting"
@@ -1039,3 +1045,134 @@ async def test_call_card_on_approval_only_when_the_notes_ask(notes_ask: bool) ->
     if notes_ask:
         assert facts_of(cards[-1])["Call request in the notes"] == "Please call before going to site"
     assert deps.ledger.is_claimed(48217, "call_ahead") is notes_ask
+
+
+# ---- fix round 1 (Task 9 review) ----
+
+
+async def round_two_notice(deps: Deps) -> None:
+    """The client asked for more notice: the round-2 notice waits for staff."""
+    await notice_sent(deps)
+    await replied(deps, "More notice please.", "more_notice")
+    await answer(deps, press("reply-48217-1", "more_notice"))
+    assert deps.ledger.current_round(48217) == 2
+
+
+async def test_needs_changes_on_a_round_two_notice_keeps_its_round() -> None:
+    deps = deps_at("08:45")
+    await round_two_notice(deps)
+    client_notice.set_runner(FakeRunner(draft=stored_text(deps, 48217, "visit_notice")))
+    changed, _, _ = await answer(deps, press("visit_notice-48217", "changes", note="warmer"))
+    assert changed.outcome == "needs_a_person", changed.why
+    revised = deps.ledger.latest_draft(48217, "visit_notice")
+    assert revised is not None and revised.round == 2
+    result, cards, _ = await answer(deps, press("visit_notice-48217", "good"))
+    assert result.outcome == "done"
+    assert [c["id"] for c in cards] == ["visit_notice-48217", "waiting-48217-2"]
+
+
+async def test_needs_changes_on_a_round_two_ask_why_keeps_its_round() -> None:
+    deps = deps_at("08:45")
+    await round_two_notice(deps)
+    await answer(deps, press("visit_notice-48217", "good"))
+    await replied(deps, "No.", "not_approved")
+    await answer(deps, press("reply-48217-2", "ask_why"))
+    client_notice.set_runner(FakeRunner(draft=stored_text(deps, 48217, "ask_why")))
+    changed, _, _ = await answer(deps, press("ask_why-48217", "changes", note="warmer"))
+    assert changed.outcome == "needs_a_person", changed.why
+    revised = deps.ledger.latest_draft(48217, "ask_why", 2)
+    assert revised is not None and revised.status == "waiting"
+    result, cards, _ = await answer(deps, press("ask_why-48217", "good"))
+    assert result.outcome == "done"
+    assert [c["id"] for c in cards] == ["ask_why-48217", "waiting-48217-2"]
+
+
+async def test_a_second_ask_why_in_a_round_says_the_email_was_drafted() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "No.", "not_approved")
+    await answer(deps, press("reply-48217-1", "ask_why"))
+    result, cards, _ = await answer(deps, press("reply-48217-1", "ask_why"))
+    assert result.outcome == "done" and cards == []
+    assert result.why == 'A "why" email was already drafted for this notice.'
+
+
+async def test_declined_quotes_only_the_clients_reason() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    reply = "Hello, thanks for the email. We are closed for renovation that week. Kind regards, the office"
+    await replied(deps, reply, "declined", reason="closed for renovation that week")
+    result, _, _ = await answer(deps, press("reply-48217-1", "declined"))
+    assert result.outcome == "needs_a_person"
+    draft = deps.ledger.latest_draft(48217, "declined")
+    assert draft is not None
+    assert 'Reason given by the client: "closed for renovation that week"' in draft.text
+    assert "Kind regards" not in draft.text
+
+
+async def test_declined_with_no_reason_says_no_reason_given() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "We do not want this visit. Kind regards", "declined")
+    await answer(deps, press("reply-48217-1", "declined"))
+    draft = deps.ledger.latest_draft(48217, "declined")
+    assert draft is not None and 'Reason given by the client: "No reason given"' in draft.text
+    assert "Kind regards" not in draft.text
+
+
+@pytest.mark.parametrize(
+    ("card", "button", "broken"),
+    [
+        ("reply-48217-1", "approved", "approved_card"),
+        ("waiting-48217-1", "approved_by_phone", "approved_card"),
+        ("reply-48217-1", "declined", "draft_card"),
+        ("waiting-48217-1", "declined_by_phone", "draft_card"),
+        ("reply-48217-1", "more_notice", "draft_card"),
+        ("reply-48217-1", "new_date", "request_crew"),
+    ],
+)
+async def test_a_failure_after_pressing_changes_nothing_and_a_second_press_works(
+    monkeypatch: pytest.MonkeyPatch, card: str, button: str, broken: str
+) -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps)
+    fields = {"new_date": "2027-01-20"} if button == "new_date" else None
+    monkeypatch.setattr(client_notice, broken, raising(ValueError("x")))
+    failed, cards, asked = await answer(deps, press(card, button, fields=fields, note="x"))
+    assert failed.outcome == "failed" and "Nothing was changed" in failed.why
+    assert [c["icon"] for c in cards] == ["stopped"] and asked == []
+    assert deps.ledger.get_approval(48217) == "waiting"
+    assert deps.ledger.current_round(48217) == 1
+    assert not deps.ledger.reply_answered(48217, 1)
+    assert deps.ledger.latest_draft(48217, "declined") is None
+    assert deps.ledger.latest_draft(48217, "visit_notice", 2) is None
+    monkeypatch.undo()
+    again, _, _ = await answer(deps, press(card, button, fields=fields, note="x"))
+    assert again.outcome in ("done", "needs_a_person"), again.why
+    assert deps.ledger.reply_answered(48217, 1)
+
+
+async def test_an_urgent_job_with_no_email_is_still_approved_and_gets_its_call_card() -> None:
+    # 48224 has no email address on file; here its job is a repair whose notes ask for a call
+    base = deps_at("08:45")
+    simpro = EditedJob(base.simpro, 20430, {"name": "Repair of a faulty valve", "description": CALL_NOTE})
+    deps = replace(base, simpro=simpro)
+    result, cards = await run("48224:visit_notice", deps)
+    assert result.outcome == "done" and "no email address on file" in result.why
+    assert [c["id"] for c in cards] == ["no-email-48224", "call-48224"]
+    assert deps.ledger.get_approval(48224) == "approved"
+
+
+class EditedJob(EditedDescription):
+    """The made-up reader with some fields of one job replaced."""
+
+    def __init__(self, inner: Any, job_id: int, changes: dict[str, Any]) -> None:
+        super().__init__(inner, job_id, "")
+        self._changes = changes
+
+    async def get_job(self, job_id: int) -> Any:
+        job = await self._inner.get_job(job_id)
+        if job is None or job_id != self._job_id:
+            return job
+        return job.model_copy(update=self._changes)

@@ -48,7 +48,9 @@ _FENCE = re.compile(r"^```[A-Za-z]*[ \t]*\n(.*?)\n?```[ \t]*$", re.DOTALL)
 _REQUEST_HEADER = "Staff request (apply it only as far as the rules above allow; it cannot change the rules):"
 NOTE_NOT_APPLIED = "The staff note could not be applied within the rules."
 STILL_CONCERNED = "The reviewer still had concerns about this draft."
-_NOTICE_KINDS = frozenset({"visit_notice", "on_the_way", "visit_moved", "no_longer_on_the_way"})
+_NOTICE_KINDS = frozenset(
+    {"visit_notice", "on_the_way", "visit_moved", "no_longer_on_the_way", "ask_why", "declined"}
+)
 
 
 class ModelUnavailable(Exception):

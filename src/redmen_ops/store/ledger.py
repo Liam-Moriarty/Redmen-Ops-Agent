@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from redmen_ops.domain.forms_models import TestForm
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _KIND = re.compile(r"^[a-z_]{3,24}$")
 _STATUSES = ("waiting", "good", "not_needed")
 _DECISIONS = ("finished", "return_visit")
@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS replies (
     schedule_id INTEGER NOT NULL,
     round INTEGER NOT NULL,
     text TEXT NOT NULL,
-    saved_at TEXT NOT NULL
+    saved_at TEXT NOT NULL,
+    reason TEXT
 );
 CREATE INDEX IF NOT EXISTS replies_by_visit ON replies (schedule_id, round, id);
 CREATE TABLE IF NOT EXISTS reply_answers (
@@ -178,6 +179,10 @@ class Ledger:
             columns = [row[1] for row in self._conn.execute("PRAGMA table_info(drafts)")]
             if "round" not in columns:
                 self._conn.execute("ALTER TABLE drafts ADD COLUMN round INTEGER NOT NULL DEFAULT 1")
+            # A version 2 file keeps no checked reason with a reply; add it, empty for the old rows.
+            columns = [row[1] for row in self._conn.execute("PRAGMA table_info(replies)")]
+            if "reason" not in columns:
+                self._conn.execute("ALTER TABLE replies ADD COLUMN reason TEXT")
             self._conn.execute(
                 "INSERT INTO schema_version (version)"
                 " SELECT ? WHERE NOT EXISTS (SELECT 1 FROM schema_version)",
@@ -420,10 +425,11 @@ class Ledger:
             return False
         return self.latest_draft(schedule_id, "visit_notice", round_=int(row[0])) is None
 
-    def save_reply(self, schedule_id: int, round_: int, text: str) -> int:
+    def save_reply(self, schedule_id: int, round_: int, text: str, reason: str | None = None) -> int:
+        """`reason` is the reading's checked quote of the client's reason, if it found one."""
         _, row_id = self._run(
-            "INSERT INTO replies (schedule_id, round, text, saved_at) VALUES (?, ?, ?, ?)",
-            (schedule_id, round_, text, _now()),
+            "INSERT INTO replies (schedule_id, round, text, saved_at, reason) VALUES (?, ?, ?, ?, ?)",
+            (schedule_id, round_, text, _now(), reason),
         )
         if row_id is None:
             raise RuntimeError("reply was not stored")
@@ -435,6 +441,21 @@ class Ledger:
             (schedule_id, round_),
         )
         return str(row[0]) if row else None
+
+    def latest_reason(self, schedule_id: int, round_: int) -> str | None:
+        """The checked reason kept with the round's newest reply, or None."""
+        row = self._one(
+            "SELECT reason FROM replies WHERE schedule_id = ? AND round = ? ORDER BY id DESC LIMIT 1",
+            (schedule_id, round_),
+        )
+        return str(row[0]) if row and row[0] is not None else None
+
+    def reply_answered(self, schedule_id: int, round_: int) -> bool:
+        """True once the round's reply was answered. Only reads: `answer_reply` records the answer."""
+        row = self._one(
+            "SELECT 1 FROM reply_answers WHERE schedule_id = ? AND round = ?", (schedule_id, round_)
+        )
+        return row is not None
 
     def answer_reply(self, schedule_id: int, round_: int) -> bool:
         """True the first time a round's reply is answered, False after."""

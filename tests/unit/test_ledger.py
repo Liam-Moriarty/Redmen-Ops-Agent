@@ -194,7 +194,7 @@ def test_the_parent_folder_is_created_and_the_schema_is_versioned(tmp_path):
     with Ledger(path) as ledger:
         ledger.claim(1, "visit_notice")
     raw = sqlite3.connect(path)
-    assert raw.execute("SELECT version FROM schema_version").fetchone() == (2,)
+    assert raw.execute("SELECT version FROM schema_version").fetchone() == (3,)
     assert raw.execute("PRAGMA journal_mode").fetchone() == ("wal",)
     raw.close()
     Ledger(path).close()  # opening an existing file again is fine
@@ -242,7 +242,7 @@ def test_a_v1_ledger_file_migrates_and_keeps_its_rows(tmp_path):
         assert ledger.current_round(7) == 1
         assert ledger.start_round(7, "new_date") == 2
     raw = sqlite3.connect(path)
-    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(2,)]
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(3,)]
     raw.close()
     Ledger(path).close()  # a migrated file opens again
 
@@ -323,3 +323,45 @@ def test_a_round_is_never_a_digit_in_a_kind(tmp_path):
         ledger.claim(1, "visit_notice_2")
     with pytest.raises(ValueError):
         ledger.latest_draft(1, "visit_notice_2")
+
+
+def test_a_reply_keeps_the_checked_reason_of_its_reading(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.latest_reason(1, 1) is None
+    ledger.save_reply(1, 1, "No thanks, we have changed provider.", reason="we have changed provider")
+    assert ledger.latest_reason(1, 1) == "we have changed provider"
+    ledger.save_reply(1, 1, "Sorry, a second email.")  # the newest reply of the round counts
+    assert ledger.latest_reason(1, 1) is None
+    assert ledger.latest_reason(1, 2) is None
+
+
+def test_reply_answered_only_reads(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.reply_answered(1, 1) is False
+    assert ledger.reply_answered(1, 1) is False  # asking uses nothing up
+    assert ledger.answer_reply(1, 1) is True
+    assert ledger.reply_answered(1, 1) is True and ledger.reply_answered(1, 2) is False
+
+
+def test_a_v2_ledger_file_gains_the_reason_column_and_keeps_its_replies(tmp_path):
+    path = tmp_path / "v2.sqlite3"
+    raw = sqlite3.connect(path)
+    raw.executescript(
+        """
+        CREATE TABLE schema_version (version INTEGER NOT NULL);
+        INSERT INTO schema_version VALUES (2);
+        CREATE TABLE replies (id INTEGER PRIMARY KEY AUTOINCREMENT, schedule_id INTEGER NOT NULL,
+            round INTEGER NOT NULL, text TEXT NOT NULL, saved_at TEXT NOT NULL);
+        INSERT INTO replies (schedule_id, round, text, saved_at)
+            VALUES (7, 1, 'Yes, fine.', '2026-12-01T00:00:00+00:00');
+        """
+    )
+    raw.close()
+    with Ledger(path) as ledger:
+        assert ledger.latest_reply(7, 1) == "Yes, fine." and ledger.latest_reason(7, 1) is None
+        ledger.save_reply(7, 1, "No.", reason="No")
+        assert ledger.latest_reason(7, 1) == "No"
+    raw = sqlite3.connect(path)
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(3,)]
+    raw.close()
+    Ledger(path).close()  # a migrated file opens again

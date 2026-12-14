@@ -19,6 +19,9 @@ class JobKind:
     keywords: tuple[str, ...]
     notice_line: str
     needs_test_form: bool
+    urgent: bool
+    skills: tuple[str, ...]
+    licences: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,8 @@ class NoticeRules:
     late_gap_days: int = 2
     min_days_before_visit: int = 2
     quote_max_chars: int = 200
+    reply_max_chars: int = 4000
+    approval_warning_days: int = 2
 
 
 @dataclass(frozen=True)
@@ -74,6 +79,15 @@ class Rules:
         found = self._matching_kinds(job)
         return found[0] if found else _FALLBACK
 
+    def is_urgent(self, job: Job) -> bool:
+        """True when the job's kind is urgent (the repair kind is checked first)."""
+        return self.job_kinds[self.job_kind_of(job)].urgent
+
+    def requirements_of(self, job: Job) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """The skills and licences the job's kind needs."""
+        kind = self.job_kinds[self.job_kind_of(job)]
+        return kind.skills, kind.licences
+
     def notice_lines_for(self, job: Job) -> tuple[str, ...]:
         """The line of every test kind that matches (file order), or the one line of the matched kind."""
         found = self._matching_kinds(job)
@@ -92,6 +106,9 @@ def load_rules() -> Rules:
             keywords=tuple(str(w) for w in body["keywords"]),
             notice_line=str(body["notice_line"]),
             needs_test_form=bool(body["needs_test_form"]),
+            urgent=bool(body["urgent"]),
+            skills=tuple(str(s) for s in body["skills"]),
+            licences=tuple(str(x) for x in body["licences"]),
         )
         for name, body in data["job_kinds"].items()
     }
@@ -125,6 +142,8 @@ def _notice_rules(data: dict[str, Any]) -> NoticeRules:
         late_gap_days=int(data["late_gap_days"]),
         min_days_before_visit=int(data["min_days_before_visit"]),
         quote_max_chars=int(data["quote_max_chars"]),
+        reply_max_chars=int(data["reply_max_chars"]),
+        approval_warning_days=int(data["approval_warning_days"]),
     )
 
 

@@ -14,6 +14,8 @@ window_min_days = 14        # a job that comes in 2 to 4 weeks before the visit 
 late_gap_days = 2           # a job that comes in later gets its notice 2 days after it came in
 min_days_before_visit = 2   # a visit booked later still gets a notice only if it is at least this far away
 quote_max_chars = 200       # how much of a line from the notes a card quotes
+reply_max_chars = 4000      # how much of a pasted client reply is kept
+approval_warning_days = 2   # staff are warned this many days before the visit if the client has not approved
 # Phrases looked for in the site's public notes and the job description, case-blind.
 no_notice_phrases = ["no notice", "no notices", "do not notify", "don't notify", "no need to notify", "does not want a notice", "doesn't want a notice"]
 call_request_phrases = ["call before", "phone before", "ring before", "call on approach", "phone on approach", "call ahead", "minutes before arrival", "minutes before attending"]
@@ -28,26 +30,39 @@ days_ahead_without_due = 28      # how far ahead to look when a job has no due d
 waiting_stage = "Pending"        # the job stage of a job waiting for a technician (rule 2, confirmed by Fernando, 10 Dec 2026)
 issued_days_back = 14            # only jobs issued this recently get a proposal (rule 2, confirmed by Fernando, 10 Dec 2026)
 
+# Urgent kinds skip the 2-week start and the approval wait (Fernando, 14 Dec 2026).
 # Kinds are checked in this order; the first whose keywords match the job name or a tag wins.
 # A repair or call-out is checked first so it is never taken for a test.
 # "general" has no keywords and is the fallback.
 
 [job_kinds.repair]
-keywords = ["repair", "call-out", "call out", "fault"]
+keywords = ["repair", "call-out", "call out", "fault", "fire trip"]
+urgent = true
+skills = ["Portable repairs"]
+licences = []
 needs_test_form = false
 notice_line = "The technician will attend to carry out the repair work."
 
 [job_kinds.fire_detection_test]
 keywords = ["fire detection", "alarm"]
+urgent = false
+skills = ["Monthly testing: panels"]
+licences = []
 needs_test_form = true
 notice_line = "The fire alarm may sound briefly during testing."
 
 [job_kinds.sprinkler_test]
 keywords = ["sprinkler"]
+urgent = false
+skills = ["Monthly testing: pumps / sprinklers"]
+licences = []
 needs_test_form = true
 notice_line = "Water to the sprinkler system may be isolated for a short time during testing."
 
 [job_kinds.general]
 keywords = []
+urgent = false
+skills = []
+licences = []
 needs_test_form = false
 notice_line = "The technician will attend to carry out the service."

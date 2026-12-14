@@ -108,3 +108,37 @@ def test_the_notice_and_scheduling_rules_load() -> None:
     assert rules.scheduling.technician_word == "Technician"
     assert rules.scheduling.days_ahead_without_due == 28
     assert rules.scheduling.issued_days_back == 14
+
+
+async def _named(name: str):  # type: ignore[no-untyped-def]
+    deps = deps_at("10:30")
+    job = await deps.simpro.get_job(20418)
+    assert job is not None
+    return deps.rules, job.model_copy(update={"name": name, "tags": []})
+
+
+async def test_repair_kind_is_urgent_and_fire_trip_is_a_repair() -> None:
+    rules, trip = await _named("Fire trip at main panel")
+    assert rules.job_kind_of(trip) == "repair"
+    assert rules.is_urgent(trip) is True
+    rules, monthly = await _named("Monthly sprinkler test")
+    assert rules.is_urgent(monthly) is False
+
+
+async def test_urgent_wins_over_a_test_keyword() -> None:
+    rules, job = await _named("Sprinkler fault call-out")
+    assert rules.job_kind_of(job) == "repair"
+    assert rules.is_urgent(job) is True
+
+
+async def test_requirements_come_from_the_kind() -> None:
+    rules, monthly = await _named("Monthly sprinkler test")
+    assert rules.requirements_of(monthly) == (("Monthly testing: pumps / sprinklers",), ())
+    rules, general = await _named("Quarterly walk-through")
+    assert rules.requirements_of(general) == ((), ())
+
+
+def test_notice_rules_have_reply_and_warning_values() -> None:
+    notice = load_rules().notice
+    assert notice.reply_max_chars == 4000
+    assert notice.approval_warning_days == 2

@@ -1238,3 +1238,16 @@ async def test_the_run_posts_nothing_for_an_urgent_job() -> None:
     deps.ledger.set_approval(48219, "waiting", "Jane Doe")  # a call-out: urgent
     result, cards = await run("48219:no_approval", deps)
     assert result.outcome == "done" and cards == []
+
+
+async def test_the_look_skips_a_no_approval_item_already_claimed() -> None:
+    first = deps_at("07:00")
+    await detect_events(first)
+    first.ledger.set_approval(48223, "waiting", "Jane Doe")
+    first.ledger.claim(48223, "no_approval")
+    set_deps(_warns_early(deps_at("07:10", ledger=first.ledger)))
+    try:
+        items = await client_notice.find()
+    finally:
+        set_deps(None)
+    assert "48223:no_approval" not in {i["job"] for i in items}

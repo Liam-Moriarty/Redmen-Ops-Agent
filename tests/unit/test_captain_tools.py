@@ -376,3 +376,36 @@ async def test_show_jobs_card_refuses_bad_input_and_does_not_ask_the_hub(
     with hub_collection() as out:
         assert await show_jobs_card(what, number) == {"error": getattr(tools, error)}
     assert out.crew_requests == []
+
+
+def _approve_ahead() -> None:
+    from redmen_ops.deps import get_deps
+
+    ledger = get_deps().ledger
+    ledger.set_approval(48217, "waiting", "Jane Doe")  # job 20421
+    ledger.set_approval(48223, "approved", "Jane Doe")  # job 20429
+    ledger.set_approval(48224, "declined", "Jane Doe")  # job 20430
+
+
+async def test_booked_includes_waiting_and_approved_visits_and_leaves_out_declined() -> None:
+    plain = await list_jobs("booked")
+    _approve_ahead()
+    out = await list_jobs("booked")
+    jobs = [row["job"] for row in out["jobs"]]
+    assert {20421, 20429} <= set(jobs) and 20430 not in jobs
+    assert out["count"] == len(jobs) == plain["count"] - 1  # the declined visit left the group
+
+
+@pytest.mark.parametrize(
+    ("status", "jobs"),
+    [("waiting_for_client", [20421]), ("approved", [20429]), ("declined", [20430])],
+)
+async def test_each_approval_status_filters_on_its_own(status: str, jobs: list[int]) -> None:
+    _approve_ahead()
+    out = await list_jobs(status)
+    assert [row["job"] for row in out["jobs"]] == jobs and out["count"] == len(jobs)
+
+
+def test_the_status_help_names_every_value() -> None:
+    for word in ("not_scheduled", "booked", "waiting_for_client", "approved", "declined", "in_progress"):
+        assert word in tools.JOB_STATUS_ERROR and word in (list_jobs.__doc__ or "")

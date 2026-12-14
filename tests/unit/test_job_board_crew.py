@@ -156,3 +156,16 @@ async def test_no_card_holds_a_contact_detail() -> None:
         for entry in cards[0]["files"]:
             text += base64.b64decode(entry["b64"]).decode("utf-8")
         assert not contains_email(text) and not contains_phone(text)
+
+
+async def test_the_board_summary_counts_the_approval_states() -> None:
+    deps = deps_at("16:00")  # 20421, 20429 and 20430 are booked ahead
+    deps.ledger.set_approval(48217, "waiting", "Jane Doe")
+    deps.ledger.set_approval(48223, "approved", "Jane Doe")
+    deps.ledger.set_approval(48224, "declined", "Jane Doe")
+    result, (card,) = await run_crew(job_board.run, "board:2026-12-28", deps, "job-board")
+    assert result.outcome == "done"
+    summary = facts(card)["Jobs"]
+    for part in ("1 approved", "1 waiting for the client", "1 declined by the client"):
+        assert part in summary
+    assert "Ravi Menon is booked for" in facts(card)["Job 20430"]

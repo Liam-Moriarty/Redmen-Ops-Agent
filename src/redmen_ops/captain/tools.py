@@ -41,7 +41,12 @@ CREW_BUSY = "I can't ask a crew just now."
 NO_REAL_TECHNICIAN = "That visit has no technician booked yet, so there is no visit notice to draft."
 CREW_ASKED = "The crew will prepare it and the draft will appear for staff to check. Nothing is sent."
 
-JOB_STATUS_ERROR = 'I can list jobs that are "not_scheduled", "booked", "in_progress", "completed" or "all".'
+JOB_STATUS_ERROR = (
+    'I can list jobs that are "not_scheduled" (no technician yet), "booked" (booked, waiting for the client '
+    'or approved), "waiting_for_client", "approved", "declined" (declined by the client), "in_progress", '
+    '"completed" or "all".'
+)
+_BOOKED_GROUP = frozenset({JobState.BOOKED, JobState.WAITING_FOR_CLIENT, JobState.APPROVED})
 NO_JOB = "I can't find that job."
 CARD_ERROR = "I can show the job board, the jobs waiting for a technician, or one job I can see."
 CARD_ASKED = "The card will appear in a moment."
@@ -293,14 +298,18 @@ async def list_jobs(status: str = "not_scheduled") -> dict[str, Any]:
     """List the jobs by where they are up to. A job is not scheduled until a technician is booked on it.
 
     Args:
-        status: "not_scheduled" (no technician booked yet), "booked", "in_progress", "completed" or "all".
+        status: "not_scheduled" (no technician booked yet); "booked" (a technician is booked: includes visits
+            waiting for the client and visits the client approved, not the ones the client declined);
+            "waiting_for_client" (the notice was sent and the client has not answered); "approved" (the client
+            approved); "declined" (the client declined); "in_progress"; "completed"; or "all".
     """
     word = status.strip().lower() if isinstance(status, str) else ""
     if word != "all" and word not in {s.value for s in JobState}:
         return {"error": JOB_STATUS_ERROR}
     lines = in_board_order(await job_lines(get_deps()))
     if word != "all":
-        lines = [line for line in lines if line.state.value == word]
+        wanted = _BOOKED_GROUP if word == JobState.BOOKED.value else {JobState(word)}
+        lines = [line for line in lines if line.state in wanted]
     rows = [_job_row(line) for line in lines[:MAX_ROWS]]
     return _list_result("jobs", rows, len(lines) > MAX_ROWS, count=len(lines))
 

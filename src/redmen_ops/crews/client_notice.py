@@ -162,7 +162,11 @@ async def find() -> list[dict[str, str]]:
     items = [i for i in await find_for(kinds, lambda e: _ref_text(e, plans)) if i["job"]]
     if deps.ledger.earlier_finds(KEY) > 0:  # never on the first read: see _booked_earlier
         items.extend(_booked_earlier(plans, deps))
-    items.extend({"job": f"{sid}:{NO_APPROVAL}", "why": "No approval from the client yet"} for sid in warn)
+    items.extend(
+        {"job": f"{sid}:{NO_APPROVAL}", "why": "No approval from the client yet"}
+        for sid in warn
+        if not deps.ledger.is_claimed(sid, NO_APPROVAL)
+    )
     return items
 
 

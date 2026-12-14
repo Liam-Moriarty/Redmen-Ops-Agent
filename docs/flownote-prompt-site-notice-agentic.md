@@ -19,28 +19,27 @@ Steps (number them exactly like this):
 1. START
 2. Redmen Ops (Captain): Receives the New Job and Its Job Number
    - NOTE 02: The client accepted the quote and COPS converted it to a job in Simpro. Redmen Ops learns of the new job in one of three ways: the Visit Watch Crew spots it in Simpro, staff type the job number into the Redmen Ops chat in the Hub, or staff ask Hub Buddy, who passes it to Redmen Ops. The Job Board Crew adds the job to the job board, and Redmen Ops hands it to the Scheduling Crew.
-3. Scheduling Crew: Picks a Technician and a Day for the Job
-   - NOTE 03: The crew picks one technician and one day, then checks that pick in four steps (4 to 7), the same four checks the OSA makes today.
-4. Decision: Check 1 of 4: Is the Technician Available on That Day?
-   - NOTE 04: Not on leave, not off sick, and not already fully booked that day. Read from Simpro.
-   - Yes: go to 5. No: go to 8.
-5. Decision: Check 2 of 4: Does the Technician Have the Skills for This Kind of Job?
-   - NOTE 05: The kind of job (for example sprinkler testing, detection testing, repairs) matches the technician's skills.
-   - Yes: go to 6. No: go to 8.
-6. Decision: Check 3 of 4: Are the Tools and Gear for the Job Available on That Day?
-   - NOTE 06: The equipment the job needs is free and can be secured for that day.
+3. Scheduling Crew: Finds the Technicians with the Skills, Certificate and Licence for This Kind of Job
+   - NOTE 03: The crew lists every technician who has the skills for this kind of job and holds the certificate, licence or site induction it needs. These belong to the technician and do not change from day to day, so they are checked once, before any day is picked. Today they are kept in the OSA Whiteboard spreadsheet, which the crew cannot read yet.
+4. Decision: Is at Least One Technician Qualified for the Job?
+   - NOTE 04: If nobody qualifies, there is nothing to try: the crew stops and hands the job to staff (step 10) with the reason.
+   - Yes: go to 5. No (nobody qualifies): go to 10.
+5. Scheduling Crew: Picks the Earliest Suitable Day
+   - NOTE 05: The earliest working day that leaves time for the notice (step 11), or the date the client asked for (step 22). Weekends are skipped.
+6. Decision: Is a Qualified Technician Free on That Day?
+   - NOTE 06: Free means not on leave, not off sick and not already fully booked that day. If more than one qualified technician is free, the crew picks one and shows the others to staff as options. Where leave and off sick are recorded is still to be confirmed.
    - Yes: go to 7. No: go to 8.
-7. Decision: Check 4 of 4: Does the Technician Hold the Certificate and Licence the Job Needs?
-   - NOTE 07: Any certificate, licence or site induction the job requires is current.
+7. Decision: Are the Tools and Gear for the Job Free on That Day?
+   - NOTE 07: The equipment the job needs is free and can be secured for that day. Gear depends on the job and the day, not on who goes.
    - Yes: go to 9. No: go to 8.
-8. Decision: Is There Another Technician or Day to Try?
-   - NOTE 08: A pick that fails a check is dropped, and the crew tries the next technician or the next day. When nothing passes all four checks, the crew stops and hands the job to staff.
-   - Yes (try the next one): go back to 3. No: go to 10.
+8. Decision: Is There Another Day to Try?
+   - NOTE 08: No qualified technician is free that day, or the gear is not. The crew tries the next day. When there is no suitable day left, it stops and hands the job to staff with the reason.
+   - Yes (try the next day): go back to 5. No: go to 10.
 9. Staff (Human in the Loop): Confirm the Pick and Book It in Simpro
-   - NOTE 09: Redmen Ops shows staff the pick on a Hub card with the reasons it passed the four checks. Staff agree and book the technician and the day in Simpro themselves. The agents never book. The booking becomes final once the job is locked (step 25).
+   - NOTE 09: Redmen Ops shows staff the technician and the day on a Hub card, with the reasons they passed the checks. Staff agree and book them in Simpro themselves. The agents never book. The booking becomes final once the job is locked (step 25).
    - Then go to 11.
 10. Staff (Human in the Loop): Schedule the Job Manually in Simpro
-   - NOTE 10: Redmen Ops tells staff on a Hub card that the crew found no technician and day that pass all four checks, and why. Staff choose the technician and the day themselves and book them in Simpro.
+   - NOTE 10: The crew found no qualified technician, or no day with a qualified technician and the gear both free. Redmen Ops tells staff why on a Hub card. Staff choose the technician and the day themselves and book them in Simpro.
    - Then go to 11.
 11. Client Notice Crew: Drafts the Notice and Shows It to Staff on a Hub Card
    - NOTE 11: Every job gets a notice; it is mandatory. The notice names the visit date and the technician, and the wording suits the kind of job. The crew drafts it in time to reach the client 2 to 4 weeks before the visit, or straight away when the job came in later than that. The draft appears on a Hub card in the Redmen Ops chat.
@@ -68,8 +67,8 @@ Steps (number them exactly like this):
 21. END: Job Declined by the Client
    - NOTE 21: No visit takes place. The job board shows the job as declined by the client.
 22. Decision: Did the Client Ask for a New Notice with More Days?
-   - NOTE 22: If not, the client asked for a different date: the job goes back to the Scheduling Crew (step 3) with the client's date, and the four checks run again before a new notice goes out. Other requests are handled by staff case by case.
-   - Yes: go to 23. No (different date): go back to 3.
+   - NOTE 22: If not, the client asked for a different date: the job goes back to step 5 with the client's date. The technicians found in step 3 still qualify, so only the day is checked again before a new notice goes out. Other requests are handled by staff case by case.
+   - Yes: go to 23. No (different date): go back to 5.
 23. Client Notice Crew: Drafts a New Notice with More Days
    - NOTE 23: The crew drafts a new notice that gives the client more days before the visit.
 24. Staff (Human in the Loop): Check the Draft and Send the New Notice
@@ -96,11 +95,12 @@ Steps (number them exactly like this):
    - NOTE 33: The technician sets "Onsite" in Simpro. The Visit Watch Crew sees it, the job board is updated, and the visit carries on.
 
 Layout hints:
-- Main line down the middle. Put the four checks (4 to 7) in one column with green "Yes" arrows going down. Run the red "No" arrows from 4, 5 and 6 right into one line that joins the "No" from 7 into decision 8, which sits to the right of 7.
-- The green "Yes" from 8 runs up the right side into step 3. The red "No" from 8 goes down into step 10, under 8. Steps 9 and 10 both join into step 11.
+- Main line down the middle. The red "No (Nobody Qualifies)" from 4 runs right, down the far right, into step 10.
+- Decisions 6 and 7 sit one under the other on the main line. Their red "No" arrows run right into decision 8, which sits to the right of 7.
+- The green "Yes (Try the Next Day)" from 8 runs up into step 5. The red "No" from 8 goes down into step 10, under 8. Steps 9 and 10 both join into step 11.
 - Run the green "Yes" from 14 down the far right into step 25.
 - The green "Yes" from 15 runs down the right of 16 and 17 and joins above decision 18.
 - Put 19, 20 and END 21 to the right of 18, one under the other.
 - Put 23 and 24 to the left of 22. The arrow from 24 runs up the left side into step 13.
-- The red "No (Different Date)" from 22 runs down, then up the far left, outside everything, into step 3.
+- The red "No (Different Date)" from 22 runs down, then up the far left, outside everything, into step 5.
 - The red "No" from 26 runs down the left of 27 and 28 into step 29.

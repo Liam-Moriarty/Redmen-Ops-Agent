@@ -28,12 +28,9 @@ class JobKind:
 class NoticeRules:
     """When a client gets a visit notice, and the phrases read in the notes."""
 
-    no_notice_phrases: tuple[str, ...]
     call_request_phrases: tuple[str, ...]
     window_max_days: int = 28
     window_min_days: int = 14
-    late_gap_days: int = 2
-    min_days_before_visit: int = 2
     quote_max_chars: int = 200
     reply_max_chars: int = 4000
     approval_warning_days: int = 2
@@ -135,12 +132,9 @@ def _phrases(values: Any) -> tuple[str, ...]:
 
 def _notice_rules(data: dict[str, Any]) -> NoticeRules:
     return NoticeRules(
-        no_notice_phrases=_phrases(data["no_notice_phrases"]),
         call_request_phrases=_phrases(data["call_request_phrases"]),
         window_max_days=int(data["window_max_days"]),
         window_min_days=int(data["window_min_days"]),
-        late_gap_days=int(data["late_gap_days"]),
-        min_days_before_visit=int(data["min_days_before_visit"]),
         quote_max_chars=int(data["quote_max_chars"]),
         reply_max_chars=int(data["reply_max_chars"]),
         approval_warning_days=int(data["approval_warning_days"]),

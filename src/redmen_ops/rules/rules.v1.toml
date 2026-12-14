@@ -11,13 +11,10 @@ sick_activity_names = ["Sick Leave", "Off Sick"]
 [notice]
 window_max_days = 28        # the notice goes out 4 weeks before the visit at the earliest
 window_min_days = 14        # a job that comes in 2 to 4 weeks before the visit gets its notice straight away
-late_gap_days = 2           # a job that comes in later gets its notice 2 days after it came in
-min_days_before_visit = 2   # a visit booked later still gets a notice only if it is at least this far away
 quote_max_chars = 200       # how much of a line from the notes a card quotes
 reply_max_chars = 4000      # how much of a pasted client reply is kept
 approval_warning_days = 2   # staff are warned this many days before the visit if the client has not approved
 # Phrases looked for in the site's public notes and the job description, case-blind.
-no_notice_phrases = ["no notice", "no notices", "do not notify", "don't notify", "no need to notify", "does not want a notice", "doesn't want a notice"]
 call_request_phrases = ["call before", "phone before", "ring before", "call on approach", "phone on approach", "call ahead", "minutes before arrival", "minutes before attending"]
 
 # How the Scheduling crew proposes a technician and a day (availability only for now).

@@ -94,11 +94,11 @@ async def test_find_maps_each_event_to_its_draft_reference() -> None:
     items = await client_notice.find()
     set_deps(None)
     jobs = {i["job"] for i in items}
-    # 48213 is today: too late for a notice, so a call card; 48217 moved to 11 Jan: its notice is due now
-    assert "48213:call_ahead" in jobs and "48213:on_the_way" in jobs and "48213:visit_notice" not in jobs
+    # 48213 is today: nothing to tell; 48217 moved to 11 Jan: its notice is due now
+    assert "48213:on_the_way" in jobs and "48213:visit_notice" not in jobs and "48213:call_ahead" not in jobs
     assert "48217:visit_notice" in jobs and "48217:visit_moved:2027-01-11" in jobs
     assert "48214:no_longer_on_the_way" in jobs
-    assert all(j.split(":")[1] in {*client_notice.KINDS, "call_ahead"} for j in jobs)
+    assert all(j.split(":")[1] in client_notice.KINDS for j in jobs)
 
 
 # ---- run ----
@@ -596,14 +596,14 @@ async def find_with(deps: Deps) -> set[str]:
 
 
 async def test_find_gives_a_notice_only_on_its_send_day() -> None:
-    # 48217: job issued 20 Nov, visit 11 Jan, first seen booked today: worked out from today (rule 1)
+    # 48217: visit 11 Jan, more than 2 weeks away: its notice is due today
     jobs = await find_with(deps_at("08:45"))
-    assert "48217:visit_notice" in jobs and "48217:call_ahead" not in jobs
+    assert "48217:visit_notice" in jobs
 
 
-async def test_find_gives_a_call_card_for_a_same_day_visit() -> None:
+async def test_find_gives_nothing_for_a_visit_whose_day_has_come() -> None:
     jobs = await find_with(deps_at("07:00"))
-    assert "48213:call_ahead" in jobs and "48213:visit_notice" not in jobs
+    assert not any(j.startswith("48213:") and j.endswith(("visit_notice", "call_ahead")) for j in jobs)
 
 
 async def test_find_waits_for_a_visit_more_than_four_weeks_away() -> None:
@@ -629,81 +629,25 @@ async def test_find_waits_for_a_visit_more_than_four_weeks_away() -> None:
     assert "48223:visit_notice" in await find_with(on(date(2026, 12, 15)))
 
 
-async def test_a_no_notices_line_stops_the_draft_and_shows_the_line() -> None:
+async def test_no_notices_line_no_longer_stops_a_notice() -> None:
+    # the site's notes say "no notices", but every job gets a notice (agentic notice flow)
     deps = deps_at("08:45")
     result, cards = await run("48223:visit_notice", deps)
-    assert result.outcome == "done" and "no notices" in result.why
-    (card,) = cards
-    assert card["id"] == "no-notices-48223" and card["icon"] == "decide" and card["files"] == []
-    assert card["title"] == "No notice email: Marrickville Mills - 17 Mills Lane, Tue 12 Jan"
-    shown = facts_of(card)
-    assert shown["Why"] == "The client asked for no notices."
-    assert shown["Found in the notes"] == "The client has asked for no notices before visits"
-    assert [a["decision"] for a in card["actions"]] == ["draft_anyway"]
-    assert card["actions"][0]["label"] == "Draft the notice anyway"
-    assert deps.ledger.latest_draft(48223, "visit_notice") is None
-    again, more = await run("48223:visit_notice", deps)
-    assert again.outcome == "done" and more == []
-
-
-async def test_draft_the_notice_anyway_drafts_it() -> None:
-    deps = deps_at("08:45")
-    await run("48223:visit_notice", deps)
-    d = Decision(
-        crew="client_notice",
-        job="48223:visit_notice",
-        card="no-notices-48223",
-        decision="draft_anyway",
-        value={},
-        who={"name": "Jane Doe"},
-        approved=False,
-    )
-    result, cards = await run_decision(client_notice.on_decision, d, deps)
     assert result.outcome == "needs_a_person"
-    assert cards[-1]["id"] == "visit_notice-48223" and cards[-1]["files"]
+    assert [c["id"] for c in cards] == ["visit_notice-48223"] and cards[0]["files"]
     assert deps.ledger.latest_draft(48223, "visit_notice") is not None
-    again, more = await run_decision(client_notice.on_decision, d, deps)
-    assert again.outcome == "done" and more == []
 
 
-async def test_another_button_on_the_no_notices_card_drafts_nothing() -> None:
-    deps = deps_at("08:45")
-    await run("48223:visit_notice", deps)
-    d = Decision("client_notice", "48223:visit_notice", "no-notices-48223", "ok", {}, {"name": "x"}, False)
-    result, cards = await run_decision(client_notice.on_decision, d, deps)
+async def test_a_visit_notice_item_for_a_visit_day_that_has_come_drafts_nothing() -> None:
+    result, cards = await run("48213:visit_notice", deps_at("07:00"))
     assert result.outcome == "done" and cards == []
-    assert deps.ledger.latest_draft(48223, "visit_notice") is None
+    assert "visit day has come" in result.why
 
 
-async def test_the_call_card_quotes_the_call_request() -> None:
-    result, cards = await run("48214:call_ahead", deps_at("07:00"))
-    assert result.outcome == "done"
-    (card,) = cards
-    assert card["id"] == "call-48214" and card["icon"] == "info" and card["actions"] == []
-    assert card["title"] == "Call before going: Kellett Plumbing Supplies - 22 Bourke Road, Mon 28 Dec"
-    shown = facts_of(card)
-    assert shown["Why"] == "It is too late for a notice email."
-    assert shown["Next"] == "The technician or the OSA should call the client before going."
-    assert shown["Call request in the notes"] == "Please call the site contact 30 minutes before arrival"
-
-
-async def test_the_call_card_says_none_found() -> None:
-    _, (card,) = await run("48216:call_ahead", deps_at("07:00"))
-    assert facts_of(card)["Call request in the notes"] == "None found"
-
-
-async def test_a_call_card_is_posted_once() -> None:
-    deps = deps_at("07:00")
-    await run("48216:call_ahead", deps)
-    again, more = await run("48216:call_earlier", deps)
-    assert again.outcome == "done" and more == []
-    late, none = await run("48216:visit_notice", deps)  # the notice item turns into the same call card
-    assert late.outcome == "done" and none == []
-
-
-async def test_a_visit_notice_item_that_is_now_too_late_gives_the_call_card() -> None:
-    result, cards = await run("48216:visit_notice", deps_at("07:00"))
-    assert result.outcome == "done" and [c["id"] for c in cards] == ["call-48216"]
+async def test_the_call_references_are_no_longer_worked() -> None:
+    for job in ("48214:call_ahead", "48214:call_earlier"):
+        result, cards = await run(job, deps_at("07:00"))
+        assert result.outcome == "failed" and cards == []
 
 
 async def test_a_moved_visit_with_no_notice_gets_no_email() -> None:
@@ -713,9 +657,3 @@ async def test_a_moved_visit_with_no_notice_gets_no_email() -> None:
     result, cards = await run("48217:visit_moved:2027-01-11", later)
     assert result.outcome == "done" and cards == []
     assert result.why == 'No "visit moved" email: the client was never sent a notice for this visit.'
-
-
-async def test_an_opted_out_client_gets_no_on_the_way_email() -> None:
-    result, cards = await run("48223:on_the_way", deps_at("08:45"))
-    assert result.outcome == "done" and cards == []
-    assert result.why == "No email: the client asked for no notices."

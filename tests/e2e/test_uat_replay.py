@@ -147,13 +147,14 @@ def every_text(card: dict[str, Any]) -> str:
 KEPT = [408846, 408850, 408860, 408861, 408880, 408890]  # the job visits of 20 and 21 November
 
 
-async def test_0700_a_progress_card_and_a_call_card_for_each_visit() -> None:
+async def test_0700_a_progress_card_for_each_visit_and_no_call_cards() -> None:
     replay = await the_replay()
     seen = ids(replay.cards["07:00"])
     assert sorted(int(i.split("-")[1]) for i in seen if i.startswith("visit-")) == KEPT
-    # today and tomorrow are too late for a notice email: staff are told to call before going
-    assert sorted(int(i.split("-")[1]) for i in seen if i.startswith("call-")) == KEPT
-    assert not [i for i in seen if i.startswith(("visit_notice-", "no-email-", "schedule-"))]
+    assert not [i for i in seen if i.startswith("call-")]  # every job gets a notice, never a call card
+    assert not [i for i in seen if i.startswith(("visit_notice-", "schedule-"))]
+    # a visit after the replay day is due its notice, but the replay reads no client email: staff are told
+    assert [i for i in seen if i.startswith("no-email-")] == ["no-email-408890"]
 
 
 async def test_1552_a_late_on_the_way_status_gets_no_draft() -> None:

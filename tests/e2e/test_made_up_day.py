@@ -160,19 +160,18 @@ def ids(cards: list[dict[str, Any]]) -> list[str]:
 TODAY = [48213, 48214, 48215, 48216, 48217, 48218, 48220, 48221, 48222]  # booked for the made-up day at 07:00
 
 
-async def test_0700_a_call_card_for_each_visit_today_and_a_progress_card_for_each_booked_visit() -> None:
+async def test_0700_a_notice_for_each_upcoming_visit_and_a_progress_card_for_each_booked_visit() -> None:
     day = await the_day()
     seen = ids(day.cards["07:00"])
     progress = sorted(i for i in seen if i.startswith("visit-"))
-    calls = sorted(i for i in seen if i.startswith("call-"))
     # every booked visit has a real technician (no stand-in names in the records) and gets a progress card
     assert [int(i.split("-")[1]) for i in progress] == [*TODAY[:6], 48219, *TODAY[6:], 48223, 48224]
-    # a visit today is too late for a notice email: staff are told to call before going (decision 9)
-    assert [int(i.split("-")[1]) for i in calls] == TODAY
-    assert not [i for i in seen if i.startswith("visit_notice-")]
-    # 48223 (12 Jan) is due its notice, but its job says the client wants none; 48219 (30 Dec) waits until
-    # 29 Dec, two days after its job came in
-    assert "no-notices-48223" in seen and not [i for i in seen if i.endswith("-48219") and i != "visit-48219"]
+    # a visit today has nothing to tell: no notice and no call card (every job gets a notice, never a call)
+    assert not [i for i in seen if i.startswith("call-")]
+    # 48219 (30 Dec) and 48223 (12 Jan, whose notes say "no notices") are due their notice: every job gets one
+    notices = sorted(i for i in seen if i.startswith("visit_notice-"))
+    assert notices == ["visit_notice-48219", "visit_notice-48223"]
+    assert "no-notices-48223" not in seen
     # 48224 (14 Jan) is due its notice, but no email address is on file: staff are told at once (edge case 7)
     no_email = day.at("07:00", "no-email-48224")
     assert (
@@ -183,15 +182,8 @@ async def test_0700_a_call_card_for_each_visit_today_and_a_progress_card_for_eac
     assert not [c for c in day.all_cards() if c["id"] == "visit_notice-48224"]
     assert len([c for c in day.all_cards() if c["id"] == "no-email-48224"]) == 1
     for card in day.cards["07:00"]:
-        if card["id"].startswith("call-"):
-            assert card["icon"] == "info" and not card["actions"] and facts(card)["Technician"]
-            assert labelled(card, "Call request in the notes")
         if card["id"].startswith("visit-"):
             assert card["icon"] == "info" and not card["actions"]
-    call_48214 = day.at("07:00", "call-48214")[0]
-    assert labelled(call_48214, "Call request in the notes") == [
-        "Please call the site contact 30 minutes before arrival"
-    ]
 
 
 async def test_0850_the_moved_visit_gets_its_notice_and_the_waiting_jobs_a_proposal() -> None:
@@ -355,12 +347,12 @@ async def test_the_model_was_called_only_by_the_report_writer_and_never_for_a_no
     )
 
 
-async def test_each_visit_notice_and_call_card_is_posted_once_in_the_whole_day() -> None:
+async def test_each_visit_notice_is_posted_once_in_the_whole_day() -> None:
     day = await the_day()
     notice_cards = [c["id"] for c in day.all_cards() if c["id"].startswith("visit_notice-")]
-    assert notice_cards == ["visit_notice-48217"]
-    call_cards = [c["id"] for c in day.all_cards() if c["id"].startswith("call-")]
-    assert len(call_cards) == len(set(call_cards)) == len(TODAY)
+    assert sorted(notice_cards) == ["visit_notice-48217", "visit_notice-48219", "visit_notice-48223"]
+    assert len(notice_cards) == len(set(notice_cards))
+    assert not [c for c in day.all_cards() if c["id"].startswith("call-")]
     proposals = [c["id"] for c in day.all_cards() if c["id"].startswith("schedule-")]
     assert len(proposals) == len(set(proposals)) == 3
 
@@ -396,13 +388,6 @@ async def test_pressing_each_button_once() -> None:
     assert any(f["value"] == "Approved" or "by hand" in f["value"] for f in cards[-1]["facts"])
     saved = day.ledger.latest_draft(48217, "visit_notice")
     assert saved is not None and saved.status == "good"
-
-    # Draft the notice anyway, on the client who asked for no notices: the notice is drafted after all
-    result, cards = await run_decision(
-        client_notice.on_decision, decision("no-notices-48223", "draft_anyway"), deps
-    )
-    assert result.outcome == "needs_a_person", result.why
-    assert cards[-1]["id"] == "visit_notice-48223" and cards[-1]["actions"]
 
     # Needs changes with a note: the model is asked (the reviser) and a new waiting draft replaces the card
     before = day.ledger.latest_draft(48213, "on_the_way")

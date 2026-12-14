@@ -96,10 +96,8 @@ def test_the_notice_and_scheduling_rules_load() -> None:
     rules = load_rules()
     assert rules.notice.window_max_days == 28
     assert rules.notice.window_min_days == 14
-    assert rules.notice.late_gap_days == 2
-    assert rules.notice.min_days_before_visit == 2
     assert rules.notice.quote_max_chars == 200
-    assert "no notices" in rules.notice.no_notice_phrases
+    assert not hasattr(rules.notice, "no_notice_phrases")
     assert "call before" in rules.notice.call_request_phrases
     assert rules.scheduling.full_day_hours == 8.0
     assert rules.scheduling.propose_count == 3

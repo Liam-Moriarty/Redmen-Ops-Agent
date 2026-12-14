@@ -44,7 +44,7 @@ def test_it_prints_the_notice_with_its_draft_and_the_on_the_way_card(
     out = run_play(capsys)
     first, *_, last = out.strip().splitlines()
     assert first.endswith("08:50") and len(first.split()[0]) == 10  # "<anchor day> 08:50"
-    assert "Visit notice to approve" in out and "48217" in out and "Call before going: " in out
+    assert "Visit notice to approve" in out and "48217" in out
     assert "    Hello " in out  # the draft text, indented
     assert "visit-notice-48217.txt" in out
     assert '"On the way" email to approve' in out and "on-the-way-48213.txt" in out

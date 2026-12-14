@@ -38,11 +38,6 @@ def _texts(visit: Visit) -> list[str]:
     return [visit.access_notes, visit.job.description]
 
 
-def no_notice_line(visit: Visit, rules: NoticeRules) -> str | None:
-    """A line saying the client wants no visit notices, or None."""
-    return find_line(_texts(visit), rules.no_notice_phrases, rules.quote_max_chars)
-
-
 def call_request_line(visit: Visit, rules: NoticeRules) -> str | None:
     """A line asking for a call before the technician goes, or None."""
     return find_line(_texts(visit), rules.call_request_phrases, rules.quote_max_chars)

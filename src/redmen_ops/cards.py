@@ -237,27 +237,6 @@ def no_email_card(visit: Visit, kind: DraftKind) -> None:
     )
 
 
-DRAFT_ANYWAY = "draft_anyway"
-NO_NOTICES_ACTIONS: list[dict[str, str]] = [{"decision": DRAFT_ANYWAY, "label": "Draft the notice anyway"}]
-
-
-def no_notices_card(visit: Visit, line: str) -> None:
-    """No visit notice was drafted because the notes say the client wants none. The line found is shown."""
-    sid = visit.schedule.id
-    _post(
-        title=f"No notice email: {visit.site_name}, {short_day(visit.visit_day)}",
-        card_id=f"no-notices-{sid}",
-        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
-        facts=[
-            *visit_facts(visit, _rules()),
-            _fact("Why", "The client asked for no notices."),
-            _fact("Found in the notes", line),
-        ],
-        actions=NO_NOTICES_ACTIONS,
-        icon="decide",
-    )
-
-
 def call_ahead_card(visit: Visit, line: str | None) -> None:
     """Too late for a notice email: the technician or the OSA calls the client before going."""
     sid = visit.schedule.id

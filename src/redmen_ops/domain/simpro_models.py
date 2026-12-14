@@ -85,7 +85,7 @@ class Tag(_Record):
 class Job(_Record):
     """The job a visit belongs to. Its internal notes (`Notes`), prices and custom fields are not read.
 
-    The description (the attendance template staff fill in) is read for a "no notices" line or a call request,
+    The description (the attendance template staff fill in) is read for a call request,
     and the stage for whether the job is waiting for a technician."""
 
     id: int = Field(alias="ID")

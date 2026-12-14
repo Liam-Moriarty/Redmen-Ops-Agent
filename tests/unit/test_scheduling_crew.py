@@ -99,7 +99,8 @@ async def test_the_card_proposes_a_day_and_technicians() -> None:
         ("Technician", "Hannah Doyle (0 h already booked)"),
         ("Technician", "Liam Kerr (0 h already booked)"),
         ("Checked", "Who is free that day"),
-        ("Not checked yet", "Skills, tools and gear, certificates and licences"),
+        ("Skills, certificate and licence", "checked"),
+        ("Not checked yet", "Tools and gear"),
         ("Next", "Staff book the visit in Simpro. Redmen Ops does not book it."),
     ]
     warn = [f["label"] for f in card["facts"] if f["tone"] == "warn"]

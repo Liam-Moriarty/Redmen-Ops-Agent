@@ -1,4 +1,4 @@
-"""Reads the notes staff keep for a site and a job, for two kinds of line: "no notices" and a call request.
+"""Reads the notes staff keep for a site and a job for a call request: a call before the visit.
 
 The texts are the site's public notes and the job description (the attendance template), both already cleaned
 and redacted when the visit was built. A job's internal notes and the site's private notes are never read.

@@ -17,6 +17,7 @@ from redmen_ops.domain.job_ref import DraftKind
 from redmen_ops.domain.simpro_models import Job
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_templates import format_day
+from redmen_ops.drafting.reply_reader import Outcome, ReplyReading
 from redmen_ops.guardrails.redact import redact
 from redmen_ops.rules import Rules, load_rules
 from redmen_ops.store.ledger import FieldNotes
@@ -241,8 +242,8 @@ def no_email_card(visit: Visit, kind: DraftKind) -> None:
     )
 
 
-def call_ahead_card(visit: Visit, line: str | None) -> None:
-    """Too late for a notice email: the technician or the OSA calls the client before going."""
+def call_ahead_card(visit: Visit, line: str) -> None:
+    """The job notes carry a call request: the technician calls the client before going."""
     sid = visit.schedule.id
     _post(
         title=f"Call before going: {visit.site_name}, {short_day(visit.visit_day)}",
@@ -250,11 +251,124 @@ def call_ahead_card(visit: Visit, line: str | None) -> None:
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[
             *visit_facts(visit, _rules()),
-            _fact("Why", "It is too late for a notice email."),
-            _fact("Next", "The technician or the OSA should call the client before going."),
-            _fact("Call request in the notes", line or "None found"),
+            _fact("Why", "The client asked for a call before the visit."),
+            _fact("Call request in the notes", line),
+            _fact("Next", "The technician should call the client before going."),
         ],
         icon="info",
+    )
+
+
+def waiting_card(visit: Visit, round_: int) -> None:
+    """The notice went out: staff paste the client's reply here, or record an answer given by phone."""
+    sid = visit.schedule.id
+    reply_field = {
+        "key": "reply",
+        "label": "The client's reply",
+        "kind": "long",
+        "required": True,
+        "hint": "Paste the reply. Remove email addresses and phone numbers first.",
+    }
+    _post(
+        title=f"Waiting for the client: {visit.site_name}, {short_day(visit.visit_day)}",
+        card_id=f"waiting-{sid}-{round_}",
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact("Notice", f"Notice {round_}"),
+            _fact("Next", "Paste the client's reply when it arrives, or record an answer given by phone."),
+        ],
+        actions=[
+            {"decision": "replied", "label": "Client replied", "input": "fields", "fields": [reply_field]},
+            {"decision": "approved_by_phone", "label": "Approved by phone"},
+            {"decision": "declined_by_phone", "label": "Declined by phone", "input": "note"},
+        ],
+        icon="decide",
+    )
+
+
+_OUTCOME_WORDS = {
+    Outcome.APPROVED: "Approved",
+    Outcome.NOT_APPROVED: "Not approved",
+    Outcome.DECLINED: "Declined",
+    Outcome.NEW_DATE: "Asked for a different date",
+    Outcome.MORE_NOTICE: "Asked for more notice",
+    Outcome.NOT_CLEAR: "Not clear",
+}
+
+
+def reading_card(visit: Visit, round_: int, reading: ReplyReading, reply_text: str) -> None:
+    """The crew's reading of the pasted reply, beside the reply. Staff press the outcome."""
+    sid = visit.schedule.id
+    words = _OUTCOME_WORDS[reading.outcome]
+    if reading.outcome is Outcome.NOT_APPROVED and not reading.reason:
+        words += " (no reason given)"
+    hint = (
+        f"The crew found {format_day(reading.asked_for)}"
+        if reading.asked_for is not None
+        else "Pick the date the client asked for"
+    )
+    date_field = {
+        "key": "new_date",
+        "label": "The date the client asked for",
+        "kind": "date",
+        "required": True,
+        "hint": hint,
+    }
+    _post(
+        title=f"The client replied: {visit.site_name}, {short_day(visit.visit_day)}",
+        card_id=f"reply-{sid}-{round_}",
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact("Crew's reading", words),
+            _fact("Reason given", reading.reason or ""),
+            _fact("Date asked for", format_day(reading.asked_for) if reading.asked_for is not None else ""),
+        ],
+        actions=[
+            {"decision": "approved", "label": "Approved"},
+            {"decision": "ask_why", "label": "Not approved, ask why"},
+            {"decision": "declined", "label": "Declined"},
+            {"decision": "new_date", "label": "Different date", "input": "fields", "fields": [date_field]},
+            {"decision": "more_notice", "label": "More notice"},
+            {"decision": "not_clear", "label": "Not clear"},
+        ],
+        note="The crew only reads the reply. Nothing changes until staff press an outcome.",
+        files=[("client-reply.txt", reply_text.encode("utf-8"))],
+        icon="decide",
+    )
+
+
+def approved_card(visit: Visit) -> None:
+    sid = visit.schedule.id
+    _post(
+        title=f"Approved: lock the job in Simpro: {visit.site_name}, {short_day(visit.visit_day)}",
+        card_id=f"approved-{sid}",
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact("Why", "The client approved the notice."),
+            _fact("Next", "Lock the job and add the parking, access instructions and material location."),
+        ],
+        icon="done",
+    )
+
+
+def no_approval_card(visit: Visit) -> None:
+    sid = visit.schedule.id
+    _post(
+        title=f"No approval yet: {visit.site_name}, {short_day(visit.visit_day)}",
+        card_id=f"no-approval-{sid}",
+        job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
+        facts=[
+            *visit_facts(visit, _rules()),
+            _fact(
+                "Why",
+                "No approval from the client yet. "
+                "The approved process says the visit does not go ahead without it.",
+            ),
+        ],
+        icon="stopped",
     )
 
 
@@ -400,25 +514,49 @@ def jobs_to_schedule_card(lines: Sequence[JobLine], day: date) -> None:
     )
 
 
-SCHEDULE_CHECKED = "Who is free that day"
-SCHEDULE_NOT_CHECKED = "Skills, tools and gear, certificates and licences"
 SCHEDULE_NEXT = "Staff book the visit in Simpro. Redmen Ops does not book it."
+GEAR_NOT_CHECKED = "Tools and gear"
 
 
 def _hours(value: float) -> str:
     return f"{value:g} h"
 
 
-def schedule_card(job: Job, site_name: str, proposal: Proposal) -> None:
-    """The Scheduling crew's proposal for one job: a day and up to three technicians, or "by hand"."""
+def schedule_card(job: Job, site_name: str, proposal: Proposal, *, asked_for: date | None = None) -> None:
+    """The Scheduling crew's proposal for one job: a day and up to three technicians, or "by hand".
+
+    `asked_for` is the date the client asked for in a reply: the card then says so."""
     due = format_day(job.due_date) if job.due_date is not None else "No due date"
     name = job.name  # cleaned by the crew; _post redacts every fact again
-    if proposal.day is None:
+    skills = "checked" if proposal.qualifications_checked else "not checked (no list)"
+    gear = [] if proposal.gear_checked else [_fact("Not checked yet", GEAR_NOT_CHECKED, "warn")]
+    reschedule = (
+        [
+            _fact("For a new date the client asked for", format_day(asked_for)),
+        ]
+        if asked_for is not None
+        else []
+    )
+    if proposal.nobody_qualifies:
+        title = "Schedule this job by hand"
+        facts = [
+            _fact("Job", name),
+            _fact("Due", due),
+            *reschedule,
+            _fact("Why", "No technician has the skills, certificate or licence for this job."),
+            _fact("Looked for", ", ".join(proposal.required) or "Nothing listed"),
+            *gear,
+            _fact("Next", "Schedule this job by hand in Simpro."),
+        ]
+    elif proposal.day is None:
         title = f"Schedule by hand: {site_name}"
         facts = [
             _fact("Job", name),
             _fact("Due", due),
+            *reschedule,
             _fact("Why", "Nobody is free before the due date."),
+            _fact("Skills, certificate and licence", skills),
+            *gear,
             _fact("Next", "Schedule this job by hand in Simpro."),
         ]
     else:
@@ -426,13 +564,15 @@ def schedule_card(job: Job, site_name: str, proposal: Proposal) -> None:
         facts = [
             _fact("Job", name),
             _fact("Due", due),
+            *reschedule,
             _fact("Proposed day", format_day(proposal.day)),
             *(
                 _fact("Technician", f"{c.name} ({_hours(c.booked_hours)} already booked)")
                 for c in proposal.candidates
             ),
-            _fact("Checked", SCHEDULE_CHECKED),
-            _fact("Not checked yet", SCHEDULE_NOT_CHECKED, "warn"),
+            _fact("Checked", "Who is free that day"),
+            _fact("Skills, certificate and licence", skills),
+            *gear,
             _fact("Next", SCHEDULE_NEXT),
         ]
     _post(

@@ -201,7 +201,7 @@ async def test_0850_the_moved_visit_gets_its_notice_and_the_waiting_jobs_a_propo
     card = day.at("08:50", "schedule-20426")[0]
     assert card["icon"] == "decide" and not card["actions"]
     assert labelled(card, "Proposed day") == ["Monday 11 January 2027"]
-    assert labelled(card, "Not checked yet") == ["Skills, tools and gear, certificates and licences"]
+    assert labelled(card, "Not checked yet") == ["Tools and gear"]
 
 
 async def test_0850_an_on_the_way_draft_for_48213_and_none_for_48215() -> None:

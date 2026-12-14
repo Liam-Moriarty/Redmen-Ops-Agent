@@ -42,6 +42,7 @@ class Proposal:
     gear_checked: bool = False  # False: no gear record exists, so gear decided nothing
     nobody_qualifies: bool = False  # nobody holds what the job needs; no day was tried
     required: tuple[str, ...] = ()  # the skills, then the licences, looked for
+    after_due: bool = False  # the client asked for a date after the due date: searched from that date
 
 
 @dataclass(frozen=True)
@@ -100,9 +101,17 @@ def first_day(job: Job, today: date, rules: Rules, asked_for: date | None = None
     return earliest
 
 
-def candidate_days(job: Job, today: date, rules: SchedulingRules, start: date | None = None) -> list[date]:
-    """Working days from `start` (default tomorrow) up to the due date, or `days_ahead_without_due` ahead."""
-    last = job.due_date or today + timedelta(days=rules.days_ahead_without_due)
+def candidate_days(
+    job: Job, today: date, rules: SchedulingRules, start: date | None = None, *, after_due: bool = False
+) -> list[date]:
+    """Working days from `start` (default tomorrow) up to the due date, or `days_ahead_without_due` ahead.
+
+    `after_due`: the client asked for a date after the due date, so the search runs
+    `days_ahead_without_due` days from `start` instead of stopping at the due date."""
+    if after_due and start is not None:
+        last = start + timedelta(days=rules.days_ahead_without_due)
+    else:
+        last = job.due_date or today + timedelta(days=rules.days_ahead_without_due)
     days = []
     day = start or today + timedelta(days=1)
     while day <= last:
@@ -127,21 +136,32 @@ async def propose(
     rules = deps.rules.scheduling
     skills, licences = deps.rules.requirements_of(job)
     required = skills + licences
-    days = candidate_days(job, today, rules, first_day(job, today, deps.rules, asked_for))
+    start = first_day(job, today, deps.rules, asked_for)
+    after_due = asked_for is not None and job.due_date is not None and start > job.due_date
+    days = candidate_days(job, today, rules, start, after_due=after_due)
     technicians = [e for e in await deps.simpro.list_employees() if is_technician(e, rules)]
     rows = await deps.whiteboard.list_qualifications()
     checked = rows is not None
     by_staff = {q.staff_id: q for q in rows or []}
-    if checked:  # skills do not change by day: settled once, before any day is tried
+    if checked:  # settled once, before any day is tried: the skills, and every licence held and still
+        # valid on the first day (a licence only runs out, so one not valid then is never valid later)
         technicians = [
-            e for e in technicians if e.id in by_staff and qualifies(by_staff[e.id], skills, (), today)
+            e for e in technicians if e.id in by_staff and qualifies(by_staff[e.id], skills, licences, start)
         ]
         if not technicians:
             return Proposal(
-                job.id, None, (), qualifications_checked=True, nobody_qualifies=True, required=required
+                job.id,
+                None,
+                (),
+                qualifications_checked=True,
+                nobody_qualifies=True,
+                required=required,
+                after_due=after_due,
             )
     if not days:
-        return Proposal(job.id, None, (), qualifications_checked=checked, required=required)
+        return Proposal(
+            job.id, None, (), qualifications_checked=checked, required=required, after_due=after_due
+        )
     schedules = await deps.simpro.list_schedules(days[0], days[-1])  # read once for the whole range
     gear_checked = False
     for day in days:
@@ -161,8 +181,14 @@ async def propose(
             continue
         free.sort(key=lambda c: (c.booked_hours, c.name))
         return Proposal(
-            job.id, day, tuple(free[: rules.propose_count]), checked, gear_checked, False, required
+            job.id, day, tuple(free[: rules.propose_count]), checked, gear_checked, False, required, after_due
         )
     return Proposal(
-        job.id, None, (), qualifications_checked=checked, gear_checked=gear_checked, required=required
+        job.id,
+        None,
+        (),
+        qualifications_checked=checked,
+        gear_checked=gear_checked,
+        required=required,
+        after_due=after_due,
     )

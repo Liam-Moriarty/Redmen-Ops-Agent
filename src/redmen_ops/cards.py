@@ -516,6 +516,8 @@ def jobs_to_schedule_card(lines: Sequence[JobLine], day: date) -> None:
 
 SCHEDULE_NEXT = "Staff book the visit in Simpro. Redmen Ops does not book it."
 GEAR_NOT_CHECKED = "Tools and gear"
+AFTER_DUE = "The date asked for is after the due date"
+NOBODY_FREE_AFTER_DUE = "Nobody is free in the days searched from the date asked for."
 
 
 def _hours(value: float) -> str:
@@ -537,6 +539,8 @@ def schedule_card(job: Job, site_name: str, proposal: Proposal, *, asked_for: da
         if asked_for is not None
         else []
     )
+    if proposal.after_due:
+        reschedule.append(_fact("Check", AFTER_DUE, "warn"))
     if proposal.nobody_qualifies:
         title = "Schedule this job by hand"
         facts = [
@@ -554,7 +558,9 @@ def schedule_card(job: Job, site_name: str, proposal: Proposal, *, asked_for: da
             _fact("Job", name),
             _fact("Due", due),
             *reschedule,
-            _fact("Why", "Nobody is free before the due date."),
+            _fact(
+                "Why", NOBODY_FREE_AFTER_DUE if proposal.after_due else "Nobody is free before the due date."
+            ),
             _fact("Skills, certificate and licence", skills),
             *gear,
             _fact("Next", "Schedule this job by hand in Simpro."),

@@ -184,3 +184,14 @@ async def test_reschedule_reference_proposes_from_the_asked_date(tmp_path: Path)
 async def test_a_bad_reschedule_reference_gives_failed(ref: str) -> None:
     result, cards = await run_crew(scheduling.run, ref, deps_at("07:00"), "scheduling")
     assert result.outcome == "failed" and cards == []
+
+
+async def test_a_date_asked_for_after_the_due_date_is_proposed_and_the_card_says_so(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "l.sqlite3")
+    ref = "reschedule:20421:2027-01-11"  # after its due date (31 Dec)
+    result, (card,) = await run_crew(scheduling.run, ref, deps_at("07:00", ledger), "scheduling")
+    assert result.outcome == "done" and result.why == "A technician and a day are proposed."
+    shown = dict(facts(card))
+    assert shown["Proposed day"] == "Monday 11 January 2027"
+    assert shown["Check"] == "The date asked for is after the due date"
+    assert "Nobody is free before the due date." not in repr(card)

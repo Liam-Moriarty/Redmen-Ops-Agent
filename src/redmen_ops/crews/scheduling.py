@@ -92,7 +92,7 @@ async def run(job: CrewJob) -> CrewResult:
         await _post_proposal(deps, record, proposal)
         claimed = None
         if proposal.day is None:
-            return CrewResult("done", "Nobody is free before the due date.", fingerprint=job.job)
+            return CrewResult("done", _nobody(proposal), fingerprint=job.job)
         return CrewResult("done", "A technician and a day are proposed.", fingerprint=job.job)
     except Exception as error:
         return _failed(job, job_id, error)
@@ -116,7 +116,7 @@ async def _reschedule(job: CrewJob, job_id: int, asked_for: date) -> CrewResult:
         proposal = await propose(record, today, deps, asked_for=asked_for)
         await _post_proposal(deps, record, proposal, asked_for)
         if proposal.day is None:
-            return CrewResult("done", "Nobody is free before the due date.", fingerprint=job.job)
+            return CrewResult("done", _nobody(proposal), fingerprint=job.job)
         return CrewResult("done", "A technician and a day are proposed.", fingerprint=job.job)
     except Exception as error:
         return _failed(job, job_id, error)
@@ -127,6 +127,15 @@ async def _post_proposal(deps: Deps, record: Job, proposal: Proposal, asked_for:
     site_name = safe_text(site.name if site is not None else record.site.name)
     cleaned = record.model_copy(update={"name": safe_text(record.name)})
     schedule_card(cleaned, site_name, proposal, asked_for=asked_for)
+
+
+def _nobody(proposal: Proposal) -> str:
+    """What the crew says when it proposes no day."""
+    if proposal.nobody_qualifies:
+        return "No technician has the skills, certificate or licence for this job."
+    if proposal.after_due:
+        return "Nobody is free in the days searched from the date asked for."
+    return "Nobody is free before the due date."
 
 
 def _failed(job: CrewJob, job_id: int, error: Exception) -> CrewResult:

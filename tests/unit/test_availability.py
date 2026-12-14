@@ -292,3 +292,43 @@ def test_asked_for_date_in_the_past_starts_tomorrow() -> None:
     assert first_day(job(None, "General visit"), MONDAY, rules, asked_for=MONDAY - timedelta(days=3)) == date(
         2026, 12, 29
     )
+
+
+# ---- final fix pass ----
+
+
+async def test_a_date_asked_for_after_the_due_date_is_searched_from_that_date() -> None:
+    asked = date(2027, 1, 20)  # the job is due Friday 15 January
+    got = await proposal_with(
+        FakeSimpro(TEAM), job(date(2027, 1, 15), "Sprinkler monthly test"), asked_for=asked
+    )
+    assert got.day == asked and got.after_due
+    away = away_on([asked + timedelta(days=n) for n in range(0, 40)])
+    none = await proposal_with(
+        FakeSimpro(TEAM, absences=away), job(date(2027, 1, 15), "Sprinkler monthly test"), asked_for=asked
+    )
+    assert (
+        none.day is None and none.after_due
+    )  # searched from the date asked for, not stopped at the due date
+    before = await proposal_with(
+        FakeSimpro(TEAM), job(date(2027, 1, 15), "Sprinkler monthly test"), asked_for=date(2027, 1, 12)
+    )
+    assert before.day == date(2027, 1, 12) and not before.after_due
+
+
+async def test_a_required_licence_nobody_holds_means_nobody_qualifies() -> None:
+    rules = deps_at("07:00").rules
+    kinds = dict(rules.job_kinds)
+    kinds["sprinkler_test"] = replace(kinds["sprinkler_test"], licences=("Backflow",))
+    expired = Licence(name="Backflow", expires=date(2026, 12, 1))  # ran out before the search starts
+    simpro = FakeSimpro(TEAM)
+    deps = replace(
+        deps_at("07:00"),
+        simpro=simpro,
+        whiteboard=FakeWhiteboard([row(1, [SPRINKLER]), row(2, [SPRINKLER], (expired,))]),
+        rules=replace(rules, job_kinds=kinds),
+    )
+    got = await propose(SPRINKLER_JOB, MONDAY, deps)
+    assert got.nobody_qualifies and got.day is None and got.candidates == ()
+    assert got.required == (SPRINKLER, "Backflow")
+    assert simpro.schedule_reads == 0  # no day was tried

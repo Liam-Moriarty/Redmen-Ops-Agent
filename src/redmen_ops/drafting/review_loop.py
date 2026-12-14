@@ -167,6 +167,11 @@ def build_report_writer() -> LlmAgent:
     return _writer()
 
 
+def build_agent(name: str, prompt: str, description: str, **extra: Any) -> LlmAgent:
+    """A model agent with no tool, no history and no hand-over, for the other readers of the service."""
+    return _agent(name, prompt, description, [], **extra)
+
+
 def _log_failure(agent: LlmAgent, exc: Exception) -> None:
     """The agent and the error only: never the draft, the facts or the note."""
     get_logger(__name__).warning(
@@ -190,6 +195,11 @@ async def _run(runner: AdkRunner, agent: LlmAgent, text: str) -> str:
     if not isinstance(reply, str) or not reply.strip():
         raise ModelUnavailable("The model gave an empty answer.")
     return reply
+
+
+async def run_model(runner: AdkRunner, agent: LlmAgent, text: str) -> str:
+    """One model call, with the time limit and plain errors of the drafting agents."""
+    return await _run(runner, agent, text)
 
 
 def _plain(reply: str) -> str:

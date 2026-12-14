@@ -4,6 +4,44 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Added (15 Dec 2026): the agentic notice flow
+- **Qualified technicians first.** The Scheduling crew reads a made-up list in the shape of the OSA Whiteboard ("Tech
+  skill-set": skills, certificates and licences with an expiry date) through a new read-only port, and proposes only the
+  technicians who hold what the kind of job needs (`skills` and `licences` per job kind in the rules file). A licence is
+  checked on each day tried. Nobody qualified gives "Schedule this job by hand" with what was looked for. A Simpro UAT
+  replay has no list: the card says "Skills, certificate and licence: not checked (no list)". Gear has no source yet and
+  never blocks: the card says "Not checked yet: Tools and gear".
+- **The day search** starts 2 weeks ahead (`window_min_days`), or tomorrow for an urgent job or a due date closer than
+  that, or on the date the client asked for.
+- **Every job gets a notice**: on the day the visit is 4 weeks away, or straight away when it is closer (a weekend day
+  moves to the Monday if that is still before the visit). None once the visit day has come.
+- **The client's reply.** Once staff mark a notice as sent, a "Waiting for the client" card has a box to paste the reply
+  ("Client replied"), and "Approved by phone" and "Declined by phone" buttons. The crew reads a pasted reply (one model
+  call; the quoted reason must be in the reply word for word and a date must be a working day after today, or they are
+  dropped) and posts "The client replied" with its reading. Staff press the outcome: Approved, Not approved ask why (a
+  short "why" email), Declined (an email to the KAM and the CEA quoting the client's reason), Different date (the
+  Scheduling crew proposes again from that date; once booked, a new notice for the new day, not a "visit moved" email),
+  More notice (a new notice for the same day), or Not clear. A second press, or a press on an older round's card,
+  changes nothing.
+- **Approved**: "Approved: lock the job in Simpro", and "Call before going" when the notes ask for a call.
+- **No approval, no visit**: "on the way" is drafted only for an approved visit (otherwise an information card). One
+  "No approval yet" card 2 working days before a visit that is still waiting (`approval_warning_days`).
+- **Urgent jobs** (the repair kind: repair, call-out, fault, and now fire trip) need no approval: approved from the
+  start, the call card comes with the notice, and "on the way" is drafted as before.
+- The job board shows "Waiting for the client", "Approved" and "Declined by the client"; `list_jobs` with "booked"
+  lists all three with the plain booked jobs.
+- Ledger (schema 3): notice rounds, pasted replies (redacted, with the checked reason), reply answers and the approval
+  state. Rules: `reply_max_chars`, `approval_warning_days`, and per job kind `urgent`, `skills`, `licences`.
+- Made-up records: the Whiteboard list (`fixtures/whiteboard/qualifications.json`); job 20417 now asks for a call
+  before arrival.
+
+### Removed (15 Dec 2026)
+- The "Call before going" card for a job too late for a notice, and the `late_gap_days` and `min_days_before_visit`
+  rules: every job now gets a notice, and the call card follows the client's approval.
+- "No notices" in the notes, its "No notice email" card and the "Draft the notice anyway" button.
+- Upgrading: Hub items and cards made before this change (old call cards, "no notices" cards) may fail when pressed or
+  worked. Run `docker compose down -v` before the next walk-through.
+
 ### Added (10 Dec 2026): replaying a day from Simpro UAT
 - `REDMEN_OPS_DATA_SOURCE=simpro_uat` replays a past day of real visits from Simpro UAT (`REDMEN_OPS_REPLAY_DAY`, the
   first `REDMEN_OPS_UAT_MAX_VISITS` job visits a day) on the hand-driven clock, read through Redadair's MCP server with
@@ -23,10 +61,10 @@ All notable changes to this project are recorded here, following [Keep a Changel
 - **Notice timing** in the Client notice crew: a visit notice card appears on the day the notice should go out (4 weeks
   before the visit at the earliest; straight away 2 to 4 weeks before; 2 days after the job came in when closer; a
   weekend day moves to the Monday). Too late for that, a "Call before going" card replaces the notice and quotes a call
-  request from the notes.
+  request from the notes. (Replaced on 15 Dec 2026: every job gets a notice; see above.)
 - **"No notices" in the notes**: a line in the site's public notes or the job description stops the notice; its card
   shows the line and has a "Draft the notice anyway" button. That client gets no "on the way" or "visit moved" email
-  either, unless staff press it.
+  either, unless staff press it. (Removed on 15 Dec 2026.)
 - **No email on file** (edge case 7): no email is drafted and one card per visit tells staff at once.
 - Reads: a job's `Description` and `Stage`, and the employees list (four columns, no contact details).
 - Made-up records: job 20429 / visit 48223 (no notices), job 20430 / visit 48224 (no email on file), leave for Owen

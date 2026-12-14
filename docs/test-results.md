@@ -15,6 +15,43 @@ What changed between the runs:
 The file names are in UTC. A person must still read the answers before a case counts as passed (R22).
 Run 2 was read by Fernando on 2026-12-10, so the ten cases count as passed.
 
+## The agentic notice flow (run on 2026-12-15)
+
+Run: `docker compose run --rm tests` gave `1675 passed, 36 deselected`. `ruff check .`, `ruff format --check .` and
+`mypy src` clean. The Hub kit's own check: `READY TO DEPLOY` (the same six crews and looks).
+
+The made-up day at crew level (`tests/e2e/test_made_up_day.py`) now shows, with nobody pressing a button:
+
+| Clock | What appears now | Why |
+|---|---|---|
+| 07:00 | A progress card for each of the 12 booked visits; `visit_notice-48219` (30 Dec) and `visit_notice-48223` (12 Jan); `no-email-48224` (14 Jan). No call cards and no "no notices" card | Every job gets a notice once its visit is 4 weeks away or closer; a visit on the day has nothing to tell; the "no notices" line is no longer read |
+| 08:50 | `visit_notice-48217` (moved to 11 Jan; names the new day); `schedule-20426`, `-20427`, `-20428` (proposed day Monday 11 January 2027, "Tools and gear" not checked yet); `info-48213` and `info-48214`, no "on the way" draft | The day search starts 2 weeks ahead. 48213: the client has not approved. 48214: its status is too old |
+| 09:50 | `info-48215` (late status), `info-48216` (not approved), `info-48222`; 48214 shows "No longer on the way" | No approval, no "on the way" draft |
+| 15:35 | Reports for 48214, 48218, 48220, 48221, and `info-48218`, `-48220`, `-48221` (set off, not approved) | As above |
+
+10:35 and 11:35 are as before.
+
+**The approval loop** (same file, the `test_loop_` tests) reads the same records from Monday 21 December: a notice for
+every visit of the next four weeks; staff mark each sent and paste the client's reply on the waiting card (the reader is
+a stand-in that answers per reply). One visit down each path:
+
+| Visit | Path | What it shows |
+|---|---|---|
+| 48213 | A pasted yes, then Approved | `approved-48213` and `call-48213` (the notes ask for a call before arrival); on the made-up day `on_the_way-48213` |
+| 48215 | Declined with a reason | `declined-48215`, the email to the KAM and the CEA quoting the reason; state declined |
+| 48216 | "No" with no reason, Not approved ask why, the answer pasted, Approved | `ask_why-48216`, a new waiting card, `approved-48216`; `on_the_way-48216` at 09:50 |
+| 48217 | Different date (11 January) | A proposal "For a new date the client asked for"; once moved in Simpro, a round 2 notice for the new day and no "visit moved" email |
+| 48220 | More notice | A round 2 notice for the same day; waiting again |
+| 48223 | No reply | `no-approval-48223` on Friday 8 January, once (48217 and 48220 are warned on Thursday 24 December) |
+| 48214 | An urgent repair | Its notice says "Urgent job: no approval needed", the call card comes with it, no waiting card, `on_the_way-48214` at 07:55 |
+
+The reader is asked once per pasted reply (6), and no card holds an email address or phone number. The Simpro UAT replay
+(`tests/e2e/test_uat_replay.py`) adds one check: with no Whiteboard list, the proposal card says "Skills, certificate and
+licence: not checked (no list)" and never "nobody qualifies".
+
+The walk-through in the Hub has not been run on this change. Start it with `docker compose down -v` (see
+`docs/runbook.md`, "Since 15 December 2026").
+
 ## Scheduling crew, notice timing, weekends and the no-email card (run on 2026-12-10)
 
 New tests were written first and seen failing. Run: `docker compose run --rm tests` gave `1370 passed, 35 deselected`
@@ -32,6 +69,7 @@ The made-up day at crew level (`tests/e2e/test_made_up_day.py`, now with the Sch
 
 Everything after 08:50 is as before. Buttons pressed once each now also include "Draft the notice anyway" on
 `no-notices-48223` (a `visit_notice-48223` draft follows), and "Draft is good" is pressed on `visit_notice-48217`.
+(This 10 Dec table is replaced by the 15 Dec section above: the call cards and the "no notices" card are gone.)
 
 Status on 2026-12-03 (kept for history): the live suite was built and skipped by default; it had not been run against the real model.
 

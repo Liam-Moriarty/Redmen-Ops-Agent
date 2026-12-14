@@ -10,14 +10,14 @@ sick_activity_names = ["Sick Leave", "Off Sick"]
 # When a client gets a visit notice. Days are calendar days (rule 4, confirmed by Fernando, 10 Dec 2026).
 [notice]
 window_max_days = 28        # the notice goes out 4 weeks before the visit at the earliest
-window_min_days = 14        # a job that comes in 2 to 4 weeks before the visit gets its notice straight away
+window_min_days = 14        # the Scheduling crew starts its day search this many days ahead (tomorrow if urgent or due sooner)
 quote_max_chars = 200       # how much of a line from the notes a card quotes
 reply_max_chars = 4000      # how much of a pasted client reply is kept
-approval_warning_days = 2   # staff are warned this many days before the visit if the client has not approved
-# Phrases looked for in the site's public notes and the job description, case-blind.
+approval_warning_days = 2   # staff are warned this many working days before the visit if the client has not approved
+# Phrases looked for in the site's public notes and the job description, case-blind: a call request gives the "Call before going" card.
 call_request_phrases = ["call before", "phone before", "ring before", "call on approach", "phone on approach", "call ahead", "minutes before arrival", "minutes before attending"]
 
-# How the Scheduling crew proposes a technician and a day (availability only for now).
+# How the Scheduling crew proposes a technician and a day (who is free, and the skills, certificates and licences on the Whiteboard list).
 [scheduling]
 technician_word = "Technician"   # an employee whose position contains this word can be proposed
 working_days = [0, 1, 2, 3, 4]   # Monday to Friday; also the days the morning cards come (no work on weekends)

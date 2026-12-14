@@ -50,13 +50,13 @@ Step by step:
 | Package | Its one job |
 |---|---|
 | `domain/` | The shapes of the data: Simpro records (`simpro_models.py`), the Redadair test form (`forms_models.py`, provisional), the `Visit` the crews see, the `JobRef` text that travels through a card button, and the completed-visit check |
-| `gateways/` | Reading from the outside world: the two read-only ports, the made-up readers (`fixture_*.py`), `factory.py` that builds them on the hand-driven clock, and `read_only.py`, the guard every real HTTP reader must go through |
+| `gateways/` | Reading from the outside world: the three read-only ports (Simpro, Redadair Forms, the Whiteboard list), the made-up readers (`fixture_*.py`), `factory.py` that builds them on the hand-driven clock, and `read_only.py`, the guard every real HTTP reader must go through |
 | `guardrails/` | Making text safe: `redact` (email and phone numbers), `untrusted` (clean a text, mark it as a record), `screen` and `callbacks` (the three guards of the Captain) |
-| `store/` | The service's own memory: a SQLite ledger of claims (never draft the same email twice), drafts, visit decisions, collected notes and the first day each visit was seen |
+| `store/` | The service's own memory: a SQLite ledger of claims (never draft the same email twice), drafts and their notice round, notice rounds, pasted client replies, the client's approval, visit decisions, collected notes and the first day each visit was seen |
 | `rules/` | The working rules in one versioned file (`rules.v1.toml`): minutes before a status is stale, job kinds and their wording, what each needs |
-| `watch/` | Reading visits: `assemble.py` builds one clean `Visit`; `events.py` finds what has happened |
-| `drafting/` | Writing and checking text: the four notice templates, the report skeleton, the two checklists, and the review loop, which is the only place a model touches a draft |
-| `crews/` | The six crews: Job board (the jobs and the morning cards), Scheduling (proposes a technician and a day), Visit watch (progress cards), Client notice (four emails, on the notice timing), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
+| `watch/` | Reading visits: `assemble.py` builds one clean `Visit`; `events.py` finds what has happened; `notice_timing.py`, `approval.py` and `availability.py` are the pure rules of the notice day, the no-approval warning and the proposal |
+| `drafting/` | Writing and checking text: the client email templates (the four notices, the "why" email, the email to the KAM and the CEA), the report skeleton, the two checklists, the review loop (the only place a model touches a draft) and the reply reader |
+| `crews/` | The six crews: Job board (the jobs and the morning cards), Scheduling (proposes a technician and a day), Visit watch (progress cards), Client notice (the client emails on the notice timing, and the client's reply), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
 | `captain/` | The one chat agent, "Redmen Ops", and its five read-only tools |
 | `app.py`, `__main__.py` | Declares the Hub agent (Captain, crews, looks, `writes=[]`) and serves it over A2A; refuses to start without a key or with an API key |
 | `cards.py`, `deps.py`, `settings.py`, `clock.py`, `logging_config.py` | Cards for the Hub; the shared readers, ledger, clock and rules; settings from the environment; the clock; redacting JSON logs |
@@ -86,6 +86,12 @@ Step by step:
 Design: `docs/superpowers/specs/2026-12-09-scheduling-and-notice-timing-design.md`. The four questions held on 9 Dec
 were answered by Fernando on 10 Dec: the rules below are confirmed, marked in the code as
 `rule N (confirmed by Fernando, 10 Dec 2026)`.
+
+> **Partly replaced on 15 Dec 2026** by the agentic notice flow (next section). Gone: the "too late" path and its
+> "Call before going" card, the "no notices" line, its "No notice email" card and "Draft the notice anyway" (claims
+> `no_notices` and `notices_wanted` are left in old ledgers and no longer read), and "availability only". Still as
+> below: the waiting-job rule, the weekend rule, "visit moved" only after a notice, and edge case 7. The diagram and
+> bullets below are kept as the 10 Dec record.
 
 ```mermaid
 flowchart LR
@@ -135,12 +141,114 @@ flowchart LR
   screen and before the model: on a first message that is only a greeting, and on a short "who are you" or
   "what can you do" at any time. Everything else goes to the model as before.
 
+## The agentic notice flow (added 15 Dec 2026)
+
+Design: `docs/superpowers/specs/2026-12-14-agentic-notice-flow-design.md` (`CLAUDE.md`, design decision 13). Redmen
+Ops follows the proposed agentic chart: qualified technicians first, a notice for every job, the client's reply pasted
+on a card and read by the crew, staff choosing the outcome, and no approval meaning no visit. Urgent jobs are exempt.
+
+```mermaid
+flowchart TD
+    J["Job waiting for a technician"] --> Q["Scheduling crew<br/>qualified (Whiteboard list), then free, day by day"]
+    Q -->|nobody qualified| H1["Card: Schedule this job by hand"]
+    Q -->|a day found| P["Card: Proposed technician"]
+    P --> B["Staff book the visit in Simpro"]
+    B --> N["Client notice crew<br/>notice 4 weeks before, or straight away"]
+    N --> D["Visit notice draft<br/>staff press Draft is good once sent"]
+    D -->|urgent job| A["Approved from the start"]
+    D --> W["Card: Waiting for the client<br/>Client replied (paste box) / Approved by phone / Declined by phone"]
+    W -->|pasted| R["Reply reader: one model call, checked in code<br/>Card: The client replied"]
+    R -->|Approved| A
+    R -->|Not approved, ask why| Y["'Why' email draft, then a new waiting card"]
+    R -->|Declined| X["Email to the KAM and the CEA<br/>state: declined"]
+    R -->|Different date| S["Scheduling crew proposes from that date<br/>once booked: a new notice, new round"]
+    R -->|More notice| M["New notice for the same day, new round"]
+    R -->|Not clear| W
+    A --> L["Card: Approved: lock the job in Simpro<br/>+ Call before going if the notes ask"]
+    A --> O["'On the way' drafted when the technician sets off"]
+    W -->|still waiting 2 working days before| G["Card: No approval yet (once per visit)"]
+```
+
+**The Whiteboard port.** `gateways/ports.py` gains `QualificationsReader` with one read, `list_qualifications()`:
+one row per technician by Simpro staff id (`domain/whiteboard_models.py`), skills as TRUE/FALSE columns, and
+certificates and licences with an expiry date. `gateways/fixture_whiteboard.py` has two readers: `FixtureWhiteboard`
+reads the made-up `fixtures/whiteboard/qualifications.json`; `NoWhiteboard` answers `None` ("no list") and is what a
+Simpro UAT replay uses. `factory.py` picks one with the Simpro reader; `deps.whiteboard` holds it.
+
+**The Scheduling crew** (`watch/availability.py`, `propose`). Each job kind in the rules file names its `skills` and
+`licences` (empty for `general`). With a list, the technicians missing a skill are dropped once, before any day;
+nobody left gives "Schedule this job by hand" with what was looked for. Then day by day from `first_day`: 2 weeks
+ahead (`[notice] window_min_days`), or tomorrow for an urgent job or a due date closer than that, or the date the
+client asked for; working days only, up to the due date (or `days_ahead_without_due`). On each day a technician must
+hold every licence unexpired that day and pass `CHECKS` (no absence, booked hours below a full day). The gear hook
+(`no_gear_record`) answers "not checked" and never blocks. With no list (`None`) the crew falls back to availability
+and the card says "Skills, certificate and licence: not checked (no list)"; it never says nobody qualifies because the
+list is missing. A second reference, `reschedule:<job>:<date>`, comes from the Client notice crew when staff press
+"Different date"; it needs no claim, and its card adds "For a new date the client asked for".
+
+**Notice timing** (`watch/notice_timing.py`). More than 4 weeks away: wait until the visit is 4 weeks away (`WAIT`).
+4 weeks or less: straight away (`SEND`), a weekend send day moved to the Monday when that is still before the visit.
+The visit day reached: `PASSED`, no notice. There is no "too late" and no "no notices" path.
+
+**Rounds and the approval state** (`store/ledger.py`, schema 3). A visit's first notice is round 1. "More notice" and
+"Different date" start a new round (table `notice_rounds`, with its reason); drafts carry a `round` column. Pasted
+replies are kept per round (table `replies`, the redacted text and the checked reason), and a round's reply is answered
+once (table `reply_answers`). Table `approvals` holds one state per visit: `waiting`, `approved` or `declined`, who
+pressed it and when. Claim kinds stay per visit and kind; a round is never a digit in a kind.
+
+**The reply loop** (`crews/client_notice.py`, `drafting/reply_reader.py`, `prompts/reply_reader.v1.md`).
+1. Staff press "Draft is good" on a visit notice once it is sent: the state becomes `waiting` and the card
+   `waiting-<visit>-<round>` appears. Urgent jobs get no waiting card. A "why" email marked sent posts a new waiting card
+   for the same round.
+2. "Client replied" carries a long text field. `on_decision` cleans the text, removes any contact detail the Hub missed,
+   cuts it to `reply_max_chars`, reads it, posts the reading card `reply-<visit>-<round>` with the reply as its text
+   file, then saves the reply. Nothing goes through the chat or its screen.
+3. The reader is one model call with no tool and no history. The reply is wrapped as untrusted data. Code checks the
+   answer: an unknown outcome is "not clear"; the reason is kept only if it is in the reply word for word (whole
+   words, the client's own casing); a date only for "different date", only if it is a working day after today. Any
+   failure is "not clear". The reading changes nothing.
+4. Staff press the outcome on the reading card. Every button checks first that the card's round is the current one
+   ("A newer notice was sent. Use the latest card.") and that the round was not answered ("This reply was already
+   answered."). It then posts its cards, changes the state, and records the answer, so a failure part way changes
+   nothing and the same button can be pressed again.
+5. A visit moved by the client's request gets a new notice in the new round, not a "visit moved" email
+   (`pending_new_date`). A move Redmen makes still gets the "visit moved" email, and an approval is kept.
+
+**After the state** (`watch/approval.py`). `needs_warning`: a visit still `waiting`, not urgent, from
+`approval_warning_days` working days before the visit, gives one `no-approval-<visit>` card (claim `no_approval`, once
+per visit, so a later round is not warned again). "On the way" is drafted only for an approved or urgent visit; otherwise
+the Travelling status gives one information card. An urgent visit is set `approved` (by "urgent job") when its notice is
+drafted, and its call card comes then.
+
+**Cards of the Client notice crew**, by id:
+
+| Card | When | Buttons |
+|---|---|---|
+| `visit_notice-<visit>` "Visit notice to approve" | The notice day; again for a new round | Draft is good, Needs changes, Not needed |
+| `waiting-<visit>-<round>` "Waiting for the client" | A notice or a "why" email marked sent (not urgent jobs) | Client replied (paste box), Approved by phone, Declined by phone (note) |
+| `reply-<visit>-<round>` "The client replied" | A reply pasted | Approved, Not approved ask why, Declined, Different date (date box), More notice, Not clear |
+| `ask_why-<visit>` "Why was the visit not approved" email | Not approved, ask why | The three draft buttons |
+| `declined-<visit>` "Email to the KAM and the CEA" | Declined, or declined by phone | The three draft buttons; next step: push the job to complete in Simpro |
+| `approved-<visit>` "Approved: lock the job in Simpro" | Approved, or approved by phone | None |
+| `call-<visit>` "Call before going" | Approved (urgent: with the notice) and the notes ask for a call | None |
+| `no-approval-<visit>` "No approval yet" | Still waiting 2 working days before the visit | None |
+| `info-<visit>` "No 'on the way' email" | Set off with no approval, or a status too old | None |
+| `on_the_way-`, `no_longer_on_the_way-`, `visit_moved-<visit>` | As before | The three draft buttons |
+| `no-email-<visit>` "No email on file" | As before (edge case 7) | None |
+
+**The job board** (`watch/jobs.py`) shows a booked visit as "Waiting for the client", "Approved" or "Declined by the
+client" from the approval state of its current visit; until staff mark the notice sent it stays "Booked". An urgent job
+shows "Approved" with "Urgent job: no approval needed". The Captain's `list_jobs` with "booked" lists booked, waiting
+for the client and approved together (each can also be asked for alone); its tools stay read only and none was added.
+
 ## The two read-only ports and how Phase 2 plugs real readers in
 
 `SimproReader` has nine methods (`list_schedules`, `get_schedule`, `get_job`, `get_site`, `list_mobile_status`,
 `get_work_order`, `list_attachments`, `get_signatures`, `list_activity_schedules`) and `FormsReader` has one
 (`get_test_form`). All are `async`, all only read, and each is called by the code; a test checks that no write-sounding
-method exists. The Simpro models hold only the fields the code reads (a site's private notes, a job's private notes,
+method exists. Since then `SimproReader` has gained `list_jobs` (4 Dec) and `list_employees` (10 Dec), and a third
+port, `QualificationsReader` (`list_qualifications`, 15 Dec), reads the Whiteboard list (see "The agentic notice flow").
+The Simpro models hold only the fields the code reads (a site's private notes, a job's private notes,
 prices and custom fields are not modelled, so they are dropped on reading), and `gateways/read_only.py` lists the same
 fields by hand as the only `columns` each route may fetch.
 
@@ -163,6 +271,7 @@ HTTP client in `src` uses `ReadOnlyTransport` (see `docs/security.md`).
 
 The crews did not change. What a replay cannot read (photos, the test form, leave, the employees list, client
 contacts) answers empty, which the crews already handle; see `docs/runbook.md`, "Replaying a day from Simpro UAT".
+A replay has no Whiteboard list either (`NoWhiteboard`): the Scheduling crew checks availability only and says so.
 
 ## Where a model is used, and where it is not
 
@@ -171,8 +280,10 @@ contacts) answers empty, which the crews already handle; see `docs/runbook.md`, 
 | The Captain | Answers staff in the chat, using five read-only tools | `captain/agent.py`, `prompts/captain.v1.md` |
 | The report writer | Turns the technician's raw work note into two wording fields of the report ("work completed", "still to do"). Code writes every other line | `drafting/review_loop.py` (`write_report_wording`), `prompts/report_writer.v1.md` |
 | The reviser (and the checker beside it) | Runs only when staff press "Needs changes" on a draft, or when a drafted report fails its checklist once. Rewrites the draft; a checklist decides whether the rewrite is allowed | `drafting/review_loop.py`, `prompts/*_checker.v1.md`, `prompts/*_reviser.v1.md` |
+| The reply reader (15 Dec 2026) | Says what a client's pasted reply means: one outcome, the client's reason and a date. Code checks the answer (the reason word for word in the reply, the date a working day after today) and staff choose the outcome; the reading changes nothing | `drafting/reply_reader.py`, `prompts/reply_reader.v1.md` |
 
-Nowhere else. The visit notices, "on the way", "no longer on the way" and "visit moved" first drafts are fixed templates.
+Nowhere else. The visit notices, "on the way", "no longer on the way", "visit moved", the "why" email and the email to
+the KAM and the CEA are fixed templates.
 Visit watch and Field notes are code. Event detection, the completed-visit check, redaction and every checklist are code.
 None of the drafting agents has a tool, none sees the earlier conversation, and each call uses a throwaway session.
 
@@ -191,6 +302,7 @@ None of the drafting agents has a tool, none sees the earlier conversation, and 
 | The model | `REDMEN_OPS_MODEL` in `.env` |
 | The Hub kit version | Replace `vendor/redadair_hub_agent/`, update `vendor/KIT_VERSION`; `tests/contract/` tells you what broke |
 | Real systems (Phase 2) | New classes in `gateways/`; `factory.py` picks them by `REDMEN_OPS_DATA_SOURCE` (today `fixture` or `simpro_uat`, the replay) |
+| The real Whiteboard list, or a gear source | A new reader in `gateways/` with `list_qualifications()` (picked in `factory.py`), and the skill names per job kind in the rules file; for gear, a `GearCheck` passed to `propose` in place of `no_gear_record` |
 | Real emailing (Phase 2) | The "Draft is good" button becomes an approving button (`approve: True`) and `writes=` is declared in `app.py`; `on_decision` sends only when the Hub says approved. Nothing in `domain/`, `drafting/` or `captain/` should need to change |
 
 ## Changed from the plan

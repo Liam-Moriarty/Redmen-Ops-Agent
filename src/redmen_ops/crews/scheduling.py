@@ -1,8 +1,8 @@
 """Scheduling crew: proposes a technician and a day for each new job. No model, no writes.
 
-It checks who is free (availability only, for now) and posts one card per job. Staff book the visit in Simpro
-by hand; Redmen Ops never books anything. Once a technician is booked, the job is no longer waiting and the
-look stops listing it.
+It checks who is qualified (the Whiteboard list) and who is free, and posts one card per job. Staff book
+the visit in Simpro by hand; Redmen Ops never books anything. Once a technician is booked, the job is no
+longer waiting and the look stops listing it.
 """
 
 from __future__ import annotations

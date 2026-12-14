@@ -108,13 +108,20 @@ def _parse(answer: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _message(reply: str, today: date) -> str:
+    """Today's date is written by the code, outside the record, so "next Tuesday" or "the 20th" can be
+    turned into a day. The code still checks the day the model gives back."""
+    day = f"{today:%A} {today.day} {today:%B %Y}"
+    return f"Today is {day} ({today.isoformat()}).\n\n{wrap('CLIENT REPLY', reply)}"
+
+
 async def read_reply(reply: str, today: date, rules: Rules, runner: AdkRunner = run_adk) -> ReplyReading:
     """One model call that says what a client's reply means. Any failure is NOT_CLEAR; staff then decide."""
     text = clean_reply(reply, rules.notice)
     if not text:
         return NOT_CLEAR
     try:
-        answer = await run_model(runner, build_reply_reader(), wrap("CLIENT REPLY", text))
+        answer = await run_model(runner, build_reply_reader(), _message(text, today))
     except Exception:
         return NOT_CLEAR
     raw = _parse(answer)

@@ -18,3 +18,5 @@ Answer with one JSON object and nothing else:
 
 - reason: the client's own words giving the reason, copied exactly from the reply. Use null if there is none. Never write your own words.
 - date: only for new_date, the day the client asked for. Use null if no exact day is given.
+  Today is given on the line before the record ("Today is ..."). Use it to turn a day the client names, such as
+  "next Tuesday" or "the 20th", into YYYY-MM-DD. If you cannot tell which day they mean, use null.

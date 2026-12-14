@@ -164,3 +164,20 @@ async def test_a_fake_closing_marker_in_a_reply_is_broken() -> None:
     sent = runner.calls[0][1]
     assert sent.count("CLIENT REPLY ends>>>") == 1
     assert sent.rstrip().endswith("CLIENT REPLY ends>>>")
+
+
+async def test_todays_date_is_given_outside_the_reply_so_a_relative_day_can_resolve() -> None:
+    runner = Fake(answer("new_date", day="2026-12-22"))
+    reading = await read_reply("Could you come next Tuesday instead?", TODAY, RULES, runner)
+    sent = runner.calls[0][1]
+    start = sent.index("<<<CLIENT REPLY")
+    before, wrapped = sent[:start], sent[start:]
+    assert "Monday 14 December 2026" in before and "2026-12-14" in before
+    assert "2026-12-14" not in wrapped and "14 December" not in wrapped
+    assert reading.asked_for == date(2026, 12, 22)  # the code check of the date still applies
+
+
+async def test_the_prompt_tells_the_reader_to_use_todays_date() -> None:
+    from redmen_ops.drafting.review_loop import load_prompt
+
+    assert "Today is" in load_prompt("reply_reader.v1.md")

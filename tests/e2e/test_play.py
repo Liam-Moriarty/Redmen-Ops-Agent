@@ -38,7 +38,7 @@ def run_play(capsys: pytest.CaptureFixture[str], *args: str) -> str:
     return capsys.readouterr().out
 
 
-def test_it_prints_the_notice_with_its_draft_and_the_on_the_way_card(
+def test_it_prints_the_notice_with_its_draft_and_the_not_approved_card(
     day: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     out = run_play(capsys)
@@ -47,7 +47,8 @@ def test_it_prints_the_notice_with_its_draft_and_the_on_the_way_card(
     assert "Visit notice to approve" in out and "48217" in out
     assert "    Hello " in out  # the draft text, indented
     assert "visit-notice-48217.txt" in out
-    assert '"On the way" email to approve' in out and "on-the-way-48213.txt" in out
+    # nothing is approved on the made-up day, so 48213 gets the "not approved" card, not an "on the way" draft
+    assert "on-the-way-48213.txt" not in out and "has not approved this visit" in out
     assert "Draft is good" in out and "Needs changes" in out and "Not needed" in out
     for crew in play.CREWS:
         assert crew in last

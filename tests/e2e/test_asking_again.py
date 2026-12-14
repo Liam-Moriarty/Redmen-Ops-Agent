@@ -66,6 +66,8 @@ async def test_a_failed_notice_is_drafted_when_staff_ask_again(
     monkeypatch: pytest.MonkeyPatch, sid: int, what: str, hhmm: str
 ) -> None:
     deps = deps_at(hhmm)
+    if what == "on_the_way":
+        deps.ledger.set_approval(sid, "approved", "Jane Doe")  # "on the way" needs the client's approval
     monkeypatch.setattr(client_notice, "first_draft", broken)
     failed, cards = await run_crew(client_notice.run, f"{sid}:{what}", deps, "client-notice")
     assert failed.outcome == "failed"

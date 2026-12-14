@@ -204,13 +204,15 @@ async def test_0850_the_moved_visit_gets_its_notice_and_the_waiting_jobs_a_propo
     assert labelled(card, "Not checked yet") == ["Tools and gear"]
 
 
-async def test_0850_an_on_the_way_draft_for_48213_and_none_for_48215() -> None:
+async def test_0850_no_on_the_way_draft_for_48213_without_the_clients_approval() -> None:
+    # agentic notice flow: no approval, no visit, so "on the way" is drafted only for an approved visit;
+    # nothing was approved on the made-up day, so 48213 gets one information card instead
     day = await the_day()
     seen = ids(day.cards["08:50"])
-    assert "on_the_way-48213" in seen
-    assert "on_the_way-48215" not in seen
-    card = day.at("08:50", "on_the_way-48213")[0]
-    assert card["icon"] == "approve" and labelled(card, "Set off") != []
+    assert "on_the_way-48213" not in seen and "on_the_way-48215" not in seen
+    (card,) = day.at("08:50", "info-48213")
+    assert card["icon"] == "info" and not card["actions"]
+    assert labelled(card, "Why") == ["The technician set off, but the client has not approved this visit."]
 
 
 async def test_0950_48215_is_told_the_status_is_late_and_48214_already_counts_as_stopped() -> None:
@@ -288,9 +290,11 @@ async def test_every_other_row_of_the_test_results_table_is_pinned() -> None:
     # 08:50: 48214's on-the-way email is refused as too old (the moved visit is in its own test above)
     old = day.at("08:50", "info-48214")
     assert len(old) == 1 and old[0]["icon"] == "info" and "07:50" in " ".join(labelled(old[0], "Why"))
-    # 09:50: 48216 set off 09:30 and gets a draft; 48215's progress card says the status was received late
-    way = day.at("09:50", "on_the_way-48216")
-    assert len(way) == 1 and way[0]["icon"] == "approve" and labelled(way[0], "Set off") == ["09:30"]
+    # 09:50: 48216 set off 09:30, but the client has not approved: an information card, no draft;
+    # 48215's progress card says the status was received late
+    assert not [c for c in day.all_cards() if c["id"] == "on_the_way-48216"]
+    way = day.at("09:50", "info-48216")
+    assert len(way) == 1 and "not approved" in " ".join(labelled(way[0], "Why"))
     late = [c for c in day.at("09:50", "visit-48215") if labelled(c, "Check")]
     assert late and labelled(late[-1], "Check") == ["Set off at 09:00, received at 09:47"]
     assert "09:00" in " ".join(labelled(day.at("09:50", "info-48215")[0], "Why"))
@@ -382,28 +386,31 @@ async def test_pressing_each_button_once() -> None:
         client_notice.on_decision, decision("visit_notice-48217", "good"), deps
     )
     assert result.outcome == "done" and "by hand" in result.why
-    assert (
-        cards[-1]["id"] == "visit_notice-48217" and cards[-1]["icon"] == "done" and not cards[-1]["actions"]
-    )
-    assert any(f["value"] == "Approved" or "by hand" in f["value"] for f in cards[-1]["facts"])
+    assert cards[0]["id"] == "visit_notice-48217" and cards[0]["icon"] == "done" and not cards[0]["actions"]
+    assert [c["id"] for c in cards] == [
+        "visit_notice-48217",
+        "waiting-48217-1",
+    ]  # now it waits for the client
+    assert any(f["value"] == "Approved" or "by hand" in f["value"] for f in cards[0]["facts"])
     saved = day.ledger.latest_draft(48217, "visit_notice")
     assert saved is not None and saved.status == "good"
 
     # Needs changes with a note: the model is asked (the reviser) and a new waiting draft replaces the card
-    before = day.ledger.latest_draft(48213, "on_the_way")
+    # (48219's notice: no "on the way" draft exists on the made-up day, as nothing was approved)
+    before = day.ledger.latest_draft(48219, "visit_notice")
     assert before is not None
     day.model.draft = before.text
     asked_before = dict(day.model.calls)
     result, cards = await run_decision(
         client_notice.on_decision,
-        decision("on_the_way-48213", "changes", note="make it friendlier"),
+        decision("visit_notice-48219", "changes", note="make it friendlier"),
         deps,
     )
     assert result.outcome == "needs_a_person", result.why
-    assert cards[-1]["id"] == "on_the_way-48213" and cards[-1]["actions"]
+    assert cards[-1]["id"] == "visit_notice-48219" and cards[-1]["actions"]
     assert "Hello dear" in text_of(cards[-1]) and labelled(cards[-1], "Staff note") == ["Applied"]
     assert day.model.calls["notice_reviser"] > asked_before.get("notice_reviser", 0)
-    after = day.ledger.latest_draft(48213, "on_the_way")
+    after = day.ledger.latest_draft(48219, "visit_notice")
     assert after is not None and after.id != before.id and after.status == "waiting"
 
     # Not needed on another notice: the one just drafted anyway

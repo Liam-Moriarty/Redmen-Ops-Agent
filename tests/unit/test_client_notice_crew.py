@@ -1176,3 +1176,65 @@ class EditedJob(EditedDescription):
         if job is None or job_id != self._job_id:
             return job
         return job.model_copy(update=self._changes)
+
+
+# ---- no approval before the visit ----
+
+
+def _warns_early(deps: Deps, days: int = 11) -> Deps:
+    """The same day, with the warning set so that the visit on Tuesday 12 January (48223) is near."""
+    notice = replace(deps.rules.notice, approval_warning_days=days)
+    return replace(deps, rules=replace(deps.rules, notice=notice))
+
+
+async def test_the_look_adds_a_no_approval_item_only_for_a_visit_that_waits_and_is_near() -> None:
+    first = deps_at("07:00")
+    await detect_events(first)
+    first.ledger.set_approval(48223, "waiting", "Jane Doe")  # 12 Jan: the warning day is Monday 28 Dec here
+    first.ledger.set_approval(48224, "waiting", "Jane Doe")  # 14 Jan: two days later, not yet
+    set_deps(_warns_early(deps_at("07:10", ledger=first.ledger)))
+    try:
+        items = await client_notice.find()
+    finally:
+        set_deps(None)
+    jobs = {i["job"] for i in items}
+    assert "48223:no_approval" in jobs and "48224:no_approval" not in jobs
+
+
+async def test_no_approval_item_for_an_approved_visit() -> None:
+    first = deps_at("07:00")
+    await detect_events(first)
+    first.ledger.set_approval(48223, "approved", "Jane Doe")
+    set_deps(_warns_early(deps_at("07:10", ledger=first.ledger)))
+    try:
+        items = await client_notice.find()
+    finally:
+        set_deps(None)
+    assert "48223:no_approval" not in {i["job"] for i in items}
+
+
+async def test_the_run_posts_the_no_approval_card_once() -> None:
+    deps = _warns_early(deps_at("07:10"))
+    deps.ledger.set_approval(48223, "waiting", "Jane Doe")
+    result, cards = await run("48223:no_approval", deps)
+    assert result.outcome == "done" and [c["id"] for c in cards] == ["no-approval-48223"]
+    again, more = await run("48223:no_approval", deps)
+    assert again.outcome == "done" and more == []
+
+
+async def test_the_run_checks_again_and_posts_nothing_when_the_look_was_wrong() -> None:
+    deps = _warns_early(deps_at("07:10"))
+    deps.ledger.set_approval(48223, "approved", "Jane Doe")
+    result, cards = await run("48223:no_approval", deps)
+    assert result.outcome == "done" and cards == []
+    far = deps_at("07:10")  # the default two working days: 12 January is far off
+    far.ledger.set_approval(48223, "waiting", "Jane Doe")
+    result, cards = await run("48223:no_approval", far)
+    assert result.outcome == "done" and cards == []
+
+
+async def test_the_run_posts_nothing_for_an_urgent_job() -> None:
+    deps = deps_at("07:10")
+    deps.ledger.set_approval(48219, "waiting", "Jane Doe")  # a call-out: urgent
+    result, cards = await run("48219:no_approval", deps)
+    assert result.outcome == "done" and cards == []

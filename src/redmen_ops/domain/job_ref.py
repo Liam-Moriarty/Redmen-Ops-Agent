@@ -35,6 +35,8 @@ class DraftKind(StrEnum):
 BOOKED_EARLIER = "booked_earlier"
 # The job notes carry a call request: the technician calls the client before going.
 CALL_AHEAD = "call_ahead"
+# The visit is near and the client has not approved the notice: staff are warned.
+NO_APPROVAL = "no_approval"
 
 
 class BadJobRef(ValueError):
@@ -45,7 +47,7 @@ _FORM = re.compile(r"[0-9]{1,10}:[a-z_]{3,24}(:[0-9]{4}-[0-9]{2}-[0-9]{2})?")
 _WHAT = (
     frozenset(k.value for k in EventKind)
     | frozenset(k.value for k in DraftKind)
-    | {BOOKED_EARLIER, CALL_AHEAD}
+    | {BOOKED_EARLIER, CALL_AHEAD, NO_APPROVAL}
 )
 _WITH_DAY = frozenset({EventKind.MOVED.value, DraftKind.VISIT_MOVED.value})
 

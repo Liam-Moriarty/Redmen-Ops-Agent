@@ -24,6 +24,7 @@ from redmen_ops.cards import (
     call_ahead_card,
     draft_card,
     info_card,
+    no_approval_card,
     no_email_card,
     reading_card,
     stopped_card,
@@ -46,6 +47,7 @@ from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import (
     BOOKED_EARLIER,
     CALL_AHEAD,
+    NO_APPROVAL,
     BadJobRef,
     DraftKind,
     EventKind,
@@ -58,6 +60,7 @@ from redmen_ops.drafting.notice_templates import first_draft, format_day, notice
 from redmen_ops.drafting.reply_reader import clean_reply, read_reply
 from redmen_ops.logging_config import get_logger
 from redmen_ops.store.ledger import Draft
+from redmen_ops.watch.approval import needs_warning
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import VisitEvent, detect_events, find_for
 from redmen_ops.watch.notes import call_request_line
@@ -104,9 +107,18 @@ def notice_plan(visit: Visit, deps: Deps) -> NoticePlan:
     return plan_for(visit.schedule, visit.job, deps)
 
 
-async def _plans(deps: Deps) -> dict[int, NoticeWhen]:
-    """The notice plan of every booked visit in the watch window, by visit number."""
+def _warn_now(deps: Deps, schedule: Schedule, job: Job) -> bool:
+    """The client has not approved and the visit is near. One rule for the look and the run."""
+    today = deps.clock.now().astimezone(SYDNEY).date()
+    state = deps.ledger.get_approval(schedule.id)
+    return needs_warning(schedule.date, today, state, deps.rules.is_urgent(job), deps.rules)
+
+
+async def _plans(deps: Deps) -> tuple[dict[int, NoticeWhen], list[int]]:
+    """The notice plan of every booked visit in the watch window, by visit number, and the visits
+    whose client has not approved with the visit near."""
     plans: dict[int, NoticeWhen] = {}
+    warn: list[int] = []
     for event in await detect_events(deps):
         if event.kind is not EventKind.ASSIGNED or event.schedule_id in plans:
             continue
@@ -114,7 +126,9 @@ async def _plans(deps: Deps) -> dict[int, NoticeWhen]:
         job = await deps.simpro.get_job(schedule.job_id) if schedule is not None else None
         if schedule is not None and job is not None:
             plans[event.schedule_id] = plan_for(schedule, job, deps).when
-    return plans
+            if _warn_now(deps, schedule, job):
+                warn.append(event.schedule_id)
+    return plans, warn
 
 
 def _ref_text(event: VisitEvent, plans: dict[int, NoticeWhen]) -> str:
@@ -143,11 +157,12 @@ def _booked_earlier(plans: dict[int, NoticeWhen], deps: Deps) -> list[dict[str, 
 
 async def find() -> list[dict[str, str]]:
     deps = get_deps()
-    plans = await _plans(deps)
+    plans, warn = await _plans(deps)
     kinds = {EventKind.ASSIGNED, EventKind.TRAVELLING, EventKind.STOPPED, EventKind.MOVED}
     items = [i for i in await find_for(kinds, lambda e: _ref_text(e, plans)) if i["job"]]
     if deps.ledger.earlier_finds(KEY) > 0:  # never on the first read: see _booked_earlier
         items.extend(_booked_earlier(plans, deps))
+    items.extend({"job": f"{sid}:{NO_APPROVAL}", "why": "No approval from the client yet"} for sid in warn)
     return items
 
 
@@ -211,9 +226,32 @@ def _no_email(deps: Deps, visit: Visit, kind: DraftKind) -> CrewResult | None:
     return CrewResult("done", "No email was drafted: there is no email address on file for the client.")
 
 
+async def _warn_staff(sid: int, ref: str) -> CrewResult:
+    """Tell staff, once per visit, the client has not approved. The look is never trusted: checked again."""
+    visit: Visit | None = None
+    try:
+        deps = get_deps()
+        visit = await assemble_visit(sid, deps)
+        if visit is None:
+            return CrewResult("done", "The visit is no longer booked.")
+        if not _warn_now(deps, visit.schedule, visit.job):
+            return CrewResult("done", "No warning is needed for this visit.")
+        found = visit
+        if _post_once(deps, sid, NO_APPROVAL, lambda: no_approval_card(found)):
+            return CrewResult("done", "Staff were told the client has not approved.")
+        return CrewResult("done", "Staff were already told for this visit.")
+    except Exception as error:
+        log_failure(log, "client notice", error)
+        if visit is not None:
+            tell_staff_it_failed(visit, ref, log)
+        return CrewResult("failed", _FAILED)
+
+
 async def run(job: CrewJob) -> CrewResult:
     try:
         ref = JobRef.parse(job.job)
+        if ref.what == NO_APPROVAL:
+            return await _warn_staff(ref.schedule_id, job.job)
         if ref.what not in KINDS and ref.what != BOOKED_EARLIER:
             raise BadJobRef("not a notice")
     except BadJobRef:

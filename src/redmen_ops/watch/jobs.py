@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from redmen_ops.clock import SYDNEY, hhmm
 from redmen_ops.domain.simpro_models import Job, MobileStatusLog, Schedule, status_belongs_to
 from redmen_ops.drafting.notice_templates import format_day
+from redmen_ops.store.ledger import Approval
 from redmen_ops.watch.assemble import safe_text
 from redmen_ops.watch.events import is_real_technician
 
@@ -24,6 +25,9 @@ if TYPE_CHECKING:
 class JobState(StrEnum):
     NOT_SCHEDULED = "not_scheduled"
     BOOKED = "booked"
+    WAITING_FOR_CLIENT = "waiting_for_client"
+    APPROVED = "approved"
+    DECLINED = "declined"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
 
@@ -31,11 +35,28 @@ class JobState(StrEnum):
 STATE_WORDS = {
     JobState.NOT_SCHEDULED: "Waiting for a technician",
     JobState.BOOKED: "Booked",
+    JobState.WAITING_FOR_CLIENT: "Waiting for the client",
+    JobState.APPROVED: "Approved",
+    JobState.DECLINED: "Declined by the client",
     JobState.IN_PROGRESS: "Under way",
     JobState.COMPLETED: "Visit completed",
 }
 # The order of the board: what is happening now first, what is finished last.
-BOARD_ORDER = (JobState.IN_PROGRESS, JobState.BOOKED, JobState.NOT_SCHEDULED, JobState.COMPLETED)
+BOARD_ORDER = (
+    JobState.IN_PROGRESS,
+    JobState.APPROVED,
+    JobState.WAITING_FOR_CLIENT,
+    JobState.BOOKED,
+    JobState.NOT_SCHEDULED,
+    JobState.COMPLETED,
+    JobState.DECLINED,
+)
+_APPROVAL_STATES = {
+    "waiting": JobState.WAITING_FOR_CLIENT,
+    "approved": JobState.APPROVED,
+    "declined": JobState.DECLINED,
+}
+URGENT_LINE = "Urgent job: no approval needed"
 _STEP_WORDS = {"Travelling": "set off", "Onsite": "arrived", "Completed": "marked it completed"}
 
 
@@ -66,10 +87,21 @@ def _current(visits: list[Schedule], today: date) -> Schedule:
     return ahead[0] if ahead else visits[-1]
 
 
-def _where(visit: Schedule, statuses: list[MobileStatusLog], today: date) -> tuple[JobState, str]:
+def _where(
+    visit: Schedule,
+    statuses: list[MobileStatusLog],
+    today: date,
+    approval: Approval | None = None,
+    urgent: bool = False,
+) -> tuple[JobState, str]:
     technician = safe_text(visit.staff.name)
     if visit.date > today:
-        return JobState.BOOKED, f"{technician} is booked for {format_day(visit.date)}"
+        booked = f"{technician} is booked for {format_day(visit.date)}"
+        if approval is None:  # no notice drafted yet
+            return JobState.BOOKED, booked
+        if approval == "approved" and urgent:
+            return JobState.APPROVED, f"{booked}. {URGENT_LINE}"
+        return _APPROVAL_STATES[approval], booked
     mine = sorted((s for s in statuses if status_belongs_to(s, visit)), key=lambda s: (s.date_logged, s.id))
     on_day = "today" if visit.date == today else f"on {format_day(visit.date)}"
     if not mine:
@@ -83,10 +115,17 @@ def _where(visit: Schedule, statuses: list[MobileStatusLog], today: date) -> tup
     return state, f"{technician} {step} {when}"
 
 
-def _line(job: Job, visits: list[Schedule], statuses: list[MobileStatusLog], today: date) -> JobLine:
+def _line(
+    job: Job,
+    visits: list[Schedule],
+    statuses: list[MobileStatusLog],
+    today: date,
+    approval: Approval | None = None,
+    urgent: bool = False,
+) -> JobLine:
     if visits:
         current = _current(visits, today)
-        state, where = _where(current, statuses, today)
+        state, where = _where(current, statuses, today, approval, urgent)
         later = next((v for v in visits if v.date > max(today, current.date)), None)
         if later is not None:
             where += f". Next visit: {format_day(later.date)}"
@@ -114,10 +153,13 @@ async def job_lines(deps: Deps) -> list[JobLine]:
         if schedule.type == "job" and is_real_technician(schedule.staff):
             by_job.setdefault(schedule.job_id, []).append(schedule)
     statuses = await deps.simpro.list_mobile_status(datetime.combine(back, time.min, tzinfo=SYDNEY))
-    return [
-        _line(job, sorted(by_job.get(job.id, []), key=lambda s: (s.date, s.id)), statuses, today)
-        for job in await deps.simpro.list_jobs()
-    ]
+    lines = []
+    for job in await deps.simpro.list_jobs():
+        visits = sorted(by_job.get(job.id, []), key=lambda s: (s.date, s.id))
+        # the approval belongs to the visit the line follows
+        approval = deps.ledger.get_approval(_current(visits, today).id) if visits else None
+        lines.append(_line(job, visits, statuses, today, approval, deps.rules.is_urgent(job)))
+    return lines
 
 
 async def job_line(job_id: int, deps: Deps) -> JobLine | None:

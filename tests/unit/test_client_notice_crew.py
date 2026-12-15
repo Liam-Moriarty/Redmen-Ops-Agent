@@ -808,6 +808,21 @@ async def test_a_blank_reply_is_refused() -> None:
     assert deps.ledger.latest_reply(48217, 1) is None
 
 
+async def test_a_different_date_posts_the_proposal_with_the_press() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps)
+    result, cards, asked = await answer(
+        deps, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-20"})
+    )
+    assert result.outcome == "done", result.why
+    assert asked == []  # the Hub drops crew requests made on a decision
+    proposal = cards[0]
+    assert proposal["id"] == "schedule-20421"
+    assert facts_of(proposal)["For a new date the client asked for"] == "Wednesday 20 January 2027"
+    assert "technician is proposed" in result.why
+
+
 @pytest.mark.parametrize(
     ("button", "fields", "approval", "round_", "card_ids", "requests"),
     [
@@ -819,8 +834,8 @@ async def test_a_blank_reply_is_refused() -> None:
             {"new_date": "2027-01-20"},
             "waiting",
             2,
-            ["waiting-48217-2"],
-            [("scheduling", "reschedule:20421:2027-01-20")],
+            ["schedule-20421", "waiting-48217-2"],
+            [],
         ),
         ("more_notice", None, "waiting", 2, ["visit_notice-48217"], []),
         ("not_clear", None, "waiting", 1, ["waiting-48217-1"], []),
@@ -1167,7 +1182,7 @@ async def test_declined_with_no_reason_says_no_reason_given() -> None:
         ("reply-48217-1", "declined", "draft_card"),
         ("waiting-48217-1", "declined_by_phone", "draft_card"),
         ("reply-48217-1", "more_notice", "draft_card"),
-        ("reply-48217-1", "new_date", "request_crew"),
+        ("reply-48217-1", "new_date", "propose_for_new_date"),
     ],
 )
 async def test_a_failure_after_pressing_changes_nothing_and_a_second_press_works(
@@ -1341,7 +1356,7 @@ async def test_a_different_date_posts_the_new_rounds_waiting_card_at_once() -> N
         deps, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-20"})
     )
     assert result.outcome == "done"
-    (waiting,) = cards
+    (_, waiting) = cards
     assert waiting["id"] == "waiting-48217-2" and buttons(waiting) == EVERY_BUTTON
     assert facts_of(waiting)["Date the client asked for"] == "Wednesday 20 January 2027"
     # the client confirms by phone before anything is moved in Simpro
@@ -1355,7 +1370,7 @@ async def test_the_new_dates_notice_marked_sent_posts_no_second_waiting_card() -
     await notice_sent(later)
     await replied(later, "Could you come on the 11th of January instead?", "new_date")
     _, first, _ = await answer(later, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-11"}))
-    assert [c["id"] for c in first] == ["waiting-48217-2"]
+    assert [c["id"] for c in first] == ["schedule-20421", "waiting-48217-2"]
     await run("48217:visit_moved:2027-01-11", later)
     result, cards, _ = await answer(later, press("visit_notice-48217", "good"))
     assert result.outcome == "done" and [c["id"] for c in cards] == ["visit_notice-48217"]

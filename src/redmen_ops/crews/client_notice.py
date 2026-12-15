@@ -17,7 +17,7 @@ import re
 from collections.abc import Callable
 from datetime import date, timedelta
 
-from redadair_hub_agent import CrewJob, CrewResult, Decision, request_crew, step
+from redadair_hub_agent import CrewJob, CrewResult, Decision, step
 
 from redmen_ops.cards import (
     approved_card,
@@ -43,6 +43,7 @@ from redmen_ops.crews.common import (
     tell_staff_it_failed,
     who_name,
 )
+from redmen_ops.crews.scheduling import nobody_text, propose_for_new_date
 from redmen_ops.deps import Deps, get_deps
 from redmen_ops.domain.job_ref import (
     BOOKED_EARLIER,
@@ -62,6 +63,7 @@ from redmen_ops.logging_config import get_logger
 from redmen_ops.store.ledger import Draft
 from redmen_ops.watch.approval import needs_warning
 from redmen_ops.watch.assemble import assemble_visit
+from redmen_ops.watch.availability import Proposal
 from redmen_ops.watch.events import VisitEvent, detect_events, find_for
 from redmen_ops.watch.notes import call_request_line
 from redmen_ops.watch.notice_timing import NoticePlan, NoticeWhen, plan_notice
@@ -564,7 +566,7 @@ async def _answer_reply_card(d: Decision, sid: int, round_: int, *, on_waiting: 
             return CrewResult("done", ANSWERED)
         if on_waiting:
             return await _on_waiting(d, deps, visit, round_)
-        return _on_reading(d, deps, visit, round_)
+        return await _on_reading(d, deps, visit, round_)
     except Exception as error:
         log_failure(log, "client reply", error)
         if visit is not None:
@@ -629,7 +631,7 @@ def _save(deps: Deps, sid: int, kind: DraftKind, draft: tuple[str, bool, list[st
     deps.ledger.save_draft(sid, kind.value, text, passed, problems, round_)
 
 
-def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResult:
+async def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResult:
     sid = visit.schedule.id
     who = who_name(d)
     if d.decision == "not_clear":  # nothing changes: a clearer reply can be pasted later
@@ -648,11 +650,10 @@ def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResul
         asked_for = _asked_date(d, deps.clock.now().astimezone(SYDNEY).date())
         if asked_for is None:
             return CrewResult("failed", "Please pick the date the client asked for, after today.")
-        request_crew(
-            "scheduling",
-            f"reschedule:{visit.job.id}:{asked_for.isoformat()}",
-            why="The client asked for a different date",
-        )
+        # the Hub drops crew requests made on a decision, so the proposal is made here, with the press
+        proposal = await propose_for_new_date(deps, visit.job.id, asked_for)
+        if proposal is None:
+            return CrewResult("failed", "This job was not found. Nothing was changed.")
         # the new round's card comes at once, so an answer by phone can be recorded before any move
         _waiting_once(deps, visit, round_ + 1, phone_only=False, asked_for=asked_for)
         deps.ledger.start_round(sid, "new_date")
@@ -661,8 +662,7 @@ def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResul
         deps.ledger.answer_reply(sid, round_)
         return CrewResult(
             "done",
-            "The Scheduling crew will propose a technician for the date the client asked for. "
-            "Once staff book it in Simpro, a new notice is drafted.",
+            _proposed_text(proposal),
         )
     if d.decision == "more_notice":  # the same visit day, a new notice in a new round
         text, passed, problems = _post_draft(deps, visit, DraftKind.VISIT_NOTICE)
@@ -674,6 +674,18 @@ def _on_reading(d: Decision, deps: Deps, visit: Visit, round_: int) -> CrewResul
         deps.ledger.answer_reply(sid, round_)
         return CrewResult("needs_a_person", "A new visit notice for the same day is ready to check.")
     return CrewResult("done", "Noted.")
+
+
+def _proposed_text(proposal: Proposal) -> str:
+    if proposal.day is None:
+        return (
+            f"{nobody_text(proposal)} Schedule the job by hand in Simpro; "
+            "once it is booked, a new notice is drafted."
+        )
+    return (
+        "A technician is proposed for the date the client asked for. "
+        "Once staff book it in Simpro, a new notice is drafted."
+    )
 
 
 def _approve(deps: Deps, visit: Visit, round_: int, who: str) -> CrewResult:

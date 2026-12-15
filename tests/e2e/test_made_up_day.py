@@ -610,7 +610,7 @@ async def play_the_approval_loop() -> Story:
     await story.press("why sent", "ask_why-48216", "good")
     await story.press("why answered", "waiting-48216-1", "replied", pasted(ANSWER_WHY))
     await story.press("why approved", "reply-48216-1", "approved")
-    # 48217: the client asks for another day; the Scheduling crew is asked to propose for it
+    # 48217: the client asks for another day; the press itself posts the proposal
     await story.press("other day pasted", "waiting-48217-1", "replied", pasted(OTHER_DAY))
     await story.press("other day", "reply-48217-1", "new_date", {"fields": {"new_date": "2027-01-11"}})
     # 48220: the client wants more notice: a new notice for the same day, sent again
@@ -619,10 +619,9 @@ async def play_the_approval_loop() -> Story:
     await story.press("sent again 48220", "visit_notice-48220", "good")
     # 48223: no reply at all
 
-    # The crew the Hub starts for the "Different date" answer
-    (asked,) = story.presses["other day"][2]
+    # The `reschedule:` crew run still works on its own (a staff or Captain request from a chat turn)
     assert story.deps is not None
-    _, made = await run_crew(scheduling.run, asked["job"], story.deps, asked["crew"])
+    _, made = await run_crew(scheduling.run, "reschedule:20421:2027-01-11", story.deps, "scheduling")
     story.looks["reschedule"] = made
 
     # Thursday 24 December: two working days before the made-up day
@@ -728,16 +727,12 @@ async def test_loop_a_different_date_gives_a_proposal_then_a_new_notice_not_a_mo
     assert labelled(reading, "Date asked for") == ["Monday 11 January 2027"]
     result, cards, asked = story.presses["other day"]
     # the new round's waiting card comes at once, so a phone answer can be recorded before any move
-    assert result.outcome == "done" and ids(cards) == ["waiting-48217-2"]
-    assert labelled(cards[0], "Date the client asked for") == ["Monday 11 January 2027"]
-    assert asked == [
-        {
-            "crew": "scheduling",
-            "job": "reschedule:20421:2027-01-11",
-            "why": "The client asked for a different date",
-        }
-    ]
-    (proposal,) = story.looks["reschedule"]
+    assert result.outcome == "done" and ids(cards) == ["schedule-20421", "waiting-48217-2"]
+    assert labelled(cards[1], "Date the client asked for") == ["Monday 11 January 2027"]
+    assert asked == []  # the Hub drops crew requests made on a decision: the press posts the card itself
+    proposal = cards[0]
+    (again,) = story.looks["reschedule"]
+    assert again["id"] == "schedule-20421"
     assert proposal["id"] == "schedule-20421"
     assert labelled(proposal, "For a new date the client asked for") == ["Monday 11 January 2027"]
     # the job was due on 31 December: the search runs from the date asked for, and the card says so

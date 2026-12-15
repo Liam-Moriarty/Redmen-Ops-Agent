@@ -92,7 +92,7 @@ async def run(job: CrewJob) -> CrewResult:
         await _post_proposal(deps, record, proposal)
         claimed = None
         if proposal.day is None:
-            return CrewResult("done", _nobody(proposal), fingerprint=job.job)
+            return CrewResult("done", nobody_text(proposal), fingerprint=job.job)
         return CrewResult("done", "A technician and a day are proposed.", fingerprint=job.job)
     except Exception as error:
         return _failed(job, job_id, error)
@@ -108,18 +108,29 @@ async def _reschedule(job: CrewJob, job_id: int, asked_for: date) -> CrewResult:
     try:
         step("Checking who is free")
         deps = get_deps()
-        today = deps.clock.now().astimezone(SYDNEY).date()
-        record = await deps.simpro.get_job(job_id)
-        if record is None:
+        proposal = await propose_for_new_date(deps, job_id, asked_for)
+        if proposal is None:
             stopped_card("That job was not found", "Redmen Ops cannot see a job with that number.", job.job)
             return CrewResult("done", "That job was not found.")
-        proposal = await propose(record, today, deps, asked_for=asked_for)
-        await _post_proposal(deps, record, proposal, asked_for)
         if proposal.day is None:
-            return CrewResult("done", _nobody(proposal), fingerprint=job.job)
+            return CrewResult("done", nobody_text(proposal), fingerprint=job.job)
         return CrewResult("done", "A technician and a day are proposed.", fingerprint=job.job)
     except Exception as error:
         return _failed(job, job_id, error)
+
+
+async def propose_for_new_date(deps: Deps, job_id: int, asked_for: date) -> Proposal | None:
+    """Propose again from the date the client asked for and post the card. None when the job is not found.
+
+    Used by the `reschedule:` run and by the Client notice crew's button press (the Hub drops crew requests
+    made on a card decision, but posts the cards the press itself makes)."""
+    today = deps.clock.now().astimezone(SYDNEY).date()
+    record = await deps.simpro.get_job(job_id)
+    if record is None:
+        return None
+    proposal = await propose(record, today, deps, asked_for=asked_for)
+    await _post_proposal(deps, record, proposal, asked_for)
+    return proposal
 
 
 async def _post_proposal(deps: Deps, record: Job, proposal: Proposal, asked_for: date | None = None) -> None:
@@ -129,7 +140,7 @@ async def _post_proposal(deps: Deps, record: Job, proposal: Proposal, asked_for:
     schedule_card(cleaned, site_name, proposal, asked_for=asked_for)
 
 
-def _nobody(proposal: Proposal) -> str:
+def nobody_text(proposal: Proposal) -> str:
     """What the crew says when it proposes no day."""
     if proposal.nobody_qualifies:
         return "No technician has the skills, certificate or licence for this job."

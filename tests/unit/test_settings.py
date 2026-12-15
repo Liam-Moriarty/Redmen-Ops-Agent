@@ -167,7 +167,7 @@ def test_environment_defaults_to_none_given():
     assert load({}).environment == ""
 
 
-@pytest.mark.parametrize("name", ["dev", "stage", "main"])
+@pytest.mark.parametrize("name", ["dev", "stage", "main", "test"])
 def test_environment_names_are_accepted(name: str):
     assert load({"REDMEN_OPS_ENVIRONMENT": name}).environment == name
 

@@ -74,6 +74,7 @@ def test_the_hub_agent_declares_what_it_is() -> None:
         ("main", "redmen-ops-main", "Redmen Ops"),
         ("dev", "redmen-ops-devs", "Redmen Ops (dev)"),  # redmen-ops-dev is stuck in the Hub as removed
         ("stage", "redmen-ops-stage", "Redmen Ops (stage)"),
+        ("test", "redmen-ops-test", "Redmen Ops (test)"),  # a walk-through the Hub has not seen before
     ],
 )
 def test_each_environment_is_its_own_agent_in_the_hub(

@@ -37,7 +37,11 @@ LOOKS: list[tuple[str, str, Callable[..., Any]]] = [
 # reused once its agent is removed. "redmen-ops-dev" was removed in the Hub on 11 Dec 2026, so dev uses
 # "redmen-ops-devs" (Fernando). "redmen-ops" was removed in the Hub on 15 Dec 2026, so production (main) and
 # a run by hand use "redmen-ops-main".
-HUB_KEYS = {"dev": "redmen-ops-devs", "stage": "redmen-ops-stage"}
+HUB_KEYS = {
+    "dev": "redmen-ops-devs",
+    "stage": "redmen-ops-stage",
+    "test": "redmen-ops-test",
+}  # test: a walk-through on made-up records
 MAIN_KEY = "redmen-ops-main"
 
 

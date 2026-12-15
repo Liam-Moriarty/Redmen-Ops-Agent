@@ -460,7 +460,9 @@ def _short_day(day: date | None) -> str:
 
 def _job_fact(line: JobLine) -> dict[str, str]:
     tone = "warn" if line.state is JobState.NOT_SCHEDULED else ""
-    return _fact(f"Job {line.job_id}", f"{site_and_name(line.site_name, line.name)}. {line.where}", tone)
+    state = STATE_WORDS[line.state]  # first, so staff see where each job is up to at a glance
+    text = f"{state}. {site_and_name(line.site_name, line.name)}. {line.where}"
+    return _fact(f"Job {line.job_id}", text, tone)
 
 
 def _jobs_text(heading: str, lines: Sequence[JobLine]) -> bytes:

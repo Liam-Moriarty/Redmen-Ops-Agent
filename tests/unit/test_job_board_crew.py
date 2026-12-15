@@ -169,3 +169,14 @@ async def test_the_board_summary_counts_the_approval_states() -> None:
     for part in ("1 approved", "1 waiting for the client", "1 declined by the client"):
         assert part in summary
     assert "Ravi Menon is booked for" in facts(card)["Job 20430"]
+
+
+async def test_each_board_line_starts_with_its_state() -> None:
+    deps = deps_at("16:00")
+    deps.ledger.set_approval(48223, "approved", "Jane Doe")
+    deps.ledger.set_approval(48224, "declined", "Jane Doe")
+    _, (card,) = await run_crew(job_board.run, "board:2026-12-28", deps, "job-board")
+    lines = facts(card)
+    assert lines["Job 20429"].startswith("Approved. ")
+    assert lines["Job 20430"].startswith("Declined by the client. ")
+    assert lines["Job 20426"].startswith("Waiting for a technician. ")

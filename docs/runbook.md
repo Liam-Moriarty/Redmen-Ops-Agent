@@ -153,8 +153,9 @@ the Hub (no crew was added).
 
 - **Every job gets a notice**: the notice card appears on the day the visit is 4 weeks away, or at once when it is
   closer. A visit on the day itself gets none. A "no notices" line in the notes is no longer read.
-- **Mark the notice sent.** Staff send the notice by hand, then press **Draft is good** on its card. A **"Waiting for the
-  client: <site>, <day>"** card follows. (Urgent jobs get none: see below.)
+- **Mark the notice good, then send it.** Staff press **Draft is good** on its card. The card becomes **"Ready to send:
+  Visit notice: ..."** with the text attached: send it by hand, then press **Seen** (the Hub keeps the card under "Needs
+  you" until then). A **"Waiting for the client: <site>, <day>"** card comes at once. (Urgent jobs get none: see below.)
 - **Paste the client's reply** when it arrives: on the waiting card press **Client replied**, paste the reply in the box
   and save. **Delete the client's email address, phone number and signature lines first**: the Hub refuses a text that
   holds an email address or a phone number. Redmen Ops removes any it still finds, keeps at most 4,000 characters
@@ -169,7 +170,8 @@ the Hub (no crew was added).
   - **Not approved, ask why**: a short "why" email to check and send (or phone the client). Mark it sent with **Draft
     is good**; a new waiting card takes the answer.
   - **Declined**: an email to the KAM and the CEA, quoting the client's reason, with no addresses (add them). Push the
-    job to complete in Simpro and send the email.
+    job to complete in Simpro and send the email. If a technician was proposed for another date, that card becomes
+    **"Do not book: <site>"**.
   - **Different date**: pick the date (the box's hint names the date the crew found, if any). The Scheduling crew posts a
     proposal "For a new date the client asked for". Once staff book that day in Simpro, a new notice for the new day
     follows (not a "visit moved" email), and the visit waits for the client again.

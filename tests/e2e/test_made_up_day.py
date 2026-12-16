@@ -199,7 +199,7 @@ async def test_0850_the_moved_visit_gets_its_notice_and_the_waiting_jobs_a_propo
     assert len(notice) == 1 and notice[0]["icon"] == "approve" and notice[0]["actions"]
     assert "Monday 11 January 2027" in text_of(notice[0])
     # no "visit moved" email: no notice had gone out before the move (rule 3)
-    assert ("client_notice", "48217:visit_moved:2027-01-11", "done") in day.outcomes["08:50"]
+    assert all(job != "48217:visit_moved:2027-01-11" for _, job, _ in day.outcomes["08:50"])  # never offered
     assert not [c for c in day.all_cards() if c["id"] == "visit_moved-48217"]
     # the three jobs with no technician get a proposal from the second look on
     proposals = sorted(i for i in ids(day.cards["08:50"]) if i.startswith("schedule-"))

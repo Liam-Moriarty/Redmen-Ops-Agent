@@ -64,12 +64,18 @@ ledger and the Hub's cards; no errors were logged.
 | Job board | Asked for at the end | 2 approved, 1 declined, 3 waiting for a technician |
 
 Not tried in the Hub: the "No approval yet" warning, a new notice after staff rebook a visit, "Needs changes", "Not needed",
-"Not clear" and "Declined by phone". Found, not fixed yet:
+"Not clear" and "Declined by phone". Found that day (all four changed the same day, see below the list):
 
 1. After a client declines, the open "Proposed technician" card for the new date stays open, so staff could book a declined job.
 2. Two "finished without a draft" cards appeared for 48217 although the crew rightly had nothing to draft.
 3. A draft marked good stays under "Needs you" as an open "Approved: ..." card.
 4. "Approved" means both "staff approved the draft" and "the client approved the visit".
+
+Changed on 16 Dec 2026, each with a test that failed first: (1) declining replaces the open proposal with a "Do not book" card;
+(2) the Client notice look no longer offers the same notice twice, nor a "visit moved" or "no longer on the way" email with
+nothing to correct; (3) and (4) a good draft's card is now "Ready to send: ...", with "Press Seen once you have sent it." The
+Hub keeps every card open until Seen is pressed, so that card stays until then. `1723 passed, 36 deselected`; `ruff` and `mypy`
+clean; kit check READY TO DEPLOY. Not yet seen again in the Hub.
 
 ## Scheduling crew, notice timing, weekends and the no-email card (run on 2026-12-10)
 

@@ -77,7 +77,8 @@ Step by step:
   answer in the chat. Until a COPS Captain exists, this is how a job reaches Redmen Ops: staff give it the job number.
   Nothing records who handed a job over, and Simpro is not asked which OSA owns a job.
 - **Visits booked earlier.** `client_notice.find` adds `<visit>:booked_earlier` for booked visits with no visit notice,
-  from its second read on (see `docs/runbook.md`, "What the Hub's looks do").
+  from its second read on, but only those the first read offered (a visit due later has its own item, so no notice is
+  offered twice). Nor does it offer a correction with nothing to correct: the Hub posts a card for a run without one (see `docs/runbook.md`, "What the Hub's looks do").
 - **No morning cards on Saturday or Sunday** (no work on weekends, Fernando, 10 Dec 2026): the look gives the two
   morning items on `working_days` only (rules file, `[scheduling]`). Either card can still be asked for on any day.
 
@@ -203,7 +204,7 @@ round (a card with every button may follow a phone-only one once). "More notice"
 one transaction (`start_round_with_draft`).
 
 **The reply loop** (`crews/client_notice.py`, `drafting/reply_reader.py`, `prompts/reply_reader.v1.md`).
-1. Staff press "Draft is good" on a visit notice once it is sent: the state becomes `waiting` and the card
+1. Staff press "Draft is good" on a visit notice (they send it by hand next): the state becomes `waiting` and the card
    `waiting-<visit>-<round>` appears. Urgent jobs get no waiting card. A "why" email marked sent posts a new waiting card
    for the same round. **Staff can always record the answer while approval is open** (controller ruling 11): a notice
    that cannot be drafted (no email on file) or that staff mark "Not needed" opens the wait with a phone-only waiting card
@@ -243,6 +244,7 @@ drafted, and its call card comes then.
 | `reply-<visit>-<round>` "The client replied" | A reply pasted | Approved, Not approved ask why, Declined, Different date (date box), More notice, Not clear |
 | `ask_why-<visit>` "Why was the visit not approved" email | Not approved, ask why | The three draft buttons |
 | `declined-<visit>` "Email to the KAM and the CEA" | Declined, or declined by phone | The three draft buttons; next step: push the job to complete in Simpro |
+| `schedule-<job>` "Do not book" | Declined after the client asked for another date: replaces the open proposal | None |
 | `approved-<visit>` "Approved: lock the job in Simpro" | Approved, or approved by phone | None |
 | `call-<visit>` "Call before going" | Approved (urgent: with the notice) and the notes ask for a call | None |
 | `no-approval-<visit>` "No approval yet" | Still waiting 2 working days before the visit | None |

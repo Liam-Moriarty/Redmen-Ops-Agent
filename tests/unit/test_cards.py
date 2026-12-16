@@ -49,7 +49,7 @@ async def build_all(schedule_id: int) -> list[dict[str, Any]]:
         field_notes_card(visit, notes)
         cards.stopped_card("Gone", "It may have been cancelled.", f"{schedule_id}:completed")
         cards.info_card(visit, "Nothing drafted", "Call 0400 555 027 or write to tom@example.com")
-        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Approved", "Next", "Send it by hand", "Hello")
+        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Ready to send", "Next", "Send it by hand", "Hello")
         cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Not needed", "Why", "tom@example.com 0400 555 027")
     finally:
         _OUT.reset(token)
@@ -327,14 +327,17 @@ async def test_the_closed_card_reuses_the_draft_card_id_and_has_no_buttons() -> 
     visit = await visit_at(48213)
     out, token = collect()
     try:
-        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Approved", "Next", "By hand", "Hello")
+        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Ready to send", "Next", "By hand", "Hello")
         cards.closed_card(visit, DraftKind.ON_THE_WAY, "Not needed", "Why", "No reason given")
     finally:
         _OUT.reset(token)
     with_file, without = out.cards
     assert with_file["id"] == "on_the_way-48213" and with_file["icon"] == "done"
-    assert with_file["title"].startswith('Approved: "On the way" email: ')
+    assert with_file["title"].startswith('Ready to send: "On the way" email: ')
     assert with_file["actions"] == [] and with_file["files"][0]["name"] == "on-the-way-48213.txt"
+    assert (
+        with_file["note"] == cards.SENT_NOTE and without["note"] == ""
+    )  # only a good draft is still to send
     assert without["files"] == [] and without["actions"] == []
 
 

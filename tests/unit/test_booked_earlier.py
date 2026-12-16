@@ -61,3 +61,16 @@ async def test_a_visit_already_under_way_gets_no_late_notice(tmp_path: Path) -> 
     assert result.outcome == "done" and cards == []
     assert "under way" in result.why
     assert not ledger.is_claimed(48213, "visit_notice")
+
+
+async def test_a_visit_that_becomes_due_later_is_offered_once_not_twice(tmp_path: Path) -> None:
+    # Hub walk-through, 16 Dec 2026: 48217 moved after the first look and came back as visit_notice and as
+    # booked_earlier, so the second run ended without a card and the Hub posted "finished without a draft"
+    ledger = Ledger(tmp_path / "ledger.sqlite3")
+    first = await find_at("07:00", ledger)  # 48217 is today: no notice yet
+    assert not any(job.startswith("48217:") for job in first)
+    later = [job for job in await find_at("08:00", ledger) if job.startswith("48217:")]
+    assert later == ["48217:visit_notice"]
+    assert "48223:booked_earlier" in await find_at(
+        "08:10", ledger
+    )  # noted by the first look: still made up for

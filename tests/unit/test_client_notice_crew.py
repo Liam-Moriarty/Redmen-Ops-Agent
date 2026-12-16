@@ -97,8 +97,9 @@ async def test_find_maps_each_event_to_its_draft_reference() -> None:
     jobs = {i["job"] for i in items}
     # 48213 is today: nothing to tell; 48217 moved to 11 Jan: its notice is due now
     assert "48213:on_the_way" in jobs and "48213:visit_notice" not in jobs and "48213:call_ahead" not in jobs
-    assert "48217:visit_notice" in jobs and "48217:visit_moved:2027-01-11" in jobs
-    assert "48214:no_longer_on_the_way" in jobs
+    assert "48217:visit_notice" in jobs
+    # nothing was drafted before, so there is no email to correct: these would end without a card
+    assert "48217:visit_moved:2027-01-11" not in jobs and "48214:no_longer_on_the_way" not in jobs
     assert all(j.split(":")[1] in client_notice.KINDS for j in jobs)
 
 
@@ -321,7 +322,7 @@ async def test_draft_is_good_marks_it_and_sends_nothing() -> None:
     c = cards[0]  # then the "Waiting for the client" card
     assert c["id"] == "visit_notice-48217" and c["icon"] == "done" and c["actions"] == []
     assert [card["id"] for card in cards] == ["visit_notice-48217", "waiting-48217-1"]
-    assert c["title"].startswith("Approved: Visit notice: ")
+    assert c["title"].startswith("Ready to send: Visit notice: ")
     assert facts_of(c)["Next"] == "Staff send this email by hand. Nothing was sent by Redmen Ops."
     assert c["files"][0]["name"] == "visit-notice-48217.txt"
 
@@ -1437,3 +1438,61 @@ async def test_a_new_round_can_be_warned_about_again(button: str, fields: dict[s
     result, _, _ = await answer(deps, press("reply-48217-1", button, fields=fields))
     assert result.outcome in ("done", "needs_a_person"), result.why
     assert not deps.ledger.is_claimed(48217, "no_approval")
+
+
+# ---- found in the Hub walk-through of 16 December 2026 ----
+
+
+async def test_the_look_offers_visit_moved_only_when_a_notice_names_another_day() -> None:
+    deps = await moved_later()
+    assert "48217:visit_moved:2027-01-11" not in await find_with(deps)  # no notice: nothing to correct
+    deps.ledger.save_draft(
+        48217, "visit_notice", "Day: Monday 28 December 2026", True, [], day=date(2026, 12, 28)
+    )
+    assert "48217:visit_moved:2027-01-11" in await find_with(deps)
+    deps.ledger.save_draft(
+        48217, "visit_notice", "Day: Monday 11 January 2027", True, [], day=date(2027, 1, 11)
+    )
+    assert "48217:visit_moved:2027-01-11" not in await find_with(deps)  # the newest notice names the new day
+
+
+async def test_the_look_offers_visit_moved_for_a_date_the_client_asked_for() -> None:
+    deps = await moved_later()
+    deps.ledger.save_draft(
+        48217, "visit_notice", "Day: Monday 11 January 2027", True, [], day=date(2027, 1, 11)
+    )
+    deps.ledger.start_round(48217, "new_date")  # its new notice is still to come, whatever the last one named
+    assert "48217:visit_moved:2027-01-11" in await find_with(deps)
+
+
+async def test_the_look_offers_no_longer_on_the_way_only_after_an_on_the_way_draft() -> None:
+    deps = deps_at("10:30")
+    assert "48214:no_longer_on_the_way" not in await find_with(deps)
+    deps.ledger.save_draft(48214, "on_the_way", "Hello", True, [])
+    assert "48214:no_longer_on_the_way" in await find_with(deps)
+
+
+@pytest.mark.parametrize("button", ["declined_by_phone", "declined"])
+async def test_declining_after_a_new_date_replaces_the_open_proposal(button: str) -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    await replied(deps, "Could you come another day?", "new_date")
+    _, proposed, _ = await answer(deps, press("reply-48217-1", "new_date", fields={"new_date": "2027-01-11"}))
+    if button == "declined":
+        await replied(deps, "Please cancel.", "declined")
+        pressed = press("reply-48217-2", "declined")
+    else:
+        pressed = press("waiting-48217-2", "declined_by_phone", note="moving out")
+    _, cards, _ = await answer(deps, pressed)
+    assert [c["id"] for c in cards] == ["declined-48217", proposed[0]["id"]]  # same id: the Hub replaces it
+    stop = cards[1]
+    assert stop["title"].startswith("Do not book: ") and stop["icon"] == "stopped" and not stop["actions"]
+    assert stop["job"] == proposed[0]["job"]
+    assert "declined" in facts_of(stop)["Why"]
+
+
+async def test_declining_with_no_new_date_posts_only_the_email() -> None:
+    deps = deps_at("08:45")
+    await notice_sent(deps)
+    _, cards, _ = await answer(deps, press("waiting-48217-1", "declined_by_phone", note="moving out"))
+    assert [c["id"] for c in cards] == ["declined-48217"]

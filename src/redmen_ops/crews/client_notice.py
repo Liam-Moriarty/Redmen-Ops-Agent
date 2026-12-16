@@ -22,6 +22,7 @@ from redadair_hub_agent import CrewJob, CrewResult, Decision, step
 from redmen_ops.cards import (
     approved_card,
     call_ahead_card,
+    do_not_book_card,
     draft_card,
     info_card,
     no_approval_card,
@@ -94,6 +95,7 @@ _NEEDS_AN_EMAIL = frozenset({DraftKind.VISIT_NOTICE, DraftKind.ON_THE_WAY, Draft
 _FAILED = "Something went wrong drafting this email. Nothing was changed."
 _EARLIER_WHY = "Booked before Redmen Ops was connected"
 KEY = "client-notice"
+FIRST_LOOK = "first_look_notice"  # the first look offered this visit's notice, so the Hub only noted it
 
 _runner = RunnerHolder()
 set_runner = _runner.set  # replace the model runner (tests); None puts the real one back
@@ -149,22 +151,45 @@ def _ref_text(event: VisitEvent, plans: dict[int, NoticeWhen]) -> str:
 
 
 def _booked_earlier(plans: dict[int, NoticeWhen], deps: Deps) -> list[dict[str, str]]:
-    """Booked visits whose notice is due and not done yet, under their own reference. The Hub
-    only notes what its first look finds, so a visit booked before Redmen Ops was connected never gets it."""
+    """Visits the first look offered whose notice is not done yet, under their own reference: the Hub only
+    noted them. A visit due later has its own `visit_notice` item; offered twice, its second run would end
+    without a card and the Hub would tell staff so."""
     items = []
     for sid, when in sorted(plans.items()):
-        if when is NoticeWhen.SEND and not deps.ledger.is_claimed(sid, DraftKind.VISIT_NOTICE.value):
+        if when is not NoticeWhen.SEND or not deps.ledger.is_claimed(sid, FIRST_LOOK):
+            continue
+        if not deps.ledger.is_claimed(sid, DraftKind.VISIT_NOTICE.value):
             items.append({"job": f"{sid}:{BOOKED_EARLIER}", "why": _EARLIER_WHY})
     return items
+
+
+def _worth_offering(event: VisitEvent, deps: Deps) -> bool:
+    """False for a correction of an email that was never drafted, or whose newest notice already names the
+    day: the run would end without a card, and the Hub posts a card of its own for that."""
+    sid = event.schedule_id
+    if event.kind is EventKind.STOPPED:
+        return deps.ledger.latest_draft(sid, DraftKind.ON_THE_WAY.value) is not None
+    if event.kind is EventKind.MOVED:
+        latest = deps.ledger.latest_draft(sid, DraftKind.VISIT_NOTICE.value)
+        return latest is not None and (latest.day != event.day or deps.ledger.pending_new_date(sid))
+    return True
 
 
 async def find() -> list[dict[str, str]]:
     deps = get_deps()
     plans, warn = await _plans(deps)
     kinds = {EventKind.ASSIGNED, EventKind.TRAVELLING, EventKind.STOPPED, EventKind.MOVED}
-    items = [i for i in await find_for(kinds, lambda e: _ref_text(e, plans)) if i["job"]]
+
+    def to_what(event: VisitEvent) -> str:
+        return _ref_text(event, plans) if _worth_offering(event, deps) else ""
+
+    items = [i for i in await find_for(kinds, to_what) if i["job"]]
     if deps.ledger.earlier_finds(KEY) > 0:  # never on the first read: see _booked_earlier
         items.extend(_booked_earlier(plans, deps))
+    else:
+        for sid, when in plans.items():
+            if when is NoticeWhen.SEND:
+                deps.ledger.claim(sid, FIRST_LOOK)
     items.extend(
         {"job": f"{sid}:{NO_APPROVAL}", "why": "No approval from the client yet"}
         for sid in warn
@@ -699,6 +724,8 @@ def _approve(deps: Deps, visit: Visit, round_: int, who: str) -> CrewResult:
 def _decline(deps: Deps, visit: Visit, round_: int, who: str, reason: str | None) -> CrewResult:
     """`reason` is the reading's checked quote or the staff note; None gives "No reason given"."""
     draft = _post_draft(deps, visit, DraftKind.DECLINED, reason)
+    if deps.ledger.asked_for_new_date(visit.schedule.id):
+        do_not_book_card(visit)  # takes the place of the open proposal
     _save(deps, visit.schedule.id, DraftKind.DECLINED, draft, round_)
     deps.ledger.set_approval(visit.schedule.id, "declined", who)
     deps.ledger.answer_reply(visit.schedule.id, round_)

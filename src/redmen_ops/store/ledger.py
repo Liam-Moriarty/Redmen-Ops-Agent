@@ -522,6 +522,13 @@ class Ledger:
         """Give a round's waiting card back when posting it failed."""
         self._run("DELETE FROM waiting_cards WHERE schedule_id = ? AND round = ?", (schedule_id, round_))
 
+    def asked_for_new_date(self, schedule_id: int) -> bool:
+        """The client asked for another date at some point, so a proposal for it was posted."""
+        row = self._one(
+            "SELECT 1 FROM notice_rounds WHERE schedule_id = ? AND reason = 'new_date'", (schedule_id,)
+        )
+        return row is not None
+
     def pending_new_date(self, schedule_id: int) -> bool:
         """The current round was started for a new date and its notice is not drafted yet."""
         row = self._one(

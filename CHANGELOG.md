@@ -4,6 +4,13 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed (16 Dec 2026): after the walk-through in the Hub
+- When the client declines after asking for another date, the open "Proposed technician" card is replaced by "Do not book".
+- The Client notice look no longer offers the same notice twice, or a "visit moved" or "no longer on the way" email with
+  nothing to correct, so the Hub posts no needless "finished without a draft" cards.
+- A draft marked good is now titled "Ready to send: ..." (it was "Approved: ...", which read as the client's approval) and
+  says to press Seen once it is sent. The same for the service report.
+
 ### Added (15 Dec 2026): the agentic notice flow
 - **Qualified technicians first.** The Scheduling crew reads a made-up list in the shape of the OSA Whiteboard ("Tech
   skill-set": skills, certificates and licences with an expiry date) through a new read-only port, and proposes only the

@@ -190,7 +190,7 @@ async def answer_draft(
             deps.ledger.set_draft_status(draft.id, "good", who)
             if visit is not None:
                 text = next_text if isinstance(next_text, str) else next_text(deps, visit)
-                closed_card(visit, kind, "Approved", "Next", text, draft.text)
+                closed_card(visit, kind, "Ready to send", "Next", text, draft.text)
                 if after_good is not None:
                     after_good(deps, visit, draft)
             return CrewResult("done", "Marked as good. Staff send it by hand.")

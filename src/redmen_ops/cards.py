@@ -38,6 +38,8 @@ MISSING_ACTIONS: list[dict[str, str]] = [
 ]
 
 DRAFT_NOTE = "A draft only. Nothing is sent: staff send the email by hand."
+# The Hub keeps every card open until someone presses its own "Seen" button: say what is left to do.
+SENT_NOTE = "Press Seen once you have sent it."
 MISSING_NOTE = "No report was drafted. Decide whether the visit is finished or needs a return visit."
 NOTE_CHARS = 600
 
@@ -390,7 +392,7 @@ def closed_card(
 ) -> None:
     """Replaces a draft's waiting card (same id) once staff have answered: one fact, no buttons.
 
-    The draft text stays attached when `text` is given."""
+    `text` is given for a draft staff still have to send: it stays attached, with a note to press Seen."""
     sid = visit.schedule.id
     name = _TITLES[kind].removesuffix(" to approve")
     files = [(f"{_FILE_STEMS[kind]}-{sid}.txt", text.encode("utf-8"))] if text is not None else []
@@ -399,6 +401,7 @@ def closed_card(
         card_id=f"{kind.value}-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=[*visit_facts(visit, _rules()), _fact(label, value)],
+        note=SENT_NOTE if text is not None else "",
         files=files,
         icon="done",
     )
@@ -602,6 +605,23 @@ def schedule_card(job: Job, site_name: str, proposal: Proposal, *, asked_for: da
         job=str(job.id),
         facts=[*facts, _rules_fact()],
         icon="decide",
+    )
+
+
+def do_not_book_card(visit: Visit) -> None:
+    """Replaces the open proposal for a date the client asked for (same id) once the client declines, so
+    staff do not book a declined job."""
+    _post(
+        title=f"Do not book: {visit.site_name}",
+        card_id=f"schedule-{visit.job.id}",
+        job=str(visit.job.id),
+        facts=[
+            _fact("Job", visit.job.name),
+            _fact("Why", "The client declined the visit, so the proposed technician and day are not needed."),
+            _fact("Next", "Do not book the proposed day in Simpro."),
+            _rules_fact(),
+        ],
+        icon="stopped",
     )
 
 

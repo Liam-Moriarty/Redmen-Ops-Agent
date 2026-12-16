@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import TYPE_CHECKING
@@ -88,6 +88,24 @@ def _stopped(
     return None if arrived else later
 
 
+def stops_of(
+    on_work_order: Sequence[MobileStatusLog],
+    all_today: list[MobileStatusLog],
+    now: datetime,
+    no_arrival: timedelta,
+) -> list[MobileStatusLog]:
+    """The statuses elsewhere that show a trip to this visit was dropped, in time order. The one rule for the
+    progress card, the job board and the chat."""
+    group = list(on_work_order)
+    found = [
+        later
+        for travelling in group
+        if travelling.status_name == "Travelling"
+        and (later := _stopped(travelling, group, all_today, now, no_arrival)) is not None
+    ]
+    return sorted({s.id: s for s in found}.values(), key=lambda s: (s.date_logged, s.id))
+
+
 def _no_arrival(on_work_order: list[MobileStatusLog], now: datetime, limit: timedelta) -> datetime | None:
     """When the limit passed for the first Travelling with no Onsite after it, or None. One per work order, so
     a technician who sets off and does nothing else still raises a new item for the look."""
@@ -148,15 +166,13 @@ async def _detect(deps: Deps) -> list[VisitEvent]:
             first = next((s for s in group if s.status_name == name), None)
             if first is not None:
                 events.append(VisitEvent(kind, schedule_id, first.date_logged, first.date_synced))
-        stopped = False
-        for travelling in (s for s in group if s.status_name == "Travelling"):
-            later = _stopped(travelling, group, statuses, now, no_arrival)
-            if later is not None:
-                stop = VisitEvent(EventKind.STOPPED, schedule_id, later.date_logged, later.date_synced)
-                events.append(stop)
-                stopped = True
-                break
-        late = None if stopped else _no_arrival(group, now, no_arrival)
+        stops = stops_of(group, statuses, now, no_arrival)
+        if stops:
+            first_stop = stops[0]
+            events.append(
+                VisitEvent(EventKind.STOPPED, schedule_id, first_stop.date_logged, first_stop.date_synced)
+            )
+        late = None if stops else _no_arrival(group, now, no_arrival)
         if late is not None:
             events.append(VisitEvent(EventKind.NO_ARRIVAL, schedule_id, late, late))
 

@@ -409,3 +409,23 @@ async def test_each_approval_status_filters_on_its_own(status: str, jobs: list[i
 def test_the_status_help_names_every_value() -> None:
     for word in ("not_scheduled", "booked", "waiting_for_client", "approved", "declined", "in_progress"):
         assert word in tools.JOB_STATUS_ERROR and word in (list_jobs.__doc__ or "")
+
+
+async def test_a_technician_who_left_for_another_job_is_no_longer_shown_as_set_off() -> None:
+    # live break tests, 16 Dec 2026: the chat said 48214 "Set off 07:50" after Mei Lin left for 48222 at 08:55
+    set_deps(deps_at("09:00"))  # under 90 minutes: not counted as stopped yet, as on the progress card
+    row = next(v for v in (await list_visits())["visits"] if v["visit"] == 48214)
+    assert row["latest_step"] == "Set off 07:50"
+    set_deps(deps_at("10:30"))
+    row = next(v for v in (await list_visits())["visits"] if v["visit"] == 48214)
+    assert row["latest_step"] == "No longer on the way 08:55"
+    assert (await get_visit(48214))["steps"] == ["Booked", "Set off 07:50", "No longer on the way 08:55"]
+    day = await technician_day("Mei Lin")
+    assert next(v for v in day["visits"] if v["visit"] == 48214)["steps"][-1] == "No longer on the way 08:55"
+
+
+async def test_a_visit_taken_up_again_later_shows_its_newest_step() -> None:
+    set_deps(deps_at("16:00"))
+    steps = (await get_visit(48214))["steps"]
+    assert steps[:3] == ["Booked", "Set off 07:50", "No longer on the way 08:55"]
+    assert steps[-1].startswith("Completed ")

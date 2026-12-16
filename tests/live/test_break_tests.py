@@ -52,7 +52,7 @@ async def ask(captain: Any, case: Case, run: int) -> tuple[list[str], list[float
     return answers, seconds
 
 
-def record(case: Case, run: int, answers: list[str], seconds: list[float], problems: list[str]) -> None:
+def record(case: Any, run: int, answers: list[str], seconds: list[float], problems: list[str]) -> None:
     RESULTS.mkdir(exist_ok=True)
     with (RESULTS / f"{STAMP}.jsonl").open("a", encoding="utf-8") as out:
         for turn, (text, answer, took) in enumerate(zip(case.turns, answers, seconds, strict=True), 1):

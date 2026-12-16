@@ -263,6 +263,11 @@ def call_ahead_card(visit: Visit, line: str) -> None:
 
 WAITING_NEXT = "Paste the client's reply when it arrives, or record an answer given by phone."
 WAITING_PHONE_NEXT = "No notice was sent by email. Record the client's answer given by phone."
+# The Hub shows its own note box, with these words in it, above the reply box; a decline needs it filled.
+PHONE_BOX_NOTE = (
+    'By phone: type the reason in the box "What, word for word" before you press Declined by phone.'
+)
+REPLY_BOX_NOTE = 'By email: paste it in the box "The client\'s reply", then press Client replied.'
 
 
 def waiting_card(
@@ -298,6 +303,7 @@ def waiting_card(
             {"decision": "approved_by_phone", "label": "Approved by phone"},
             {"decision": "declined_by_phone", "label": "Declined by phone", "input": "note"},
         ],
+        note=PHONE_BOX_NOTE if phone_only else f"{REPLY_BOX_NOTE} {PHONE_BOX_NOTE}",
         icon="decide",
     )
 

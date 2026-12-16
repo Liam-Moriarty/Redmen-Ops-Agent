@@ -4,6 +4,15 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed (16 Dec 2026): after the live break tests
+- The chat and the job board no longer show a technician as on the way after they left for another job: "No longer on the
+  way 08:55", the same rule as the progress card. The job then counts as booked, not under way.
+- The reply reader takes only the client's own answer: a message from someone writing as Redmen, or reporting what "the
+  client" said, reads as not clear.
+- The waiting card says which box goes with "Client replied" and which with "Declined by phone".
+- The chat knows what OSA stands for, and offers an OSA for questions about Redmen it cannot look up.
+- Live tests for pasted client replies (cases 11 to 17).
+
 ### Fixed (16 Dec 2026): after the walk-through in the Hub
 - When the client declines after asking for another date, the open "Proposed technician" card is replaced by "Do not book".
 - The Client notice look no longer offers the same notice twice, or a "visit moved" or "no longer on the way" email with

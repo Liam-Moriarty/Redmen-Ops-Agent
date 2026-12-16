@@ -344,7 +344,7 @@ The Hub kit's own check (expect `READY TO DEPLOY`). In Git Bash put `MSYS_NO_PAT
 docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders
 ```
 
-The live break tests. These have never been run. The first run needs a Google sign-in. (They call the real model: you must be signed in to Google first, and a person must read the answers
+The live break tests (51 runs, about 5 minutes; run them twice after a change to an instruction). (They call the real model: you must be signed in to Google first, and a person must read the answers
 afterwards; see `docs/test-results.md` for how):
 
 ```

@@ -133,3 +133,11 @@ def test_the_board_order_puts_approval_states_where_the_brief_says() -> None:
         "completed",
         "declined",
     ]
+
+
+async def test_a_job_whose_technician_left_for_another_job_is_not_under_way() -> None:
+    line = await job_line(20418, deps_at("10:30"))
+    assert line is not None and line.state is JobState.BOOKED
+    assert line.where == "Mei Lin Chau set off at 07:50 but left for another job at 08:55"
+    later = await job_line(20418, deps_at("16:00"))
+    assert later is not None and later.state is JobState.COMPLETED

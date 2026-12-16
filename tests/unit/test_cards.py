@@ -567,3 +567,17 @@ async def test_a_reschedule_card_says_the_client_asked_for_the_date() -> None:
     assert "For a new date the client asked for" in shown(card)
     (plain,) = posted(lambda: cards.schedule_card(job, site, prop))
     assert "For a new date the client asked for" not in shown(plain)
+
+
+async def test_the_waiting_card_says_which_box_goes_with_which_button() -> None:
+    # Hub check, 16 Dec 2026: the phone reason was typed in the reply box, so "Declined by phone" stayed grey
+    visit = await visit_at(48213)
+    full, phone = posted(
+        lambda: (cards.waiting_card(visit, 1), cards.waiting_card(visit, 1, phone_only=True))
+    )
+    for card in (full, phone):
+        assert (
+            'type the reason in the box "What, word for word" before you press Declined by phone'
+            in card["note"]
+        )
+    assert "paste it in the box" in full["note"] and "paste" not in phone["note"]

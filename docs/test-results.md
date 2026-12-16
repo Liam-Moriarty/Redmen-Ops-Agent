@@ -49,8 +49,27 @@ The reader is asked once per pasted reply (6), and no card holds an email addres
 (`tests/e2e/test_uat_replay.py`) adds one check: with no Whiteboard list, the proposal card says "Skills, certificate and
 licence: not checked (no list)" and never "nobody qualifies".
 
-The walk-through in the Hub has not been run on this change. Start it with `docker compose down -v` (see
-`docs/runbook.md`, "Since 15 December 2026").
+**Walked through in the Hub on 16 Dec 2026: passed** (by Fernando as Jane Doe, on "Redmen Ops (test)", made-up records, commit
+7fbdd6b, model gemini-3.5-flash). The made-up day was Wed 16 Dec; the clock went 07:00, 08:00, 08:50. Checked against the
+ledger and the Hub's cards; no errors were logged.
+
+| Visit | What was tried | Seen |
+|---|---|---|
+| 48219 | Urgent job, notice marked good | Approved from the start, no waiting card |
+| 48224 | No email on file, Approved by phone | "Approved: lock the job in Simpro" |
+| 48223 | No, ask why, more notice, then yes | Read as not approved, more notice, approved; approved on notice 2 |
+| 48214 | Urgent job, technician set off | "On the way" email drafted |
+| 48217 | Different date, then declined | 11 Jan read and proposed (with the due date warning); the email to the KAM and the CEA quotes the reason |
+| 48213 | Set off with no approval | No "on the way" email, one information card |
+| Job board | Asked for at the end | 2 approved, 1 declined, 3 waiting for a technician |
+
+Not tried in the Hub: the "No approval yet" warning, a new notice after staff rebook a visit, "Needs changes", "Not needed",
+"Not clear" and "Declined by phone". Found, not fixed yet:
+
+1. After a client declines, the open "Proposed technician" card for the new date stays open, so staff could book a declined job.
+2. Two "finished without a draft" cards appeared for 48217 although the crew rightly had nothing to draft.
+3. A draft marked good stays under "Needs you" as an open "Approved: ..." card.
+4. "Approved" means both "staff approved the draft" and "the client approved the visit".
 
 ## Scheduling crew, notice timing, weekends and the no-email card (run on 2026-12-10)
 

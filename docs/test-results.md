@@ -75,7 +75,8 @@ Changed on 16 Dec 2026, each with a test that failed first: (1) declining replac
 (2) the Client notice look no longer offers the same notice twice, nor a "visit moved" or "no longer on the way" email with
 nothing to correct; (3) and (4) a good draft's card is now "Ready to send: ...", with "Press Seen once you have sent it." The
 Hub keeps every card open until Seen is pressed, so that card stays until then. `1723 passed, 36 deselected`; `ruff` and `mypy`
-clean; kit check READY TO DEPLOY. Not yet seen again in the Hub.
+clean; kit check READY TO DEPLOY. Seen in the Hub the same day (visit 48217: good, different date,
+declined by phone); (2) is covered by the tests only.
 
 ## Scheduling crew, notice timing, weekends and the no-email card (run on 2026-12-10)
 

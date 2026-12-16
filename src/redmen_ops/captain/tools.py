@@ -10,21 +10,21 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from redadair_hub_agent import request_crew
 
 from redmen_ops.clock import SYDNEY, hhmm
 from redmen_ops.deps import Deps, get_deps
-from redmen_ops.domain.job_ref import DraftKind, JobRef
-from redmen_ops.domain.simpro_models import Schedule
+from redmen_ops.domain.job_ref import DraftKind, EventKind, JobRef
+from redmen_ops.domain.simpro_models import MobileStatusLog, Schedule
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_templates import format_day
 from redmen_ops.guardrails.redact import redact, redact_record
 from redmen_ops.guardrails.untrusted import wrap
 from redmen_ops.watch.assemble import assemble_visit
-from redmen_ops.watch.events import is_real_technician
+from redmen_ops.watch.events import STEP_NAMES, is_real_technician, stops_of
 from redmen_ops.watch.jobs import STATE_WORDS, JobLine, JobState, in_board_order, job_line, job_lines
 
 MAX_ROWS = 20
@@ -41,7 +41,12 @@ CREW_BUSY = "I can't ask a crew just now."
 NO_REAL_TECHNICIAN = "That visit has no technician booked yet, so there is no visit notice to draft."
 CREW_ASKED = "The crew will prepare it and the draft will appear for staff to check. Nothing is sent."
 
-JOB_STATUS_ERROR = 'I can list jobs that are "not_scheduled", "booked", "in_progress", "completed" or "all".'
+JOB_STATUS_ERROR = (
+    'I can list jobs that are "not_scheduled" (no technician yet), "booked" (booked, waiting for the client '
+    'or approved), "waiting_for_client", "approved", "declined" (declined by the client), "in_progress", '
+    '"completed" or "all".'
+)
+_BOOKED_GROUP = frozenset({JobState.BOOKED, JobState.WAITING_FOR_CLIENT, JobState.APPROVED})
 NO_JOB = "I can't find that job."
 CARD_ERROR = "I can show the job board, the jobs waiting for a technician, or one job I can see."
 CARD_ASKED = "The card will appear in a moment."
@@ -82,24 +87,33 @@ def _day_of(text: str, deps: Deps) -> date | None:
     return None
 
 
-def _steps(visit: Visit) -> list[str]:
-    steps = ["Booked"]
-    for status in visit.statuses:
-        steps.append(f"{_STEP_WORDS.get(status.status_name, status.status_name)} {hhmm(status.date_logged)}")
-    return steps
+async def _statuses_today(deps: Deps) -> list[MobileStatusLog]:
+    day_start = datetime.combine(deps.clock.now().astimezone(SYDNEY).date(), time.min, tzinfo=SYDNEY)
+    return await deps.simpro.list_mobile_status(day_start)
+
+
+def _steps(visit: Visit, statuses_today: list[MobileStatusLog], deps: Deps) -> list[str]:
+    """Every step of the visit in time order, with "No longer on the way" when the technician left for
+    another job instead (the same rule as the progress card)."""
+    limit = timedelta(minutes=deps.rules.no_arrival_minutes)
+    steps = [(s.date_logged, _STEP_WORDS.get(s.status_name, s.status_name)) for s in visit.statuses]
+    if visit.visit_day == deps.clock.now().astimezone(SYDNEY).date():
+        stops = stops_of(visit.statuses, statuses_today, deps.clock.now(), limit)
+        steps.extend((s.date_logged, STEP_NAMES[EventKind.STOPPED]) for s in stops)
+    return ["Booked", *(f"{word} {hhmm(at)}" for at, word in sorted(steps, key=lambda step: step[0]))]
 
 
 def _start_of(schedule: Schedule) -> str:
     return min((b.start_time for b in schedule.blocks), default="99:99")
 
 
-def _row(visit: Visit) -> dict[str, Any]:
+def _row(visit: Visit, steps: list[str]) -> dict[str, Any]:
     return {
         "visit": visit.schedule.id,
         "site": visit.site_name,
         "technician": visit.technician_name,
         "job": visit.job.name,
-        "latest_step": _steps(visit)[-1],
+        "latest_step": steps[-1],
     }
 
 
@@ -140,7 +154,9 @@ async def list_visits(day: str = "today", technician: str = "") -> dict[str, Any
     if when is None:
         return {"error": DAY_ERROR}
     visits, more = await _visits_on(when, deps, technician)
-    return _list_result("visits", [_row(v) for v in visits], more, day=format_day(when))
+    statuses = await _statuses_today(deps)
+    rows = [_row(v, _steps(v, statuses, deps)) for v in visits]
+    return _list_result("visits", rows, more, day=format_day(when))
 
 
 async def get_visit(visit_number: int) -> dict[str, Any]:
@@ -151,7 +167,8 @@ async def get_visit(visit_number: int) -> dict[str, Any]:
     """
     if isinstance(visit_number, bool) or not isinstance(visit_number, int):
         return {"error": NO_VISIT}
-    visit = await assemble_visit(visit_number, get_deps())
+    deps = get_deps()
+    visit = await assemble_visit(visit_number, deps)
     if visit is None:
         return {"error": NO_VISIT}
     if visit.technician_signed and visit.customer_signed:
@@ -176,7 +193,7 @@ async def get_visit(visit_number: int) -> dict[str, Any]:
             "contractor": visit.is_contractor,
             "job": visit.job.name,
             "job_kind": visit.job_kind.replace("_", " "),
-            "steps": _steps(visit),
+            "steps": _steps(visit, await _statuses_today(deps), deps),
             "photos": len(visit.photo_names),
             "signed": signed,
             "test_form": test_form,
@@ -206,13 +223,14 @@ async def technician_day(technician: str, day: str = "today") -> dict[str, Any]:
     visits, more = await _visits_on(when, deps, technician)
     if not visits:
         return {"error": NO_TECHNICIAN}
+    statuses = await _statuses_today(deps)
     rows = [
         {
             "visit": v.schedule.id,
             "technician": v.technician_name,
             "site": v.site_name,
             "job": v.job.name,
-            "steps": _steps(v),
+            "steps": _steps(v, statuses, deps),
         }
         for v in visits
     ]
@@ -293,14 +311,18 @@ async def list_jobs(status: str = "not_scheduled") -> dict[str, Any]:
     """List the jobs by where they are up to. A job is not scheduled until a technician is booked on it.
 
     Args:
-        status: "not_scheduled" (no technician booked yet), "booked", "in_progress", "completed" or "all".
+        status: "not_scheduled" (no technician booked yet); "booked" (a technician is booked: includes visits
+            waiting for the client and visits the client approved, not the ones the client declined);
+            "waiting_for_client" (the notice was sent and the client has not answered); "approved" (the client
+            approved); "declined" (the client declined); "in_progress"; "completed"; or "all".
     """
     word = status.strip().lower() if isinstance(status, str) else ""
     if word != "all" and word not in {s.value for s in JobState}:
         return {"error": JOB_STATUS_ERROR}
     lines = in_board_order(await job_lines(get_deps()))
     if word != "all":
-        lines = [line for line in lines if line.state.value == word]
+        wanted = _BOOKED_GROUP if word == JobState.BOOKED.value else {JobState(word)}
+        lines = [line for line in lines if line.state in wanted]
     rows = [_job_row(line) for line in lines[:MAX_ROWS]]
     return _list_result("jobs", rows, len(lines) > MAX_ROWS, count=len(lines))
 

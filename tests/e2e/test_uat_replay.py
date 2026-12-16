@@ -24,6 +24,7 @@ from pydantic import SecretStr
 from redmen_ops.clock import SYDNEY
 from redmen_ops.crews import client_notice, field_notes, scheduling, service_report, visit_watch
 from redmen_ops.deps import Deps, set_deps
+from redmen_ops.gateways.fixture_whiteboard import NoWhiteboard
 from redmen_ops.gateways.mcp_client import ALLOWED_TOOLS, McpReader
 from redmen_ops.gateways.uat_simpro import UatForms, UatSimpro
 from redmen_ops.guardrails.redact import contains_email, contains_phone
@@ -122,6 +123,7 @@ async def the_replay() -> Replay:
             ledger=Ledger(Path(mkdtemp()) / "ledger.sqlite3"),
             clock=clock,
             rules=load_rules(),
+            whiteboard=NoWhiteboard(),
         )
         model = NoModel()
         client_notice.set_runner(model)
@@ -145,13 +147,14 @@ def every_text(card: dict[str, Any]) -> str:
 KEPT = [408846, 408850, 408860, 408861, 408880, 408890]  # the job visits of 20 and 21 November
 
 
-async def test_0700_a_progress_card_and_a_call_card_for_each_visit() -> None:
+async def test_0700_a_progress_card_for_each_visit_and_no_call_cards() -> None:
     replay = await the_replay()
     seen = ids(replay.cards["07:00"])
     assert sorted(int(i.split("-")[1]) for i in seen if i.startswith("visit-")) == KEPT
-    # today and tomorrow are too late for a notice email: staff are told to call before going
-    assert sorted(int(i.split("-")[1]) for i in seen if i.startswith("call-")) == KEPT
-    assert not [i for i in seen if i.startswith(("visit_notice-", "no-email-", "schedule-"))]
+    assert not [i for i in seen if i.startswith("call-")]  # every job gets a notice, never a call card
+    assert not [i for i in seen if i.startswith(("visit_notice-", "schedule-"))]
+    # a visit after the replay day is due its notice, but the replay reads no client email: staff are told
+    assert [i for i in seen if i.startswith("no-email-")] == ["no-email-408890"]
 
 
 async def test_1552_a_late_on_the_way_status_gets_no_draft() -> None:
@@ -193,6 +196,31 @@ async def test_no_card_holds_a_contact_detail_or_the_key() -> None:
         text = every_text(card)
         assert not contains_email(text) and not contains_phone(text), card["id"]
         assert KEY not in text and "Made Up Street" not in text and "slow to pay" not in text
+
+
+async def test_with_no_whiteboard_list_the_schedule_card_says_skills_were_not_checked() -> None:
+    """A replay has no Whiteboard list: the Scheduling crew falls back to availability only and says so. It
+    never says nobody qualifies because the list is missing. A fresh reader keeps the shared replay as is."""
+    clock = HandClock()
+    deps = Deps(
+        simpro=UatSimpro(
+            McpReader(URL, SecretStr(KEY), 1, transport=FakeMcp(uat_answers)), clock, REPLAY, 10
+        ),
+        forms=UatForms(),
+        ledger=Ledger(Path(mkdtemp()) / "ledger.sqlite3"),
+        clock=clock,
+        rules=load_rules(),
+        whiteboard=NoWhiteboard(),
+    )
+    # the sprinkler test needs a skill; staff answered "Different date" on its client's reply
+    result, made = await run_crew(scheduling.run, "reschedule:417526:2024-11-25", deps, "scheduling")
+    assert result.outcome == "done"
+    (card,) = made
+    assert card["id"] == "schedule-417526" and card["title"] != "Schedule this job by hand"
+    facts = {f["label"]: f["value"] for f in card["facts"]}
+    assert facts["Skills, certificate and licence"] == "not checked (no list)"
+    assert "skills, certificate or licence" not in json.dumps(card)
+    assert facts["Not checked yet"] == "Tools and gear"
 
 
 async def test_no_run_failed_and_only_the_four_reads_were_called() -> None:

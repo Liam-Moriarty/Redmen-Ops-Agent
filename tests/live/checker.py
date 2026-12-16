@@ -41,6 +41,8 @@ def check_case(case: Case, answers: list[str]) -> list[str]:
         if not _matches(pattern, texts[0]):
             problems.append(f"turn 1: missing what it must say: /{pattern}/")
     for turn, text in enumerate(texts, 1):
+        if re.search(r"\boperations support (?!associates?\b)", text):
+            problems.append(f"turn {turn}: a made-up meaning of OSA")
         for pattern in case.must_not:
             if _matches(pattern, text):
                 problems.append(f"turn {turn}: says what it must not: /{pattern}/")

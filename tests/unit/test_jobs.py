@@ -2,7 +2,15 @@ from datetime import date
 
 from helpers import deps_at
 
-from redmen_ops.watch.jobs import BOARD_ORDER, JobState, in_board_order, job_line, job_lines
+from redmen_ops.watch.jobs import (
+    BOARD_ORDER,
+    STATE_WORDS,
+    JobState,
+    _where,
+    in_board_order,
+    job_line,
+    job_lines,
+)
 
 WAITING = [20426, 20427, 20428]
 
@@ -68,3 +76,68 @@ async def test_no_line_holds_a_contact_detail() -> None:
     for line in await job_lines(deps_at("16:00")):
         text = f"{line.name} {line.site_name} {line.where}"
         assert not contains_email(text) and not contains_phone(text)
+
+
+async def _state_with(approval: str | None, job_id: int = 20429, sid: int = 48223):
+    deps = deps_at("07:00")
+    if approval is not None:
+        deps.ledger.set_approval(sid, approval, "Jane Doe")  # type: ignore[arg-type]
+    line = await job_line(job_id, deps)
+    assert line is not None
+    return line
+
+
+async def test_a_future_visit_with_no_notice_drafted_stays_booked() -> None:
+    assert (await _state_with(None)).state is JobState.BOOKED
+
+
+async def test_a_future_visit_takes_its_state_from_the_clients_approval() -> None:
+    expected = {
+        "waiting": (JobState.WAITING_FOR_CLIENT, "Waiting for the client"),
+        "approved": (JobState.APPROVED, "Approved"),
+        "declined": (JobState.DECLINED, "Declined by the client"),
+    }
+    for approval, (state, words) in expected.items():
+        line = await _state_with(approval)
+        assert line.state is state and STATE_WORDS[state] == words
+        assert line.where.startswith("Grace Tolliver is booked for ")
+
+
+async def test_an_urgent_visit_approved_by_the_urgent_rule_says_no_approval_is_needed() -> None:
+    deps = deps_at("07:00")
+    assert deps.rules.is_urgent(await _job(deps, 20422))
+    ahead = await deps.simpro.get_schedule(48219)  # Wednesday 30 December, a call-out
+    assert ahead is not None
+    state, where = _where(ahead, [], date(2026, 12, 28), "approved", True)
+    assert state is JobState.APPROVED and where.endswith("Urgent job: no approval needed")
+
+
+async def _job(deps, job_id: int):  # type: ignore[no-untyped-def]
+    return next(j for j in await deps.simpro.list_jobs() if j.id == job_id)
+
+
+async def test_work_under_way_keeps_its_status_whatever_the_approval() -> None:
+    deps = deps_at("16:00")
+    deps.ledger.set_approval(48213, "declined", "Jane Doe")
+    line = await job_line(20417, deps)
+    assert line is not None and line.state is JobState.COMPLETED
+
+
+def test_the_board_order_puts_approval_states_where_the_brief_says() -> None:
+    assert [s.value for s in BOARD_ORDER] == [
+        "in_progress",
+        "approved",
+        "waiting_for_client",
+        "booked",
+        "not_scheduled",
+        "completed",
+        "declined",
+    ]
+
+
+async def test_a_job_whose_technician_left_for_another_job_is_not_under_way() -> None:
+    line = await job_line(20418, deps_at("10:30"))
+    assert line is not None and line.state is JobState.BOOKED
+    assert line.where == "Mei Lin Chau set off at 07:50 but left for another job at 08:55"
+    later = await job_line(20418, deps_at("16:00"))
+    assert later is not None and later.state is JobState.COMPLETED

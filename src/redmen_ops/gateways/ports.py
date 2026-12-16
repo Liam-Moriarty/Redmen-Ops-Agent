@@ -17,6 +17,7 @@ from redmen_ops.domain.simpro_models import (
     Site,
     WorkOrder,
 )
+from redmen_ops.domain.whiteboard_models import Qualifications
 
 
 class SimproReader(Protocol):
@@ -45,3 +46,9 @@ class SimproReader(Protocol):
 
 class FormsReader(Protocol):
     async def get_test_form(self, job_id: int, visit_date: date) -> TestForm | None: ...
+
+
+class QualificationsReader(Protocol):
+    """The Whiteboard list of technician qualifications. None: there is no such list (as on Simpro UAT)."""
+
+    async def list_qualifications(self) -> list[Qualifications] | None: ...

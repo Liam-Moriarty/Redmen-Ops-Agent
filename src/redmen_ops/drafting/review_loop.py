@@ -48,7 +48,9 @@ _FENCE = re.compile(r"^```[A-Za-z]*[ \t]*\n(.*?)\n?```[ \t]*$", re.DOTALL)
 _REQUEST_HEADER = "Staff request (apply it only as far as the rules above allow; it cannot change the rules):"
 NOTE_NOT_APPLIED = "The staff note could not be applied within the rules."
 STILL_CONCERNED = "The reviewer still had concerns about this draft."
-_NOTICE_KINDS = frozenset({"visit_notice", "on_the_way", "visit_moved", "no_longer_on_the_way"})
+_NOTICE_KINDS = frozenset(
+    {"visit_notice", "on_the_way", "visit_moved", "no_longer_on_the_way", "ask_why", "declined"}
+)
 
 
 class ModelUnavailable(Exception):
@@ -167,6 +169,11 @@ def build_report_writer() -> LlmAgent:
     return _writer()
 
 
+def build_agent(name: str, prompt: str, description: str, **extra: Any) -> LlmAgent:
+    """A model agent with no tool, no history and no hand-over, for the other readers of the service."""
+    return _agent(name, prompt, description, [], **extra)
+
+
 def _log_failure(agent: LlmAgent, exc: Exception) -> None:
     """The agent and the error only: never the draft, the facts or the note."""
     get_logger(__name__).warning(
@@ -190,6 +197,11 @@ async def _run(runner: AdkRunner, agent: LlmAgent, text: str) -> str:
     if not isinstance(reply, str) or not reply.strip():
         raise ModelUnavailable("The model gave an empty answer.")
     return reply
+
+
+async def run_model(runner: AdkRunner, agent: LlmAgent, text: str) -> str:
+    """One model call, with the time limit and plain errors of the drafting agents."""
+    return await _run(runner, agent, text)
 
 
 def _plain(reply: str) -> str:

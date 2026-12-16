@@ -17,6 +17,7 @@ from redmen_ops.devtools.collect import collect_cards
 from redmen_ops.domain.visit import Visit
 from redmen_ops.gateways.fixture_forms import FixtureForms
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
+from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard
 from redmen_ops.rules import load_rules
 from redmen_ops.store.ledger import Ledger
 from redmen_ops.watch.assemble import assemble_visit
@@ -54,6 +55,7 @@ def deps_at(hhmm: str, ledger: Ledger | None = None, day: date = BASE_DAY) -> De
         ledger=ledger if ledger is not None else Ledger(Path(mkdtemp()) / "ledger.sqlite3"),
         clock=clock,
         rules=load_rules(),
+        whiteboard=FixtureWhiteboard(FIXTURES, anchor=day),
     )
 
 

@@ -89,3 +89,8 @@ def test_the_instruction_names_all_six_crews() -> None:
     prompt = load_prompt("captain.v1.md")
     for crew in ("Visit watch", "Client notice", "Field notes", "Service report", "Job board", "Scheduling"):
         assert crew in prompt, crew
+
+
+def test_the_instruction_says_what_osa_stands_for() -> None:
+    # live break tests, 16 Dec 2026: the model made up "Operations Support Assistant"
+    assert "OSA (Operations Support Associate)" in load_prompt("captain.v1.md")

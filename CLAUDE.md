@@ -114,6 +114,8 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
 6. **The notice (Fernando, 2 Dec):** by email only for now. **Every job can get a notice.** **With no approval from
    the client the visit still goes ahead**, because the work was already approved at the sales stage before it
    reached operations. So there are no reminders and no moving of a visit for a missing reply.
+   **Replaced by decision 13 (14 Dec 2026): no approval means no visit** (urgent jobs exempt); "every job can get a
+   notice" became "every job gets one".
 7. **Subcontractors also use Simpro**, so their visits raise the same statuses.
 8. **COPS:** what it is does not matter to us and is not to be asked about. It only appears on the charts as the
    place a quote becomes a job and where a DARN goes.
@@ -125,6 +127,8 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
    means the visit is less than 2 weeks away when the job arrives; "later still" means the visit falls before that
    2-day notice could go out; "2 days" are calendar days counted from when the OSA gets the job. Not built: Phase 1's
    Client notice crew drafts a notice as soon as it sees a booked visit, with no timing rule.
+   **Partly replaced by decision 13 (14 Dec 2026):** there is no "no notice email" path any more; a job too late for
+   the 2 to 4 week window gets its notice straight away, and a visit on the day itself gets none (nothing to tell).
 
 10. **An agent now picks the technician; staff confirm (Fernando, 9 Dec 2026). This replaces decision 1.** In our
    proposal an agent picks the technician and the day (from the job kind, skills, gear, availability and travel), and
@@ -132,7 +136,8 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
    Simpro. Drawn on `site-visit-notices-process-and-agents.pdf` only; the combined chart and the captain-and-crews chart
    still say staff choose. Based on what we now know of how the OSA schedules (Redmen Operations workflow; job kinds
    are Simpro cost centres; Simpro UAT survey of 9 Dec). **Built on 10 Dec as the Scheduling crew** (availability only
-   for now; branch `feat/scheduling-and-notice-timing`).
+   for now; branch `feat/scheduling-and-notice-timing`). **Extended by decision 13 (14 Dec 2026):** availability plus
+   qualifications from a made-up Whiteboard list; gear is not checked yet.
 
 11. **The four scheduling and notice questions held on 9 Dec are confirmed (Fernando, 10 Dec 2026: yes to all four;
    calendar days for now, for simplicity).** Built as these rules:
@@ -143,10 +148,37 @@ Both Redmen Ops charts are redrawn to these. Where a later section says otherwis
    3. A "visit moved" email is drafted only after a notice was drafted; a client whose notes say "no notices" gets no
       "on the way" or "visit moved" email either (unless staff press "Draft the notice anyway").
    4. Calendar days; a notice day on a Saturday or Sunday moves to the Monday if that is still before the visit.
+   **Partly replaced by decision 13 (14 Dec 2026):** rule 1's "no notice and the call before going card" and rule 3's
+   "no notices" part (and its "Draft the notice anyway" button) are gone. Rules 2 and 4, and "a visit moved email only
+   after a notice", still stand.
 
 12. **Redmen's own notice letters in `docs/jobs-docs/` are outdated and hold a real client's details (Fernando, 10 Dec
    2026). Never use them: no wording, addresses or numbers from them.** Our notice design stays as it is (date only, no
-   time window; the visit goes ahead with no reply).
+   time window; the visit goes ahead with no reply). (Since decision 13 the visit no longer goes ahead with no reply.)
+
+13. **The agentic notice flow (decided 14 Dec 2026, built 15 Dec on `feat/agentic-notice-flow`).** Redmen Ops now
+   follows the proposed agentic chart (`osa-site-visit-notice-agentic-flowchart.pdf`), drawn on the OSA chart the DS
+   Project Lead approved. Design: `docs/superpowers/specs/2026-12-14-agentic-notice-flow-design.md`. **It replaces
+   decision 6** (the visit goes ahead with no approval), **decision 9's "no notice email" part**, **decision 11's "no
+   notices" line and "Draft the notice anyway"**, and **extends decision 10** ("availability only" is now availability
+   plus qualifications). What it does:
+   - **Qualified technicians first.** The Scheduling crew reads the skills, certificates and licences of each technician
+     from a made-up list in the shape of the OSA Whiteboard ("Tech skill-set" tab), through a read-only port. A licence
+     is checked on each candidate day. Nobody qualified: "Schedule this job by hand". On Simpro UAT there is no list,
+     and the card says "not checked (no list)". **Gear is not checked yet** (no source); the card says so.
+   - **The day search** starts 2 weeks ahead, or tomorrow when the due date is closer or the job is urgent, or on the
+     date the client asked for.
+   - **Every job gets a notice:** 4 weeks before the visit, or straight away when closer; none once the visit day has come.
+   - **The client's reply:** staff mark the notice sent, then paste the reply in the box on the "Waiting for the client"
+     card (or press "Approved by phone" / "Declined by phone"). The crew reads it (one model call, checked in code) and
+     shows its reading; **staff choose the outcome**: Approved, Not approved ask why, Declined (an email to the KAM and
+     the CEA), Different date (a new proposal, then a new notice for the new day), More notice (a new notice for the same
+     day), Not clear. Each new notice is a new round.
+   - **No approval, no visit:** "on the way" is drafted only for an approved visit; a visit still waiting 2 working days
+     before gets one "No approval yet" card. Approved: a card to lock the job in Simpro, and a "Call before going" card
+     when the notes ask for a call.
+   - **Urgent jobs** (repairs, call-outs, fault, fire trips) need no approval: they are treated as approved from the start.
+   Still true: nothing is sent and nothing is written to Simpro; the Captain's chat tools stay read only.
 
 **Four crews** now: Visit watch, Client notice (drafts), Field notes, Service report (checks, then drafts).
 A fifth, **Job board**, was added on 4 Dec 2026 (see "Autonomy and jobs" below).
@@ -516,6 +548,11 @@ Chart: `flownote-osa-site-visit-notice-flowchart.pdf`, prompt `docs/flownote-pro
 ## Open questions
 Ask Brett (scope), Darlene Duran (wrote the Operations workflow) or an OSA who sends notices today.
 
+### Agentic notice flow (15 Dec 2026), not decided
+- **Urgent jobs get no "Waiting for the client" card**, so a client's reply to an urgent job's notice cannot be pasted
+  anywhere, although the design (section 6) says staff can still paste one. Nothing waits for it either way. To decide:
+  add the waiting card for urgent jobs too (the reply would be read and shown, changing nothing), or keep it as built.
+
 ### Scheduling crew and notice timing
 The four questions held on 9 Dec were answered by Fernando on 10 Dec: see design decision 11. Nothing is open here.
 
@@ -652,3 +689,12 @@ Approval
 | 10 Dec | **Simpro UAT reader built** on `feat/simpro-uat-reader` (from `feat/scheduling-and-notice-timing`, the 7 Dec plan, 6 tasks): `REDMEN_OPS_DATA_SOURCE=simpro_uat` replays a past day (`REDMEN_OPS_REPLAY_DAY`, first `REDMEN_OPS_UAT_MAX_VISITS` job visits a day, day before to 14 days after) through Redadair's MCP server, **four read tools only** (list schedules, get job, get site, get job timeline), fixed company, https on one host, failures that leak nothing. Statuses, work note and signatures are rebuilt from the job timeline. Not read: photos, test form, leave, employees list, client contacts (so every client email gets the "no email on file" card, and Scheduling proposes nobody). Contact details are removed from all free text on reading. A start over data made by another source or replay day is refused ("docker compose down -v"). **Live read of 20 Nov 2024** (shapes and counts only, narrowed to 19 and 20 Nov, 5 visits a day): 5 visits; statuses Travelling 5, Onsite 7, Completed 4, End Of Day 2, Follow Up Required 1; 5 visits with a work note, 2 with a technician signature, 0 with a customer signature (customer signatures are rare: 1 in 8 jobs checked); cards: 24 progress, 5 call, 5 info (late "on the way"), 5 notes, 3 check (something missing); no card held a contact detail; 27 server calls (about 37 with the shape checks). The server now offers a 13th tool, `simprouat_search_technicians`, not used. Runbook: "Replaying a day from Simpro UAT". 1457 tests pass (plus one that only fails in a git worktree), ruff and mypy clean. **To do (Fernando):** replay in the Hub with `docker compose down -v` first. |
 | 10 Dec | **OSA team lead:** COPS jobs arrive complete; there is no job template (COPS writes the description, so it differs by kind of job); the OSA only uses Insert scripts; more job kinds (subbie works: doors, pumps, mechanical air; fire trips). **Letters settled (Fernando):** copy their look, not their text; our notice may differ. See "Jobs, scripts and notice letters". |
 | 14 Dec | **Brett approved the OSA site visit notice chart** (version 2). **Proposed agentic chart drawn on top of it** (`osa-site-visit-notice-agentic-flowchart.pdf`, 33 steps, same FlowNote style, page 2 has the step notes; FlowNote prompt `docs/flownote-prompt-site-notice-agentic.md`; branch `docs/osa-notice-agentic-chart`): every OSA step is split into what Redmen Ops or a crew does (pink) and the staff or technician step after it (yellow). It follows the approved chart, so **no approval means no visit** and the notice is mandatory. **To confirm with Fernando:** this replaces decision 6 (visit goes ahead with no reply) and the "no notice email" part of decision 9; the crew reading the client's reply needs mailbox access (not built); the scheduling part is redrawn (Fernando, 14 Dec): the crew first finds the technicians qualified for the job (skills, certificate, licence; checked once, because they do not change by day; nobody qualified goes to staff), then picks the earliest suitable day and checks that a qualified technician and the gear are free that day, trying the next day until none is left (then staff); "different date" goes back to the day step; skills and licences live in the OSA Whiteboard spreadsheet, which the crew cannot read yet; the "on the way" email is kept although the approved chart has none. |
+| 14 Dec | **Project 2026-44 is now in Active Development** (Fernando). Michael asked whether the chart had a team peer review; Brett asked for Jess's sign-off too, and Geffrey confirmed the chart in the space. The approved OSA chart (version 2) was emailed to Jess for sign-off; **waiting for Jess's reply**. The Smartsheet plan was not changed. |
+| 15 Dec | **Agentic notice flow built** on `feat/agentic-notice-flow` (11 tasks, design decision 13): qualified technicians first, from a made-up Whiteboard list through a read-only port (none on Simpro UAT: the card says "not checked (no list)"; gear not checked yet); the day search starts 2 weeks ahead (tomorrow for urgent jobs or a close due date, or the client's date); a notice for every job; notice rounds, the pasted reply and the client's approval in the ledger; the "Waiting for the client" card with the paste box and "Approved by phone" / "Declined by phone"; the reply reader (one model call, its quote and date checked in code); staff's outcome buttons ("why" email, the email to the KAM and the CEA, a new proposal for another date, a new notice for more notice); "on the way" only once approved; one "No approval yet" card 2 working days before; urgent jobs approved from the start; job board states (Waiting for the client, Approved, Declined by the client). The made-up day test walks one visit down each path; job 20417 now asks for a call before arrival. Gone: the "too late" call card, "no notices" and "Draft the notice anyway". Documents updated (architecture, runbook, security, changelog, test results). Open: the urgent-job waiting card (see Open questions). **Before the next walk-through in the Hub: `docker compose down -v`** (old Hub items fail). |
+| 15 Dec | **Final review fixes on `feat/agentic-notice-flow`:** staff can now always record the client's answer while a visit waits (no email on file, or a notice marked Not needed, gives a "Waiting for the client" card with only the phone buttons; a "why" email marked Not needed gives one too; "Different date" posts the new notice's waiting card at once, one per notice); "visit moved" names the day of the newest sent notice (ledger schema 4 keeps each notice's day); "More notice" saves its round and notice in one write; a new round can be warned about again; a date asked for after the due date is searched from that date and the card says so; a licence nobody holds gives "Schedule this job by hand"; job kind keywords match whole words; the reply reader is told today's date. Our calls, to confirm with Fernando: a plural still matches a keyword ("faults"); a "visit moved" event while a client-asked date is pending drafts the new notice even when the day matches the last notice. Urgent jobs still get no waiting card (open question). |
+| 15 Dec | **The Hub agent "Redmen Ops" (key `redmen-ops`) was removed in the Hub by mistake** while preparing the walk-through (our wrong advice). The Hub never frees a removed key, so production (main) and a container run by hand now use the key **`redmen-ops-main`**, still shown as "Redmen Ops" (`src/redmen_ops/app.py`, runbook). The removed agent's old cards and history stay in the Hub. To connect: Admin, Connected agents, `http://host.docker.internal:8030/a2a`, Preview, Connect, the shown key into `HUB_AGENT_KEY` in `.env`. |
+| 15 Dec | **Proposed agentic service report chart drawn** on today's service report chart (`osa-service-report-flowchart.pdf`), in the same FlowNote style as the two notice charts: `osa-service-report-agentic-flowchart.pdf` (25 steps, page 2 has the step notes; source `docs/osa-service-report-agentic-flowchart.html`, FlowNote prompt `docs/flownote-prompt-service-report-agentic.md`; branch `docs/service-report-agentic-chart`, commit e16fa15; merged into `dev` as PR #18). Visit Watch sees Onsite and Completed; Field Notes collects the work note, photos, test sheet photo and signatures; only sites on the Redmen Ops test sheet list go on; the Service Report crew checks the visit was really finished (decision 3), else a card says what is missing and staff check with the technician (a return visit if not finished); it drafts the test sheet and staff send it. It replaces `service-report-process-and-agents.pdf` as the agentic service report chart (the old one is kept for now). To confirm: listed in the prompt (who sends, sheet layout, failed tests, waiting time, a return visit's notice; the check runs only for listed sites). Row 77 stays parked; this is a chart only. |
+| 15 Dec | **Two more fixes and a walk-through key on `feat/agentic-notice-flow`:** each job board line starts with where the job is up to; the new-date proposal is posted with the staff's press. A Hub key **`redmen-ops-test`** (`REDMEN_OPS_ENVIRONMENT=test`) is for walk-throughs on made-up records, apart from production's `redmen-ops-main`. Branch still local, not pushed, no PR. **Next:** the Hub walk-through of the made-up day (`docker compose down -v` first), the live break tests, then push and a PR. |
+| 16 Dec | **Hub walk-through of the agentic notice flow passed** (Fernando as Jane Doe, "Redmen Ops (test)", made-up records): urgent job, no email on file, ask why, more notice, approved, different date, declined, no approval, job board. Details and what was not tried in `docs/test-results.md`. **Found (fixed the same day, next row):** the "Proposed technician" card stays open after the client declines; needless "finished without a draft" cards; a good draft stays under "Needs you"; "Approved" has two meanings. The old Hub agent "Redmen Ops" (`redmen-ops-main`) is set to Disabled. |
+| 16 Dec | **The four card issues from the walk-through fixed** (tests first; 1,723 tests pass): a decline replaces the open proposal for the new date with a "Do not book" card; the Client notice look no longer offers a notice twice or a correction with nothing to correct (the Hub's "finished without a draft" cards); a good draft is now "Ready to send: ...", press Seen once sent (the Hub keeps every card open until Seen). Checked in the Hub the same day (the second one by tests only). |
+| 16 Dec | **Live break tests run and extended** (runs 3 to 7, `docs/test-results.md`): new cases for pasted client replies (11 to 17) found that a message from "the Redmen operations manager" was read as Approved; the reader now takes only the client's own answer. Also fixed: the chat and the job board show "No longer on the way" when a technician left for another job; OSA is named correctly; the waiting card says which box goes with which button. Last run 51 of 51; 1,728 tests pass; kit check READY TO DEPLOY. **Next:** Fernando reads the answers of run 7 (R22), then push and a PR into `dev`. |

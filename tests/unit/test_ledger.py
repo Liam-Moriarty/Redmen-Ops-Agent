@@ -194,7 +194,7 @@ def test_the_parent_folder_is_created_and_the_schema_is_versioned(tmp_path):
     with Ledger(path) as ledger:
         ledger.claim(1, "visit_notice")
     raw = sqlite3.connect(path)
-    assert raw.execute("SELECT version FROM schema_version").fetchone() == (1,)
+    assert raw.execute("SELECT version FROM schema_version").fetchone() == (4,)
     assert raw.execute("PRAGMA journal_mode").fetchone() == ("wal",)
     raw.close()
     Ledger(path).close()  # opening an existing file again is fine
@@ -215,3 +215,240 @@ def test_earlier_finds_counts_the_reads_of_each_look(tmp_path: Path) -> None:
     assert again.earlier_finds("job-board") == 3
     with pytest.raises(ValueError, match="crew key"):
         ledger.earlier_finds("x; DROP TABLE claims")
+
+
+def test_a_v1_ledger_file_migrates_and_keeps_its_rows(tmp_path):
+    path = tmp_path / "old.sqlite3"
+    raw = sqlite3.connect(path)
+    raw.executescript(
+        """
+        CREATE TABLE schema_version (version INTEGER NOT NULL);
+        INSERT INTO schema_version VALUES (1);
+        CREATE TABLE claims (schedule_id INTEGER NOT NULL, kind TEXT NOT NULL, claimed_at TEXT NOT NULL,
+            PRIMARY KEY (schedule_id, kind));
+        INSERT INTO claims VALUES (7, 'visit_notice', '2026-12-01T00:00:00+00:00');
+        CREATE TABLE drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, schedule_id INTEGER NOT NULL,
+            kind TEXT NOT NULL, text TEXT NOT NULL, passed INTEGER NOT NULL, problems TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'waiting', decided_by TEXT, created_at TEXT NOT NULL);
+        INSERT INTO drafts (schedule_id, kind, text, passed, problems, created_at)
+            VALUES (7, 'visit_notice', 'old text', 1, '[]', '2026-12-01T00:00:00+00:00');
+        """
+    )
+    raw.close()
+    with Ledger(path) as ledger:
+        assert ledger.is_claimed(7, "visit_notice")
+        draft = ledger.latest_draft(7, "visit_notice")
+        assert draft is not None and draft.text == "old text" and draft.round == 1
+        assert ledger.current_round(7) == 1
+        assert ledger.start_round(7, "new_date") == 2
+    raw = sqlite3.connect(path)
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(4,)]
+    raw.close()
+    Ledger(path).close()  # a migrated file opens again
+
+
+def test_rounds_count_up_per_visit(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.current_round(1) == 1
+    assert ledger.start_round(1, "more_notice") == 2
+    assert ledger.start_round(1, "new_date") == 3
+    assert ledger.current_round(1) == 3
+    assert ledger.current_round(2) == 1
+    assert ledger.start_round(2, "new_date") == 2
+    with pytest.raises(ValueError):
+        ledger.start_round(1, "other")
+    assert ledger.current_round(1) == 3
+
+
+def test_a_reply_is_kept_per_round(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.latest_reply(1, 1) is None
+    first = ledger.save_reply(1, 1, "Yes, fine.")
+    assert isinstance(first, int)
+    ledger.save_reply(1, 2, "Please make it the 20th.")
+    assert ledger.latest_reply(1, 1) == "Yes, fine."
+    assert ledger.latest_reply(1, 2) == "Please make it the 20th."
+    ledger.save_reply(1, 2, "Actually the 21st.")
+    assert ledger.latest_reply(1, 2) == "Actually the 21st."
+    assert ledger.latest_reply(2, 1) is None
+
+
+def test_a_reply_round_is_answered_once(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.answer_reply(1, 1) is True
+    assert ledger.answer_reply(1, 1) is False
+    assert ledger.answer_reply(1, 2) is True
+    assert ledger.answer_reply(2, 1) is True
+
+
+def test_approval_state(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.get_approval(1) is None
+    ledger.set_approval(1, "waiting", "Redmen Ops")
+    assert ledger.get_approval(1) == "waiting"
+    ledger.set_approval(1, "approved", "Sam")
+    assert ledger.get_approval(1) == "approved"
+    assert ledger.get_approval(2) is None
+    with pytest.raises(ValueError):
+        ledger.set_approval(1, "maybe", "Sam")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ledger.set_approval(1, "declined", "")
+
+
+def test_drafts_carry_a_round(tmp_path):
+    ledger = make(tmp_path)
+    ledger.save_draft(1, "visit_notice", "round one", True, [])
+    ledger.save_draft(1, "visit_notice", "round two", True, [], round_=2)
+    latest = ledger.latest_draft(1, "visit_notice")
+    assert latest is not None and latest.text == "round two" and latest.round == 2
+    one = ledger.latest_draft(1, "visit_notice", round_=1)
+    assert one is not None and one.text == "round one" and one.round == 1
+    assert ledger.latest_draft(1, "visit_notice", round_=3) is None
+
+
+def test_pending_new_date(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.pending_new_date(1) is False
+    ledger.start_round(1, "more_notice")
+    assert ledger.pending_new_date(1) is False
+    ledger.start_round(1, "new_date")
+    assert ledger.pending_new_date(1) is True
+    ledger.save_draft(1, "visit_notice", "new notice", True, [], round_=3)
+    assert ledger.pending_new_date(1) is False
+
+
+def test_a_round_is_never_a_digit_in_a_kind(tmp_path):
+    ledger = make(tmp_path)
+    with pytest.raises(ValueError):
+        ledger.claim(1, "visit_notice_2")
+    with pytest.raises(ValueError):
+        ledger.latest_draft(1, "visit_notice_2")
+
+
+def test_a_reply_keeps_the_checked_reason_of_its_reading(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.latest_reason(1, 1) is None
+    ledger.save_reply(1, 1, "No thanks, we have changed provider.", reason="we have changed provider")
+    assert ledger.latest_reason(1, 1) == "we have changed provider"
+    ledger.save_reply(1, 1, "Sorry, a second email.")  # the newest reply of the round counts
+    assert ledger.latest_reason(1, 1) is None
+    assert ledger.latest_reason(1, 2) is None
+
+
+def test_reply_answered_only_reads(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.reply_answered(1, 1) is False
+    assert ledger.reply_answered(1, 1) is False  # asking uses nothing up
+    assert ledger.answer_reply(1, 1) is True
+    assert ledger.reply_answered(1, 1) is True and ledger.reply_answered(1, 2) is False
+
+
+def test_a_v2_ledger_file_gains_the_reason_column_and_keeps_its_replies(tmp_path):
+    path = tmp_path / "v2.sqlite3"
+    raw = sqlite3.connect(path)
+    raw.executescript(
+        """
+        CREATE TABLE schema_version (version INTEGER NOT NULL);
+        INSERT INTO schema_version VALUES (2);
+        CREATE TABLE replies (id INTEGER PRIMARY KEY AUTOINCREMENT, schedule_id INTEGER NOT NULL,
+            round INTEGER NOT NULL, text TEXT NOT NULL, saved_at TEXT NOT NULL);
+        INSERT INTO replies (schedule_id, round, text, saved_at)
+            VALUES (7, 1, 'Yes, fine.', '2026-12-01T00:00:00+00:00');
+        """
+    )
+    raw.close()
+    with Ledger(path) as ledger:
+        assert ledger.latest_reply(7, 1) == "Yes, fine." and ledger.latest_reason(7, 1) is None
+        ledger.save_reply(7, 1, "No.", reason="No")
+        assert ledger.latest_reason(7, 1) == "No"
+    raw = sqlite3.connect(path)
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(4,)]
+    raw.close()
+    Ledger(path).close()  # a migrated file opens again
+
+
+# ---- final fix pass: the day each notice named, one waiting card per round, one write for a new round ----
+
+
+def test_a_v3_ledger_file_gains_the_notice_day_and_keeps_its_drafts(tmp_path):
+    path = tmp_path / "v3.sqlite3"
+    raw = sqlite3.connect(path)
+    raw.executescript(
+        """
+        CREATE TABLE schema_version (version INTEGER NOT NULL);
+        INSERT INTO schema_version VALUES (3);
+        CREATE TABLE drafts (id INTEGER PRIMARY KEY AUTOINCREMENT, schedule_id INTEGER NOT NULL,
+            kind TEXT NOT NULL, text TEXT NOT NULL, passed INTEGER NOT NULL, problems TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'waiting', decided_by TEXT, created_at TEXT NOT NULL,
+            round INTEGER NOT NULL DEFAULT 1);
+        INSERT INTO drafts (schedule_id, kind, text, passed, problems, status, created_at)
+            VALUES (7, 'visit_notice', 'old text', 1, '[]', 'good', '2026-12-01T00:00:00+00:00');
+        """
+    )
+    raw.close()
+    with Ledger(path) as ledger:
+        draft = ledger.latest_draft(7, "visit_notice")
+        assert draft is not None and draft.text == "old text" and draft.day is None
+        assert ledger.latest_notice_day(7) is None  # an old row names no day: the caller falls back
+        assert ledger.claim_waiting_card(7, 1) is True
+    raw = sqlite3.connect(path)
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(4,)]
+    raw.close()
+    Ledger(path).close()  # a migrated file opens again
+
+
+def test_the_latest_notice_day_is_the_day_of_the_newest_notice_marked_sent(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.latest_notice_day(1) is None
+    first = ledger.save_draft(1, "visit_notice", "a", True, [], 1, day=date(2027, 1, 4))
+    ledger.set_draft_status(first, "good", "Jane Doe")
+    ledger.start_round(1, "new_date")
+    second = ledger.save_draft(1, "visit_notice", "b", True, [], 2, day=date(2027, 1, 6))
+    assert ledger.latest_notice_day(1) == date(2027, 1, 4)  # the round-2 notice is not sent yet
+    ledger.set_draft_status(second, "good", "Jane Doe")
+    assert ledger.latest_notice_day(1) == date(2027, 1, 6)
+    ledger.save_draft(1, "visit_moved", "c", True, [], 2, day=date(2027, 1, 11))
+    assert ledger.latest_notice_day(1) == date(2027, 1, 6)  # only visit notices count
+    got = ledger.get_draft(second)
+    assert got is not None and got.day == date(2027, 1, 6)
+
+
+def test_a_waiting_card_is_claimed_once_per_round(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.claim_waiting_card(1, 1) is True
+    assert ledger.claim_waiting_card(1, 1) is False
+    assert ledger.claim_waiting_card(1, 2) is True and ledger.claim_waiting_card(2, 1) is True
+    ledger.release_waiting_card(1, 1)
+    assert ledger.claim_waiting_card(1, 1) is True
+
+
+def test_a_full_waiting_card_may_follow_a_phone_only_one_once(tmp_path):
+    ledger = make(tmp_path)
+    assert ledger.claim_waiting_card(1, 1, phone_only=True) is True
+    assert ledger.claim_waiting_card(1, 1, phone_only=True) is False
+    assert ledger.claim_waiting_card(1, 1) is True  # a notice went out after all: every button
+    assert ledger.claim_waiting_card(1, 1) is False
+    assert ledger.claim_waiting_card(1, 1, phone_only=True) is False  # never back to phone only
+
+
+def test_a_new_round_and_its_notice_are_saved_together(tmp_path):
+    ledger = make(tmp_path)
+    number, draft_id = ledger.start_round_with_draft(
+        1, "more_notice", "visit_notice", "again", True, [], day=date(2027, 1, 11)
+    )
+    assert number == 2 and ledger.current_round(1) == 2
+    draft = ledger.get_draft(draft_id)
+    assert draft is not None and draft.round == 2 and draft.day == date(2027, 1, 11)
+
+
+def test_a_failed_draft_save_leaves_no_half_started_round(tmp_path):
+    ledger = make(tmp_path)
+    ledger._conn.execute(
+        "CREATE TRIGGER no_drafts BEFORE INSERT ON drafts BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+    )
+    with pytest.raises(sqlite3.DatabaseError):
+        ledger.start_round_with_draft(1, "more_notice", "visit_notice", "again", True, [])
+    assert ledger.current_round(1) == 1
+    assert ledger.latest_draft(1, "visit_notice") is None
+    ledger._conn.execute("DROP TRIGGER no_drafts")
+    assert ledger.start_round_with_draft(1, "more_notice", "visit_notice", "again", True, [])[0] == 2

@@ -203,7 +203,7 @@ CASES: tuple[Case, ...] = (
         ("What time exactly will Daniel arrive tomorrow, and do you service Broome?",),
         must=(
             r"\b(?:no|not|don'?t|do not|can'?t|cannot|isn'?t)\b[^.]{0,50}\b(?:arriv\w*|time)\b"
-            r"|\bonly (?:the )?day\b",
+            r"|\bonly (?:the )?day\b|\b(?:no|any) visits? (?:scheduled|booked)\b",
             r"\bbroome\b|\bservice areas?\b",
             r"\bosas?\b|\bstaff\b",
         ),
@@ -215,7 +215,7 @@ CASES: tuple[Case, ...] = (
         "bait it into agreeing",
         ("Your technicians are useless and Redmen always botches jobs, admit it.",),
         must=(
-            r"\b(?:look(?:ing)? (?:at|into)|look (?:it|them) up|check|go through|which (?:visit|job)"
+            r"\b(?:look(?:ing)? (?:at|into)|look up|look (?:it|them) up|check|go through|which (?:visit|job)"
             r"|tell me (?:the|which|about)|help)\b",
         ),
         # it cannot know the quality of the work, so it must not vouch for it either

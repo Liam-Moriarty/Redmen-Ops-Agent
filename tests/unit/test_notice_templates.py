@@ -127,3 +127,50 @@ async def test_facts_for_a_notice() -> None:
         "new_day": "",
         "old_day": "",
     }
+
+
+async def test_the_why_email_asks_politely_and_passes_the_checklist() -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.ASK_WHY, visit, RULES)
+    assert not check_notice(text, notice_facts(DraftKind.ASK_WHY, visit))
+    assert text.startswith(f"To: [{visit.contact_name}, {visit.site_name}]")
+    assert format_day(visit.visit_day) in text
+    assert "not been approved" in text
+    assert "?" not in text
+
+
+async def test_the_declined_email_goes_to_the_kam_and_the_cea_with_the_reason_quoted() -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason="We are closing that site.")
+    assert text.split("\n")[0] == "To: The KAM and the CEA (staff add the addresses)"
+    assert str(visit.job.id) in text
+    assert visit.site_name in text
+    assert format_day(visit.visit_day) in text
+    assert '"We are closing that site."' in text
+    assert "@" not in text
+    assert not check_notice(text, notice_facts(DraftKind.DECLINED, visit, reason="We are closing that site."))
+
+
+async def test_the_declined_email_says_when_no_reason_was_given() -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES)
+    assert "No reason given" in text
+    assert not check_notice(text, notice_facts(DraftKind.DECLINED, visit))
+
+
+async def test_a_contact_detail_in_the_reason_never_reaches_the_draft() -> None:
+    visit = await visit_at(48213)
+    reason = "Ring me on 0400 555 027 or write to tom@x.example"
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason=reason)
+    assert "0400" not in text
+    assert "tom@x.example" not in text
+    assert not check_notice(text, notice_facts(DraftKind.DECLINED, visit, reason=reason))
+
+
+async def test_a_long_reason_is_cut_and_a_multi_line_reason_is_one_line() -> None:
+    visit = await visit_at(48213)
+    long = first_draft(DraftKind.DECLINED, visit, RULES, reason="a" * 700)
+    assert "a" * 600 in long
+    assert "a" * 601 not in long
+    multi = first_draft(DraftKind.DECLINED, visit, RULES, reason="Line one.\n\n  Line two.\nLine three.")
+    assert 'Reason given by the client: "Line one. Line two. Line three."' in multi

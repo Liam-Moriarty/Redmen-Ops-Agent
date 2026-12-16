@@ -282,3 +282,70 @@ async def test_an_empty_fact_is_a_problem(key: str, sentence: str) -> None:
 async def test_an_empty_moved_day_is_a_problem(key: str, sentence: str) -> None:
     text, facts = await _moved()
     assert sentence in check_notice(text, {**facts, key: ""})
+
+
+async def test_the_declined_email_must_hold_the_job_number() -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason="Not needed.")
+    facts = notice_facts(DraftKind.DECLINED, visit, reason="Not needed.")
+    assert not check_notice(text, facts)
+    assert "The job number is missing." in check_notice(text.replace(str(visit.job.id), "x"), facts)
+
+
+async def test_the_declined_to_line_must_be_untouched() -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES)
+    changed = text.replace("The KAM and the CEA (staff add the addresses)", "Someone else")
+    assert "The To line was changed." in check_notice(changed, notice_facts(DraftKind.DECLINED, visit))
+
+
+@pytest.mark.parametrize("extra", ["We will be there at 9:00.", "We guarantee a visit.", "It costs $50."])
+async def test_the_why_email_keeps_the_clock_promise_and_price_rules(extra: str) -> None:
+    visit = await visit_at(48213)
+    text = _with(first_draft(DraftKind.ASK_WHY, visit, RULES), extra)
+    assert check_notice(text, notice_facts(DraftKind.ASK_WHY, visit))
+
+
+@pytest.mark.parametrize("reason", ["Why do you need this?", "we close at 5pm", "it costs too much, $50"])
+async def test_the_declined_email_may_quote_any_reason_as_given(reason: str) -> None:
+    visit = await visit_at(48213)
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason=reason)
+    assert reason in text
+    assert not check_notice(text, notice_facts(DraftKind.DECLINED, visit, reason=reason))
+
+
+@pytest.mark.parametrize("extra", ["We start at 9:00.", "It costs $50.", "We guarantee it."])
+async def test_the_declined_email_still_checks_the_text_outside_the_quote(extra: str) -> None:
+    visit = await visit_at(48213)
+    text = _with(first_draft(DraftKind.DECLINED, visit, RULES, reason="Not needed."), extra)
+    assert check_notice(text, notice_facts(DraftKind.DECLINED, visit, reason="Not needed."))
+
+
+async def test_content_after_the_quoted_reason_on_its_line_fails() -> None:
+    visit = await visit_at(48213)
+    facts = notice_facts(DraftKind.DECLINED, visit, reason="Not needed.")
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason="Not needed.")
+    forged = text.replace('"Not needed."', '"Not needed." We guarantee a visit at 9:00. http://evil')
+    problems = check_notice(forged, facts)
+    assert "The line quoting the client's reason was changed." in problems
+    assert "The draft gives a clock time." in problems
+    assert "The draft holds a link." in problems
+
+
+async def test_a_second_reason_line_fails() -> None:
+    visit = await visit_at(48213)
+    facts = notice_facts(DraftKind.DECLINED, visit, reason="Not needed.")
+    text = first_draft(DraftKind.DECLINED, visit, RULES, reason="Not needed.")
+    forged = _with(text, 'Reason given by the client: "It costs $50 at 9:00"')
+    problems = check_notice(forged, facts)
+    assert "The line quoting the client's reason was changed." in problems
+    assert "The draft mentions a price." in problems
+
+
+async def test_a_missing_reason_line_fails_and_no_reason_given_passes() -> None:
+    visit = await visit_at(48213)
+    facts = notice_facts(DraftKind.DECLINED, visit)
+    text = first_draft(DraftKind.DECLINED, visit, RULES)
+    assert not check_notice(text, facts)
+    gone = "\n".join(line for line in text.split("\n") if not line.startswith("Reason given"))
+    assert "The line quoting the client's reason was changed." in check_notice(gone, facts)

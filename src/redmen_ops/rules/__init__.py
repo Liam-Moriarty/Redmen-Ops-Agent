@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass
 from datetime import time
@@ -14,24 +15,33 @@ RULES_FILE = Path(__file__).with_name("rules.v1.toml")
 _FALLBACK = "general"
 
 
+def _keyword_pattern(word: str) -> re.Pattern[str]:
+    """A keyword as a whole word (a plural "s" allowed; any spaces between its words), case-blind:
+    "fault" matches "Panel faults" but never "default"."""
+    body = r"\s+".join(re.escape(part) for part in word.lower().split())
+    return re.compile(rf"(?<![a-z0-9]){body}s?(?![a-z0-9])")
+
+
 @dataclass(frozen=True)
 class JobKind:
     keywords: tuple[str, ...]
     notice_line: str
     needs_test_form: bool
+    urgent: bool
+    skills: tuple[str, ...]
+    licences: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class NoticeRules:
     """When a client gets a visit notice, and the phrases read in the notes."""
 
-    no_notice_phrases: tuple[str, ...]
     call_request_phrases: tuple[str, ...]
     window_max_days: int = 28
     window_min_days: int = 14
-    late_gap_days: int = 2
-    min_days_before_visit: int = 2
     quote_max_chars: int = 200
+    reply_max_chars: int = 4000
+    approval_warning_days: int = 2
 
 
 @dataclass(frozen=True)
@@ -66,13 +76,22 @@ class Rules:
         return [
             name
             for name, kind in self.job_kinds.items()
-            if any(word.lower() in text for word in kind.keywords)
+            if any(_keyword_pattern(word).search(text) for word in kind.keywords if word.strip())
         ]
 
     def job_kind_of(self, job: Job) -> str:
         """The first kind, in the file's order, whose keywords appear in the job name or a tag."""
         found = self._matching_kinds(job)
         return found[0] if found else _FALLBACK
+
+    def is_urgent(self, job: Job) -> bool:
+        """True when the job's kind is urgent (the repair kind is checked first)."""
+        return self.job_kinds[self.job_kind_of(job)].urgent
+
+    def requirements_of(self, job: Job) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """The skills and licences the job's kind needs."""
+        kind = self.job_kinds[self.job_kind_of(job)]
+        return kind.skills, kind.licences
 
     def notice_lines_for(self, job: Job) -> tuple[str, ...]:
         """The line of every test kind that matches (file order), or the one line of the matched kind."""
@@ -92,6 +111,9 @@ def load_rules() -> Rules:
             keywords=tuple(str(w) for w in body["keywords"]),
             notice_line=str(body["notice_line"]),
             needs_test_form=bool(body["needs_test_form"]),
+            urgent=bool(body["urgent"]),
+            skills=tuple(str(s) for s in body["skills"]),
+            licences=tuple(str(x) for x in body["licences"]),
         )
         for name, body in data["job_kinds"].items()
     }
@@ -118,13 +140,12 @@ def _phrases(values: Any) -> tuple[str, ...]:
 
 def _notice_rules(data: dict[str, Any]) -> NoticeRules:
     return NoticeRules(
-        no_notice_phrases=_phrases(data["no_notice_phrases"]),
         call_request_phrases=_phrases(data["call_request_phrases"]),
         window_max_days=int(data["window_max_days"]),
         window_min_days=int(data["window_min_days"]),
-        late_gap_days=int(data["late_gap_days"]),
-        min_days_before_visit=int(data["min_days_before_visit"]),
         quote_max_chars=int(data["quote_max_chars"]),
+        reply_max_chars=int(data["reply_max_chars"]),
+        approval_warning_days=int(data["approval_warning_days"]),
     )
 
 

@@ -29,6 +29,8 @@ NO_EMAIL_WARNING = "No email address on file for the site contact"
 NO_EMAIL_CHECK = {"label": "Check", "value": NO_EMAIL_WARNING, "tone": "warn"}
 
 LoadVisit = Callable[[Deps, int], Awaitable[Visit | None]]
+AfterGood = Callable[[Deps, Visit, Draft], None]
+NextText = str | Callable[[Deps, Visit], str]
 
 
 class RunnerHolder:
@@ -94,9 +96,14 @@ def post_revision(
     kind: DraftKind,
     outcome: ReviewOutcome,
     extra_facts: Sequence[dict[str, Any]],
+    round_: int = 1,
 ) -> CrewResult:
-    """Save the reviewed text as a new waiting draft and post it under the same card id."""
-    deps.ledger.save_draft(visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems)
+    """Save the reviewed text as a new waiting draft of the same notice round, and post it under the same
+    card id. A visit notice keeps the day it names (the visit's day, as the review's facts give it)."""
+    day = visit.visit_day if kind is DraftKind.VISIT_NOTICE else None
+    deps.ledger.save_draft(
+        visit.schedule.id, kind.value, outcome.text, outcome.passed, outcome.problems, round_, day=day
+    )
     applied = outcome.staff_note_applied is True
     note_fact = (
         {"label": "Staff note", "value": "Applied", "tone": "info"}
@@ -146,7 +153,7 @@ async def revise_draft(
         )
     if revision.hold:
         outcome = replace(outcome, passed=False)
-    return post_revision(deps, visit, kind, outcome, revision.extra_facts)
+    return post_revision(deps, visit, kind, outcome, revision.extra_facts, draft.round)
 
 
 async def answer_draft(
@@ -155,13 +162,18 @@ async def answer_draft(
     sid: int,
     *,
     load_visit: LoadVisit,
-    next_text: str,
+    next_text: NextText,
     plan: Plan,
     runner: RunnerHolder,
     log: logging.Logger,
     label: str,
+    after_good: AfterGood | None = None,
+    after_not_needed: AfterGood | None = None,
 ) -> CrewResult:
-    """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered."""
+    """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered.
+
+    `next_text` may depend on the visit. `after_good` runs once the draft is marked good and the visit is
+    known; `after_not_needed` once it is closed as not needed and the visit is known."""
     visit: Visit | None = None
     try:
         deps = get_deps()
@@ -177,12 +189,17 @@ async def answer_draft(
         if d.decision == "good":
             deps.ledger.set_draft_status(draft.id, "good", who)
             if visit is not None:
-                closed_card(visit, kind, "Approved", "Next", next_text, draft.text)
+                text = next_text if isinstance(next_text, str) else next_text(deps, visit)
+                closed_card(visit, kind, "Ready to send", "Next", text, draft.text)
+                if after_good is not None:
+                    after_good(deps, visit, draft)
             return CrewResult("done", "Marked as good. Staff send it by hand.")
         if d.decision == "not_needed":
             deps.ledger.set_draft_status(draft.id, "not_needed", who)
             if visit is not None:
                 closed_card(visit, kind, "Not needed", "Why", cleaned_note(d) or "No reason given")
+                if after_not_needed is not None:
+                    after_not_needed(deps, visit, draft)
             return CrewResult("done", "Closed as not needed.")
         return await revise_draft(d, deps, draft, kind, visit, plan=plan, runner=runner.current, log=log)
     except Exception as error:

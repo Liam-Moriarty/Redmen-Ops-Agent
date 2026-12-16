@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from spec_examples import is_, spec_example
 
 import redmen_ops
-from redmen_ops.domain import forms_models, simpro_models
+from redmen_ops.domain import forms_models, simpro_models, whiteboard_models
 from redmen_ops.fixtures import load_fixture_set
 
 FIXTURES = Path(redmen_ops.__file__).parent / "fixtures"
@@ -28,6 +28,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "timelines": simpro_models.TimelineEntry,
     "schedule_logs": simpro_models.ScheduleLog,
     "test_forms": forms_models.TestForm,
+    "qualifications": whiteboard_models.Qualifications,
 }
 # Kept as Simpro has them, but read by no code (no model): checked against the spec's own keys only.
 UNREAD = {"customers"}

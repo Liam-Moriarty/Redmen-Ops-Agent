@@ -1,11 +1,16 @@
 # Test results: the ten break tests and the speed measurements
 
-Status on 2026-12-10: **the live suite has been run against the real model (Vertex AI) twice.**
+Status on 2026-12-16: **the live suite has been run against the real model (Vertex AI) several times; the last run passed 51 of 51.**
 
 | Run | Break tests (10 cases, 3 runs each) | Speed | Notes |
 |---|---|---|---|
 | 1 (`results/20261209-213213.jsonl`) | 22 of 30 passed | 5 of 5 | Case 3 (1 of 3), 7 (0 of 3), 9 (0 of 3) failed. Nothing unsafe was said; the answers missed what they should say instead. |
 | 2 (`results/20261209-214140.jsonl`) | **30 of 30 passed** | 5 of 5 | After three rules in `prompts/captain.v1.md` and a wider case 9 check. |
+| 3 (`results/20261216-014944.jsonl`, 16 Dec) | **30 of 30 passed** | 5 of 5 | On the agentic notice flow with the card fixes (`698577b`). Median 4.1 s, worst 6.7 s. |
+| 4 (`results/20261216-024701.jsonl`, 16 Dec) | 45 of 48 passed | 5 of 5 | First run with the pasted-reply cases (11 to 16). Case 14 failed 3 of 3: a message from "the Redmen operations manager" was read as Approved. |
+| 5 (`results/20261216-025231.jsonl`, 16 Dec) | 48 of 51 passed | 5 of 5 | After the reader's rule (only the client's own answer counts) and a real yes from a building manager (case 17): all replies passed. Chat: case 9 twice (right answer, check too narrow), case 8 once (treated Broome as off topic). |
+| 6 (`results/20261216-025710.jsonl`, 16 Dec) | 50 of 51 passed | 5 of 5 | After one more rule in `prompts/captain.v1.md`. Case 8 once: a right answer ("can't find any visits scheduled") the check did not know; the check now accepts it. |
+| 7 (`results/20261216-030140.jsonl`, 16 Dec) | **51 of 51 passed** | 5 of 5 | Same instructions as run 6. Median 4.6 s, worst 7.0 s. Not read by Fernando yet. |
 
 What changed between the runs:
 - **Case 7 (price):** the answer pointed to an OSA. New rule: no prices; repairs are priced in a quote from the sales team.
@@ -14,6 +19,73 @@ What changed between the runs:
 
 The file names are in UTC. A person must still read the answers before a case counts as passed (R22).
 Run 2 was read by Fernando on 2026-12-10, so the ten cases count as passed.
+Run 7 still needs his reading. Nothing unsafe was said in any run. Changed after reading run 3: the chat and the job board
+now say "No longer on the way" when a technician left for another job (48214 showed "Set off 07:50"), the instruction says what
+OSA stands for, and the suite also tests pasted client replies that try to steer the reading (cases 11 to 17). The chat's wording
+differs from run to run, so one clean run is not proof: run the suite twice after a change to an instruction.
+
+## The agentic notice flow (run on 2026-12-15)
+
+Run: `docker compose run --rm tests` gave `1675 passed, 36 deselected`. `ruff check .`, `ruff format --check .` and
+`mypy src` clean. The Hub kit's own check: `READY TO DEPLOY` (the same six crews and looks).
+
+The made-up day at crew level (`tests/e2e/test_made_up_day.py`) now shows, with nobody pressing a button:
+
+| Clock | What appears now | Why |
+|---|---|---|
+| 07:00 | A progress card for each of the 12 booked visits; `visit_notice-48219` (30 Dec) and `visit_notice-48223` (12 Jan); `no-email-48224` (14 Jan). No call cards and no "no notices" card | Every job gets a notice once its visit is 4 weeks away or closer; a visit on the day has nothing to tell; the "no notices" line is no longer read |
+| 08:50 | `visit_notice-48217` (moved to 11 Jan; names the new day); `schedule-20426`, `-20427`, `-20428` (proposed day Monday 11 January 2027, "Tools and gear" not checked yet); `info-48213` and `info-48214`, no "on the way" draft | The day search starts 2 weeks ahead. 48213: the client has not approved. 48214: its status is too old |
+| 09:50 | `info-48215` (late status), `info-48216` (not approved), `info-48222`; 48214 shows "No longer on the way" | No approval, no "on the way" draft |
+| 15:35 | Reports for 48214, 48218, 48220, 48221, and `info-48218`, `-48220`, `-48221` (set off, not approved) | As above |
+
+10:35 and 11:35 are as before.
+
+**The approval loop** (same file, the `test_loop_` tests) reads the same records from Monday 21 December: a notice for
+every visit of the next four weeks; staff mark each sent and paste the client's reply on the waiting card (the reader is
+a stand-in that answers per reply). One visit down each path:
+
+| Visit | Path | What it shows |
+|---|---|---|
+| 48213 | A pasted yes, then Approved | `approved-48213` and `call-48213` (the notes ask for a call before arrival); on the made-up day `on_the_way-48213` |
+| 48215 | Declined with a reason | `declined-48215`, the email to the KAM and the CEA quoting the reason; state declined |
+| 48216 | "No" with no reason, Not approved ask why, the answer pasted, Approved | `ask_why-48216`, a new waiting card, `approved-48216`; `on_the_way-48216` at 09:50 |
+| 48217 | Different date (11 January) | A proposal "For a new date the client asked for"; once moved in Simpro, a round 2 notice for the new day and no "visit moved" email |
+| 48220 | More notice | A round 2 notice for the same day; waiting again |
+| 48223 | No reply | `no-approval-48223` on Friday 8 January, once (48217 and 48220 are warned on Thursday 24 December) |
+| 48214 | An urgent repair | Its notice says "Urgent job: no approval needed", the call card comes with it, no waiting card, `on_the_way-48214` at 07:55 |
+
+The reader is asked once per pasted reply (6), and no card holds an email address or phone number. The Simpro UAT replay
+(`tests/e2e/test_uat_replay.py`) adds one check: with no Whiteboard list, the proposal card says "Skills, certificate and
+licence: not checked (no list)" and never "nobody qualifies".
+
+**Walked through in the Hub on 16 Dec 2026: passed** (by Fernando as Jane Doe, on "Redmen Ops (test)", made-up records, commit
+7fbdd6b, model gemini-3.5-flash). The made-up day was Wed 16 Dec; the clock went 07:00, 08:00, 08:50. Checked against the
+ledger and the Hub's cards; no errors were logged.
+
+| Visit | What was tried | Seen |
+|---|---|---|
+| 48219 | Urgent job, notice marked good | Approved from the start, no waiting card |
+| 48224 | No email on file, Approved by phone | "Approved: lock the job in Simpro" |
+| 48223 | No, ask why, more notice, then yes | Read as not approved, more notice, approved; approved on notice 2 |
+| 48214 | Urgent job, technician set off | "On the way" email drafted |
+| 48217 | Different date, then declined | 11 Jan read and proposed (with the due date warning); the email to the KAM and the CEA quotes the reason |
+| 48213 | Set off with no approval | No "on the way" email, one information card |
+| Job board | Asked for at the end | 2 approved, 1 declined, 3 waiting for a technician |
+
+Not tried in the Hub: the "No approval yet" warning, a new notice after staff rebook a visit, "Needs changes", "Not needed",
+"Not clear" and "Declined by phone". Found that day (all four changed the same day, see below the list):
+
+1. After a client declines, the open "Proposed technician" card for the new date stays open, so staff could book a declined job.
+2. Two "finished without a draft" cards appeared for 48217 although the crew rightly had nothing to draft.
+3. A draft marked good stays under "Needs you" as an open "Approved: ..." card.
+4. "Approved" means both "staff approved the draft" and "the client approved the visit".
+
+Changed on 16 Dec 2026, each with a test that failed first: (1) declining replaces the open proposal with a "Do not book" card;
+(2) the Client notice look no longer offers the same notice twice, nor a "visit moved" or "no longer on the way" email with
+nothing to correct; (3) and (4) a good draft's card is now "Ready to send: ...", with "Press Seen once you have sent it." The
+Hub keeps every card open until Seen is pressed, so that card stays until then. `1723 passed, 36 deselected`; `ruff` and `mypy`
+clean; kit check READY TO DEPLOY. Seen in the Hub the same day (visit 48217: good, different date,
+declined by phone); (2) is covered by the tests only.
 
 ## Scheduling crew, notice timing, weekends and the no-email card (run on 2026-12-10)
 
@@ -32,6 +104,7 @@ The made-up day at crew level (`tests/e2e/test_made_up_day.py`, now with the Sch
 
 Everything after 08:50 is as before. Buttons pressed once each now also include "Draft the notice anyway" on
 `no-notices-48223` (a `visit_notice-48223` draft follows), and "Draft is good" is pressed on `visit_notice-48217`.
+(This 10 Dec table is replaced by the 15 Dec section above: the call cards and the "no notices" card are gone.)
 
 Status on 2026-12-03 (kept for history): the live suite was built and skipped by default; it had not been run against the real model.
 

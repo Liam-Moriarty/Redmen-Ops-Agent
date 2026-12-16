@@ -94,12 +94,13 @@ async def test_the_card_proposes_a_day_and_technicians() -> None:
     assert facts(card)[:-1] == [
         ("Job", "Replacement of emergency exit light fittings"),
         ("Due", "Friday 15 January 2027"),
-        ("Proposed day", "Tuesday 29 December 2026"),
-        ("Technician", "Grace Tolliver (0 h already booked)"),
+        ("Proposed day", "Monday 11 January 2027"),
+        ("Technician", "Daniel Reyes (0 h already booked)"),
         ("Technician", "Hannah Doyle (0 h already booked)"),
         ("Technician", "Liam Kerr (0 h already booked)"),
         ("Checked", "Who is free that day"),
-        ("Not checked yet", "Skills, tools and gear, certificates and licences"),
+        ("Skills, certificate and licence", "checked"),
+        ("Not checked yet", "Tools and gear"),
         ("Next", "Staff book the visit in Simpro. Redmen Ops does not book it."),
     ]
     warn = [f["label"] for f in card["facts"] if f["tone"] == "warn"]
@@ -160,3 +161,37 @@ async def test_no_card_holds_contact_details() -> None:
         _, (card,) = await run_crew(scheduling.run, ref, deps_at("07:00"), "scheduling")
         text = repr(card)
         assert "@" not in text and "0400" not in text and redact(text) == text
+
+
+async def test_reschedule_reference_proposes_from_the_asked_date(tmp_path: Path) -> None:
+    # 20421 is booked already: a client asked for another date, so it is proposed again, from that date
+    ledger = Ledger(tmp_path / "l.sqlite3")
+    ref = "reschedule:20421:2026-12-30"  # before its due date (31 Dec)
+    result, (card,) = await run_crew(scheduling.run, ref, deps_at("07:00", ledger), "scheduling")
+    assert result.outcome == "done" and result.fingerprint == ref
+    assert card["id"] == "schedule-20421"
+    shown = dict(facts(card))
+    assert shown["For a new date the client asked for"] == "Wednesday 30 December 2026"
+    assert shown["Proposed day"] == "Wednesday 30 December 2026"  # not the two-week start
+    assert not ledger.is_claimed(20421, scheduling.CLAIM)
+    again, (card2,) = await run_crew(scheduling.run, ref, deps_at("07:05", ledger), "scheduling")
+    assert again.outcome == "done" and card2["id"] == "schedule-20421"  # no claim: each new date is proposed
+
+
+@pytest.mark.parametrize(
+    "ref", ["reschedule:20421", "reschedule:20421:2027-13-01", "reschedule:x:2027-01-20"]
+)
+async def test_a_bad_reschedule_reference_gives_failed(ref: str) -> None:
+    result, cards = await run_crew(scheduling.run, ref, deps_at("07:00"), "scheduling")
+    assert result.outcome == "failed" and cards == []
+
+
+async def test_a_date_asked_for_after_the_due_date_is_proposed_and_the_card_says_so(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "l.sqlite3")
+    ref = "reschedule:20421:2027-01-11"  # after its due date (31 Dec)
+    result, (card,) = await run_crew(scheduling.run, ref, deps_at("07:00", ledger), "scheduling")
+    assert result.outcome == "done" and result.why == "A technician and a day are proposed."
+    shown = dict(facts(card))
+    assert shown["Proposed day"] == "Monday 11 January 2027"
+    assert shown["Check"] == "The date asked for is after the due date"
+    assert "Nobody is free before the due date." not in repr(card)

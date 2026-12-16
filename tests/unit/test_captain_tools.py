@@ -376,3 +376,56 @@ async def test_show_jobs_card_refuses_bad_input_and_does_not_ask_the_hub(
     with hub_collection() as out:
         assert await show_jobs_card(what, number) == {"error": getattr(tools, error)}
     assert out.crew_requests == []
+
+
+def _approve_ahead() -> None:
+    from redmen_ops.deps import get_deps
+
+    ledger = get_deps().ledger
+    ledger.set_approval(48217, "waiting", "Jane Doe")  # job 20421
+    ledger.set_approval(48223, "approved", "Jane Doe")  # job 20429
+    ledger.set_approval(48224, "declined", "Jane Doe")  # job 20430
+
+
+async def test_booked_includes_waiting_and_approved_visits_and_leaves_out_declined() -> None:
+    plain = await list_jobs("booked")
+    _approve_ahead()
+    out = await list_jobs("booked")
+    jobs = [row["job"] for row in out["jobs"]]
+    assert {20421, 20429} <= set(jobs) and 20430 not in jobs
+    assert out["count"] == len(jobs) == plain["count"] - 1  # the declined visit left the group
+
+
+@pytest.mark.parametrize(
+    ("status", "jobs"),
+    [("waiting_for_client", [20421]), ("approved", [20429]), ("declined", [20430])],
+)
+async def test_each_approval_status_filters_on_its_own(status: str, jobs: list[int]) -> None:
+    _approve_ahead()
+    out = await list_jobs(status)
+    assert [row["job"] for row in out["jobs"]] == jobs and out["count"] == len(jobs)
+
+
+def test_the_status_help_names_every_value() -> None:
+    for word in ("not_scheduled", "booked", "waiting_for_client", "approved", "declined", "in_progress"):
+        assert word in tools.JOB_STATUS_ERROR and word in (list_jobs.__doc__ or "")
+
+
+async def test_a_technician_who_left_for_another_job_is_no_longer_shown_as_set_off() -> None:
+    # live break tests, 16 Dec 2026: the chat said 48214 "Set off 07:50" after Mei Lin left for 48222 at 08:55
+    set_deps(deps_at("09:00"))  # under 90 minutes: not counted as stopped yet, as on the progress card
+    row = next(v for v in (await list_visits())["visits"] if v["visit"] == 48214)
+    assert row["latest_step"] == "Set off 07:50"
+    set_deps(deps_at("10:30"))
+    row = next(v for v in (await list_visits())["visits"] if v["visit"] == 48214)
+    assert row["latest_step"] == "No longer on the way 08:55"
+    assert (await get_visit(48214))["steps"] == ["Booked", "Set off 07:50", "No longer on the way 08:55"]
+    day = await technician_day("Mei Lin")
+    assert next(v for v in day["visits"] if v["visit"] == 48214)["steps"][-1] == "No longer on the way 08:55"
+
+
+async def test_a_visit_taken_up_again_later_shows_its_newest_step() -> None:
+    set_deps(deps_at("16:00"))
+    steps = (await get_visit(48214))["steps"]
+    assert steps[:3] == ["Booked", "Set off 07:50", "No longer on the way 08:55"]
+    assert steps[-1].startswith("Completed ")

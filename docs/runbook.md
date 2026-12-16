@@ -126,17 +126,85 @@ or reset its seen items there, then wait one look before moving the clock.
   <site>", proposes the earliest working day on which someone is free and up to three technicians. It checks **who is
   free only**: the card says skills, tools and gear, and certificates and licences are not checked yet. Staff book the
   visit in Simpro; Redmen Ops books nothing. If nobody is free before the due date the card says "Schedule by hand".
-- **Visit notices follow the notice timing.** A notice card appears on the day the notice should go out (4 weeks before
+- **Visit notices follow the notice timing.** **(Replaced on 15 Dec 2026.)** A notice card appears on the day the notice should go out (4 weeks before
   the visit at the earliest; straight away 2 to 4 weeks before; 2 days after the job came in when it is closer; a weekend
   day moves to the Monday). When even that does not fit, there is no notice email: a "Call before going" card tells
-  staff the technician or the OSA should call, and quotes a call request from the notes if one is there.
-- **"No notices".** A line in the site's public notes or the job description saying the client wants no notices stops
+  staff the technician or the OSA should call, and quotes a call request from the notes if one is there. **(Removed on
+  15 Dec 2026: every job gets a notice; see the next section.)**
+- **"No notices".** **(Removed on 15 Dec 2026.)** A line in the site's public notes or the job description saying the client wants no notices stops
   the notice: the "No notice email" card shows the line and has one button, "Draft the notice anyway". The same client
   gets no "on the way" or "visit moved" email either, unless staff press that button.
 - **No email on file** (edge case 7). When a client email would be drafted and there is no email address on file, no
   email is drafted and one "No email on file" card tells staff at once, so they can phone or fix the address in Simpro
-  and ask Redmen Ops again. A bounce cannot happen in Phase 1 (nothing is sent): Phase 2.
+  and ask Redmen Ops again. A bounce cannot happen in Phase 1 (nothing is sent): Phase 2. Since 15 December 2026 a
+  visit notice with no email on file also gets a "Waiting for the client" card with only the phone buttons.
 - The values are in the `[notice]` and `[scheduling]` tables of `src/redmen_ops/rules/rules.v1.toml`.
+
+Since 15 December 2026 the "too late" call card and "no notices" are gone, and the Scheduling crew also checks
+qualifications: see the next section.
+
+### Since 15 December 2026: the client's approval (the agentic notice flow)
+
+**Before the first walk-through after this change, start from empty data:** `docker compose down -v`, then start again
+and reconnect or reset the agent's seen items in the Hub (see "What the Hub's looks do"). Hub items and cards made
+before this change (old "Call before going" cards for late jobs, "No notice email" cards with "Draft the notice anyway")
+may fail when pressed or worked, because those paths no longer exist. After deploying, press **Check for changes** in
+the Hub (no crew was added).
+
+- **Every job gets a notice**: the notice card appears on the day the visit is 4 weeks away, or at once when it is
+  closer. A visit on the day itself gets none. A "no notices" line in the notes is no longer read.
+- **Mark the notice good, then send it.** Staff press **Draft is good** on its card. The card becomes **"Ready to send:
+  Visit notice: ..."** with the text attached: send it by hand, then press **Seen** (the Hub keeps the card under "Needs
+  you" until then). A **"Waiting for the client: <site>, <day>"** card comes at once. (Urgent jobs get none: see below.)
+- **Paste the client's reply** when it arrives: on the waiting card press **Client replied**, paste the reply in the box
+  and save. **Delete the client's email address, phone number and signature lines first**: the Hub refuses a text that
+  holds an email address or a phone number. Redmen Ops removes any it still finds, keeps at most 4,000 characters
+  (`reply_max_chars`) and never writes the reply to a log. A client who answered by phone: press **Approved by phone**
+  or **Declined by phone** (type the reason in the note, if they gave one).
+- **"The client replied: <site>, <day>"** shows what the crew read (approved, not approved, declined, different date,
+  more notice or not clear), the reason in the client's own words (if the crew found one in the reply) and the date
+  asked for, with the reply attached. The crew only suggests: **press the button that is right, whatever it read.**
+  - **Approved**: "Approved: lock the job in Simpro". Lock the job and add the parking, access instructions and
+    material location. If the notes ask for a call, a "Call before going" card quotes the request: the technician
+    calls the client before going.
+  - **Not approved, ask why**: a short "why" email to check and send (or phone the client). Mark it sent with **Draft
+    is good**; a new waiting card takes the answer.
+  - **Declined**: an email to the KAM and the CEA, quoting the client's reason, with no addresses (add them). Push the
+    job to complete in Simpro and send the email. If a technician was proposed for another date, that card becomes
+    **"Do not book: <site>"**.
+  - **Different date**: pick the date (the box's hint names the date the crew found, if any). The Scheduling crew posts a
+    proposal "For a new date the client asked for". Once staff book that day in Simpro, a new notice for the new day
+    follows (not a "visit moved" email), and the visit waits for the client again.
+  - **More notice**: a new notice for the same day, to check and send; mark it sent and a new waiting card follows.
+  - **Not clear**: nothing changes; a new waiting card takes a clearer reply later.
+- **Staff can always record the client's answer while the visit waits for it.** When no notice went out by email (no
+  email address on file, or staff marked the notice **Not needed**, for example because they phoned), the waiting card
+  has only **Approved by phone** and **Declined by phone**. A "why" email marked Not needed gives a waiting card for the
+  same notice. **Different date** posts the waiting card for the new notice at once (it names the date asked for), so a
+  phone answer can be recorded before the visit is moved; the new notice, once sent, posts no second card. One waiting
+  card per notice.
+- **"Visit moved" names the day the client was last told**: the day of the newest notice staff marked as sent (after a
+  client-asked move, the client's day), not the day Redmen Ops first saw.
+- **A date asked for after the due date** is searched from that date (`days_ahead_without_due` days); the proposal card
+  says "The date asked for is after the due date".
+- **A required licence nobody holds** (or that ran out before the search starts) gives "Schedule this job by hand" with
+  the licence under "Looked for".
+- **A new notice (more notice or a different date)** can be warned about again 2 working days before the visit.
+- **Pressing twice, or on an old card, changes nothing**: the card answers "This reply was already answered." or "A
+  newer notice was sent. Use the latest card."
+- **No approval, no visit.** A visit still waiting 2 working days before it (`approval_warning_days`) gets one "No
+  approval yet" card; staff decide. When the technician sets off on a visit the client has not approved, there is no
+  "on the way" draft, only an information card.
+- **Urgent jobs** (repairs, call-outs, faults, fire trips) need no approval: their notice says "Urgent job: no approval
+  needed", the call card (if the notes ask) comes with the notice, and "on the way" is drafted as before.
+- **The Scheduling crew** now proposes only qualified technicians (the made-up Whiteboard list): skills, certificates
+  and licences valid on the day. Nobody qualified: "Schedule this job by hand", with what was looked for. Its search
+  starts 2 weeks ahead (`window_min_days`), or tomorrow for an urgent job or a closer due date. The card says "Tools and
+  gear: not checked yet". In a Simpro UAT replay there is no list: "Skills, certificate and licence: not checked (no list)".
+- **The job board** shows "Waiting for the client", "Approved" or "Declined by the client" for a booked visit.
+- **The new rules values** (`src/redmen_ops/rules/rules.v1.toml`): `[notice] reply_max_chars` (4000) and
+  `approval_warning_days` (2 working days); `window_min_days` (14) now sets where the day search starts; each job kind has
+  `urgent`, `skills` and `licences` (the repair kind is urgent and its keywords now include "fire trip").
 
 ## Replaying a day from Simpro UAT
 
@@ -170,7 +238,9 @@ What a replay reads, and what it does not:
   to "today" on the clock. A status the crews do not know ("End Of Day", "Follow Up Required") is kept and starts nothing.
 - **Not read:** photos, the test form (Redadair Forms is not connected), leave and sickness, the employees list, and any
   client contact: a UAT job has no contact, so every client email gets the "no email on file" card instead of a draft.
-  The Scheduling crew proposes nobody (it has no employees list), and a completed visit always says what is missing.
+  The Scheduling crew proposes nobody (it has no employees list) and has no Whiteboard list, so its card says skills
+  were not checked; a completed visit always says what is missing. With no client email no notice is drafted, so no
+  visit waits for or gets an approval, and setting off gives an information card instead of an "on the way" draft.
 - **Calls:** Simpro UAT allows about 2,000 calls a day per person, shared with your own use, reset at 08:00 our time.
   Each record is read once per start: one or two calls for the schedules, then one per job, site and timeline as they
   are needed. The visit notices read every kept visit's job and site in the 16-day window, so a whole replay costs
@@ -218,12 +288,12 @@ draft (as plain text in PowerShell), and a chat with the Captain in the browser.
 
    | Move | Made-up time | What appears |
    |---|---|---|
-   | `reset` | 07:00 | A progress card for each of the 12 booked visits; a "Call before going" card for each of the 9 visits today (too late for a notice); "No notice email" for 48223; "No email on file" for 48224; a proposal for jobs 20426 to 20428 |
-   | `+110` | 08:50 | The visit notice for 48217 (moved to 11 Jan, so its notice is now due); "On the way" draft for 48213; none for 48215 |
-   | `+60` | 09:50 | 48215: "No on the way email" (late status); 48214 shows "No longer on the way" |
+   | `reset` | 07:00 | A progress card for each of the 12 booked visits; visit notices for 48219 and 48223 (every job gets one; a visit today gets none); "No email on file" for 48224 |
+   | `+110` | 08:50 | The visit notice for 48217 (moved to 11 Jan, so its notice is now due); a proposal for jobs 20426 to 20428; no "on the way" draft for 48213 (the client has not approved: an information card) nor 48214 (status too old) |
+   | `+60` | 09:50 | 48215: "No on the way email" (late status); 48216: an information card (not approved); 48214 shows "No longer on the way" |
    | `+45` | 10:35 | Notes and a service report draft for 48213 ("2 tested, 1 failed"); 48215 "No arrival recorded" |
    | `+60` | 11:35 | A "something is missing" card for 48216, and no report |
-   | `+240` | 15:35 | Reports for 48214, 48218, 48220, 48221 |
+   | `+240` | 15:35 | Reports for 48214, 48218, 48220, 48221; information cards for 48218, 48220 and 48221 (set off, not approved) |
 
    A service report needs the model: with `REDMEN_OPS_GEMINI=off` the tool prints the "Could not finish" card instead.
 6. Start the chat: `docker compose --profile adk up -d adk`, open <http://127.0.0.1:8031> and pick `redmen_ops` at the top left.
@@ -274,7 +344,7 @@ The Hub kit's own check (expect `READY TO DEPLOY`). In Git Bash put `MSYS_NO_PAT
 docker compose run --rm -e HUB_AGENT_KEY=any-key -e REDMEN_OPS_LEDGER_PATH=/tmp/l.sqlite3 -e REDMEN_OPS_CLOCK_FILE=/tmp/c.txt tests python -m redadair_hub_agent.check redmen_ops.app:build --finders
 ```
 
-The live break tests. These have never been run. The first run needs a Google sign-in. (They call the real model: you must be signed in to Google first, and a person must read the answers
+The live break tests (51 runs, about 5 minutes; run them twice after a change to an instruction). (They call the real model: you must be signed in to Google first, and a person must read the answers
 afterwards; see `docs/test-results.md` for how):
 
 ```
@@ -407,7 +477,7 @@ A release is the numbered version that goes to production. Fernando sets the num
    `http://host.docker.internal:8050/a2a` for dev and `http://host.docker.internal:8040/a2a` for stage. Production keeps its
    existing agent on port 8030. Each environment has its own key. The Hub knows an agent by its key, so dev shows itself as
    "Redmen Ops (dev)" (`redmen-ops-devs`) and stage as "Redmen Ops (stage)" (`redmen-ops-stage`); production stays "Redmen Ops"
-   (`redmen-ops`). `deploy.ps1` sets this (`REDMEN_OPS_ENVIRONMENT`), so nothing is typed by hand.
+   (`redmen-ops-main`; the first key, `redmen-ops`, was removed in the Hub on 15 Dec 2026 and cannot be used again). `deploy.ps1` sets this (`REDMEN_OPS_ENVIRONMENT`), so nothing is typed by hand.
    The Hub never frees the key of an agent it has removed, so a removed agent cannot be connected again under the same key:
    `redmen-ops-dev` was removed on 11 Dec 2026, which is why dev uses `redmen-ops-devs`. Copy the key the Hub shows on Connect
    into the settings file at once: it is shown only once.

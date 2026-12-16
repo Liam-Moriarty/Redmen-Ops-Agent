@@ -366,3 +366,12 @@ def test_no_module_in_src_uses_a_writing_http_call() -> None:
             ):
                 offenders.append(f"{path.name}:{node.lineno} .{node.func.attr}()")
     assert offenders == []
+
+
+def test_whiteboard_reader_has_no_write_method() -> None:
+    from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard, NoWhiteboard
+    from redmen_ops.gateways.ports import QualificationsReader
+
+    for cls in (QualificationsReader, FixtureWhiteboard, NoWhiteboard):
+        public = [n for n in vars(cls) if not n.startswith("_")]
+        assert public == ["list_qualifications"], cls

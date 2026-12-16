@@ -6,68 +6,50 @@ from redmen_ops.rules import load_rules
 from redmen_ops.watch.notice_timing import NoticePlan, NoticeWhen, plan_notice
 
 RULES = load_rules().notice
-WAIT, SEND, TOO_LATE = NoticeWhen.WAIT, NoticeWhen.SEND, NoticeWhen.TOO_LATE
+WAIT, SEND, PASSED = NoticeWhen.WAIT, NoticeWhen.SEND, NoticeWhen.PASSED
 
 
-def plan(issued: date | None, seen: date, visit: date, today: date) -> NoticePlan:
-    return plan_notice(issued, seen, visit, today, RULES)
+def plan(visit: date, today: date, issued: date | None = None) -> NoticePlan:
+    return plan_notice(issued, today, visit, today, RULES)
 
 
 def test_more_than_four_weeks_away_waits_until_four_weeks_before() -> None:
-    issued = date(2026, 12, 1)
-    visit = date(2027, 1, 15)
-    assert plan(issued, issued, visit, date(2026, 12, 10)) == NoticePlan(WAIT, date(2026, 12, 18))
-    assert plan(issued, issued, visit, date(2026, 12, 18)) == NoticePlan(SEND, date(2026, 12, 18))
+    visit = date(2027, 1, 15)  # 40 days after Mon 7 Dec 2026
+    assert plan(visit, date(2026, 12, 7)) == NoticePlan(WAIT, date(2026, 12, 18))
+    assert plan(visit, date(2026, 12, 18)) == NoticePlan(SEND, date(2026, 12, 18))
 
 
-def test_two_to_four_weeks_away_sends_straight_away() -> None:
-    day = date(2026, 12, 14)
-    assert plan(day, day, date(2027, 1, 7), day) == NoticePlan(SEND, day)
+@pytest.mark.parametrize("days", [28, 20, 14, 3])
+def test_four_weeks_or_less_away_sends_today(days: int) -> None:
+    today = date(2026, 12, 14)  # a Monday
+    visit = date.fromordinal(today.toordinal() + days)
+    assert plan(visit, today) == NoticePlan(SEND, today)
 
 
-@pytest.mark.parametrize("visit", [date(2027, 1, 11), date(2026, 12, 28)])
-def test_exactly_28_and_exactly_14_days_send_straight_away(visit: date) -> None:
-    day = date(2026, 12, 14)
-    assert plan(day, day, visit, day) == NoticePlan(SEND, day)
+def test_the_issued_date_no_longer_matters() -> None:
+    today = date(2026, 12, 14)
+    assert plan(date(2026, 12, 31), today, issued=date(2026, 12, 1)) == NoticePlan(SEND, today)
 
 
-def test_under_two_weeks_sends_two_days_after_the_job_came_in() -> None:
-    day = date(2026, 12, 21)
-    visit = date(2026, 12, 31)
-    assert plan(day, day, visit, day) == NoticePlan(WAIT, date(2026, 12, 23))
-    assert plan(day, day, visit, date(2026, 12, 23)) == NoticePlan(SEND, date(2026, 12, 23))
-
-
-def test_no_room_for_the_late_notice_is_too_late() -> None:
-    day = date(2026, 12, 29)
-    assert plan(day, day, date(2026, 12, 31), day) == NoticePlan(TOO_LATE, None)
-
-
-def test_booked_after_the_notice_day_is_worked_out_from_the_booking_day() -> None:
-    # rule 1 (confirmed by Fernando, 10 Dec 2026)
-    issued, seen = date(2026, 12, 1), date(2026, 12, 9)
-    assert plan(issued, seen, date(2026, 12, 14), seen) == NoticePlan(SEND, seen)
-    assert plan(issued, seen, date(2026, 12, 10), seen) == NoticePlan(TOO_LATE, None)
-
-
-def test_a_job_with_no_issued_date_counts_from_the_booking_day() -> None:
-    seen = date(2026, 12, 14)
-    assert plan(None, seen, date(2027, 1, 7), seen) == NoticePlan(SEND, seen)
-
-
-def test_a_weekend_send_day_moves_to_monday() -> None:
+def test_a_weekend_send_day_moves_to_monday_while_still_before_the_visit() -> None:
     # rule 4 (confirmed by Fernando, 10 Dec 2026)
-    day = date(2026, 12, 24)  # a Thursday: the late notice day is Saturday 26 Dec
-    got = plan(day, day, date(2027, 1, 4), day)
-    assert got == NoticePlan(WAIT, date(2026, 12, 28))
+    visit = date(2027, 1, 12)  # 4 weeks before is Tuesday 15 Dec: no weekend here
+    assert plan(visit, date(2026, 12, 1)).send_on == date(2026, 12, 15)
+    saturday_visit = date(2027, 1, 16)  # 4 weeks before is Saturday 19 Dec, Monday 21 Dec is earlier
+    assert plan(saturday_visit, date(2026, 12, 1)) == NoticePlan(WAIT, date(2026, 12, 21))
 
 
-def test_a_weekend_send_day_with_a_monday_visit_is_too_late() -> None:
-    day = date(2026, 12, 24)
-    assert plan(day, day, date(2026, 12, 28), day) == NoticePlan(TOO_LATE, None)
+def test_today_a_saturday_with_a_visit_next_week_waits_for_monday() -> None:
+    today = date(2026, 12, 19)  # Saturday
+    assert plan(date(2026, 12, 29), today) == NoticePlan(WAIT, date(2026, 12, 21))
+
+
+def test_a_weekend_notice_is_never_held_past_the_visit() -> None:
+    saturday = date(2026, 12, 19)
+    assert plan(date(2026, 12, 21), saturday) == NoticePlan(SEND, saturday)  # Monday is the visit day
+    assert plan(date(2026, 12, 20), saturday) == NoticePlan(SEND, saturday)  # the visit is tomorrow
 
 
 @pytest.mark.parametrize("today", [date(2027, 1, 15), date(2027, 1, 16)])
-def test_on_or_after_the_visit_day_is_too_late(today: date) -> None:
-    issued = date(2026, 12, 1)
-    assert plan(issued, issued, date(2027, 1, 15), today) == NoticePlan(TOO_LATE, None)
+def test_on_or_after_the_visit_day_there_is_nothing_to_tell(today: date) -> None:
+    assert plan(date(2027, 1, 15), today) == NoticePlan(PASSED, None)

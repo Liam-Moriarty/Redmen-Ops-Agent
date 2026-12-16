@@ -578,7 +578,7 @@ async def test_draft_is_good_marks_it_and_sends_nothing() -> None:
     assert result.outcome == "done" and result.why == "Marked as good. Staff send it by hand."
     card = cards[-1]
     assert card["id"] == "service_report-48213" and card["icon"] == "done" and card["actions"] == []
-    assert card["title"].startswith("Approved: Service report: ")
+    assert card["title"].startswith("Ready to send: Service report: ")
     assert facts_of(card)["Next"] == "Staff send this report by hand. Nothing was sent by Redmen Ops."
     assert card["files"][0]["name"] == "service-report-48213.txt"
 

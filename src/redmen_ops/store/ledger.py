@@ -18,10 +18,14 @@ from typing import Any, Literal
 
 from redmen_ops.domain.forms_models import TestForm
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 4
 _KIND = re.compile(r"^[a-z_]{3,24}$")
 _STATUSES = ("waiting", "good", "not_needed")
 _DECISIONS = ("finished", "return_visit")
+_APPROVALS = ("waiting", "approved", "declined")
+_ROUND_REASONS = ("more_notice", "new_date")
+
+Approval = Literal["waiting", "approved", "declined"]
 _MAX_BY = 80
 
 _SCHEMA = """
@@ -49,9 +53,46 @@ CREATE TABLE IF NOT EXISTS drafts (
     problems TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'waiting',
     decided_by TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    round INTEGER NOT NULL DEFAULT 1,
+    day TEXT
 );
 CREATE INDEX IF NOT EXISTS drafts_by_visit ON drafts (schedule_id, kind, id);
+CREATE TABLE IF NOT EXISTS waiting_cards (
+    schedule_id INTEGER NOT NULL,
+    round INTEGER NOT NULL,
+    posted_at TEXT NOT NULL,
+    phone_only INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (schedule_id, round)
+);
+CREATE TABLE IF NOT EXISTS notice_rounds (
+    schedule_id INTEGER NOT NULL,
+    round INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    PRIMARY KEY (schedule_id, round)
+);
+CREATE TABLE IF NOT EXISTS replies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    schedule_id INTEGER NOT NULL,
+    round INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    saved_at TEXT NOT NULL,
+    reason TEXT
+);
+CREATE INDEX IF NOT EXISTS replies_by_visit ON replies (schedule_id, round, id);
+CREATE TABLE IF NOT EXISTS reply_answers (
+    schedule_id INTEGER NOT NULL,
+    round INTEGER NOT NULL,
+    answered_at TEXT NOT NULL,
+    PRIMARY KEY (schedule_id, round)
+);
+CREATE TABLE IF NOT EXISTS approvals (
+    schedule_id INTEGER PRIMARY KEY,
+    state TEXT NOT NULL,
+    decided_by TEXT NOT NULL,
+    decided_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS field_notes (
     schedule_id INTEGER PRIMARY KEY,
     work_note TEXT NOT NULL,
@@ -85,6 +126,8 @@ class Draft:
     problems: tuple[str, ...]
     status: str
     created_at: datetime
+    round: int = 1
+    day: date | None = None  # the visit day a visit notice named; None for other kinds and old rows
 
 
 @dataclass(frozen=True)
@@ -107,6 +150,10 @@ def _aware(text: str) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
+def _iso(day: date | None) -> str | None:
+    return day.isoformat() if day is not None else None
+
+
 def _check_kind(kind: str) -> None:
     if not isinstance(kind, str) or not _KIND.fullmatch(kind):
         raise ValueError("kind must be 3 to 24 lower-case letters or underscores")
@@ -127,7 +174,15 @@ def _draft(row: tuple[Any, ...]) -> Draft:
         problems=tuple(json.loads(row[5])),
         status=row[6],
         created_at=_aware(row[7]),
+        round=int(row[8]),
+        day=date.fromisoformat(row[9]) if row[9] else None,
     )
+
+
+_INSERT_DRAFT = (
+    "INSERT INTO drafts (schedule_id, kind, text, passed, problems, status, created_at, round, day)"
+    " VALUES (?, ?, ?, ?, ?, 'waiting', ?, ?, ?)"
+)
 
 
 class Ledger:
@@ -140,10 +195,25 @@ class Ledger:
         self._conn.execute("PRAGMA journal_mode=WAL")
         with self._lock:
             self._conn.executescript(_SCHEMA)
+            # A version 1 file has no round column on drafts; add it, keeping every row (round 1).
+            columns = [row[1] for row in self._conn.execute("PRAGMA table_info(drafts)")]
+            if "round" not in columns:
+                self._conn.execute("ALTER TABLE drafts ADD COLUMN round INTEGER NOT NULL DEFAULT 1")
+            # A version 2 file keeps no checked reason with a reply; add it, empty for the old rows.
+            columns = [row[1] for row in self._conn.execute("PRAGMA table_info(replies)")]
+            if "reason" not in columns:
+                self._conn.execute("ALTER TABLE replies ADD COLUMN reason TEXT")
+            # A version 3 file keeps no day with a draft; add it, empty for the old rows.
+            columns = [row[1] for row in self._conn.execute("PRAGMA table_info(drafts)")]
+            if "day" not in columns:
+                self._conn.execute("ALTER TABLE drafts ADD COLUMN day TEXT")
             self._conn.execute(
                 "INSERT INTO schema_version (version)"
                 " SELECT ? WHERE NOT EXISTS (SELECT 1 FROM schema_version)",
                 (SCHEMA_VERSION,),
+            )
+            self._conn.execute(
+                "UPDATE schema_version SET version = ? WHERE version < ?", (SCHEMA_VERSION,) * 2
             )
 
     def close(self) -> None:
@@ -233,30 +303,59 @@ class Ledger:
 
     # drafts ---------------------------------------------------------------------------------------------
 
-    def save_draft(self, schedule_id: int, kind: str, text: str, passed: bool, problems: list[str]) -> int:
+    def save_draft(
+        self,
+        schedule_id: int,
+        kind: str,
+        text: str,
+        passed: bool,
+        problems: list[str],
+        round_: int = 1,
+        *,
+        day: date | None = None,
+    ) -> int:
+        """`day` is the visit day a visit notice names, so a later "visit moved" email starts from it."""
         _check_kind(kind)
         _, row_id = self._run(
-            "INSERT INTO drafts (schedule_id, kind, text, passed, problems, status, created_at)"
-            " VALUES (?, ?, ?, ?, ?, 'waiting', ?)",
-            (schedule_id, kind, text, int(passed), json.dumps(list(problems)), _now()),
+            _INSERT_DRAFT,
+            (schedule_id, kind, text, int(passed), json.dumps(list(problems)), _now(), round_, _iso(day)),
         )
         if row_id is None:
             raise RuntimeError("draft was not stored")
         return row_id
 
-    def latest_draft(self, schedule_id: int, kind: str) -> Draft | None:
-        _check_kind(kind)
+    def latest_notice_day(self, schedule_id: int) -> date | None:
+        """The day named by the newest visit notice staff marked as sent, or None (none, or an old row)."""
         row = self._one(
-            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at"
-            " FROM drafts WHERE schedule_id = ? AND kind = ? ORDER BY id DESC LIMIT 1",
-            (schedule_id, kind),
+            "SELECT day FROM drafts WHERE schedule_id = ? AND kind = 'visit_notice' AND status = 'good'"
+            " ORDER BY id DESC LIMIT 1",
+            (schedule_id,),
         )
+        return date.fromisoformat(row[0]) if row and row[0] else None
+
+    def latest_draft(self, schedule_id: int, kind: str, round_: int | None = None) -> Draft | None:
+        """The newest draft of this kind; of one round when given, else of any round."""
+        _check_kind(kind)
+        if round_ is None:
+            row = self._one(
+                "SELECT id, schedule_id, kind, text, passed, problems, status, created_at, round, day"
+                " FROM drafts WHERE schedule_id = ? AND kind = ?"
+                " ORDER BY id DESC LIMIT 1",
+                (schedule_id, kind),
+            )
+        else:
+            row = self._one(
+                "SELECT id, schedule_id, kind, text, passed, problems, status, created_at, round, day"
+                " FROM drafts WHERE schedule_id = ? AND kind = ? AND round = ?"
+                " ORDER BY id DESC LIMIT 1",
+                (schedule_id, kind, round_),
+            )
         return _draft(row) if row else None
 
     def get_draft(self, draft_id: int) -> Draft | None:
         row = self._one(
-            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at "
-            "FROM drafts WHERE id = ?",
+            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at, round, day"
+            " FROM drafts WHERE id = ?",
             (draft_id,),
         )
         return _draft(row) if row else None
@@ -273,7 +372,7 @@ class Ledger:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
             raise ValueError("limit must be 1 to 100")
         rows = self._all(
-            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at "
+            "SELECT id, schedule_id, kind, text, passed, problems, status, created_at, round, day "
             "FROM drafts d WHERE d.status = 'waiting' AND d.id = "
             "(SELECT MAX(id) FROM drafts WHERE schedule_id = d.schedule_id AND kind = d.kind) "
             "ORDER BY d.id DESC LIMIT ?",
@@ -335,3 +434,161 @@ class Ledger:
     def get_visit_decision(self, schedule_id: int) -> str | None:
         row = self._one("SELECT decision FROM visit_decisions WHERE schedule_id = ?", (schedule_id,))
         return str(row[0]) if row else None
+
+    # notice rounds, pasted replies and the client's approval ----------------------------------------------
+
+    def current_round(self, schedule_id: int) -> int:
+        row = self._one("SELECT MAX(round) FROM notice_rounds WHERE schedule_id = ?", (schedule_id,))
+        return int(row[0]) if row and row[0] is not None else 1
+
+    def start_round(self, schedule_id: int, reason: str) -> int:
+        """Begin a new notice round for the visit; returns its number (2 for the first call)."""
+        if reason not in _ROUND_REASONS:
+            raise ValueError("reason must be more_notice or new_date")
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COALESCE(MAX(round), 1) + 1 FROM notice_rounds WHERE schedule_id = ?", (schedule_id,)
+            ).fetchone()
+            number = int(row[0])
+            self._conn.execute(
+                "INSERT INTO notice_rounds (schedule_id, round, reason, started_at) VALUES (?, ?, ?, ?)",
+                (schedule_id, number, reason, _now()),
+            )
+        return number
+
+    def start_round_with_draft(
+        self,
+        schedule_id: int,
+        reason: str,
+        kind: str,
+        text: str,
+        passed: bool,
+        problems: list[str],
+        *,
+        day: date | None = None,
+    ) -> tuple[int, int]:
+        """Begin a new round and save its first draft in one transaction: (round, draft id). A failure
+        saves neither, so no round is left half started."""
+        if reason not in _ROUND_REASONS:
+            raise ValueError("reason must be more_notice or new_date")
+        _check_kind(kind)
+        problems_json = json.dumps(list(problems))
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute(
+                    "SELECT COALESCE(MAX(round), 1) + 1 FROM notice_rounds WHERE schedule_id = ?",
+                    (schedule_id,),
+                ).fetchone()
+                number = int(row[0])
+                self._conn.execute(
+                    "INSERT INTO notice_rounds (schedule_id, round, reason, started_at) VALUES (?, ?, ?, ?)",
+                    (schedule_id, number, reason, _now()),
+                )
+                cursor = self._conn.execute(
+                    _INSERT_DRAFT,
+                    (schedule_id, kind, text, int(passed), problems_json, _now(), number, _iso(day)),
+                )
+                draft_id = cursor.lastrowid
+                if draft_id is None:
+                    raise RuntimeError("draft was not stored")
+                self._conn.execute("COMMIT")
+            except BaseException:
+                self._conn.execute("ROLLBACK")
+                raise
+        return number, draft_id
+
+    def claim_waiting_card(self, schedule_id: int, round_: int, *, phone_only: bool = False) -> bool:
+        """True the first time a round's "Waiting for the client" card is posted, False after; also True
+        once when a card with every button follows a phone-only card (a notice went out after all)."""
+        with self._lock:
+            cursor = self._conn.execute(
+                "INSERT OR IGNORE INTO waiting_cards (schedule_id, round, posted_at, phone_only)"
+                " VALUES (?, ?, ?, ?)",
+                (schedule_id, round_, _now(), int(phone_only)),
+            )
+            if cursor.rowcount == 1:
+                return True
+            if phone_only:
+                return False
+            cursor = self._conn.execute(
+                "UPDATE waiting_cards SET phone_only = 0, posted_at = ?"
+                " WHERE schedule_id = ? AND round = ? AND phone_only = 1",
+                (_now(), schedule_id, round_),
+            )
+            return cursor.rowcount == 1
+
+    def release_waiting_card(self, schedule_id: int, round_: int) -> None:
+        """Give a round's waiting card back when posting it failed."""
+        self._run("DELETE FROM waiting_cards WHERE schedule_id = ? AND round = ?", (schedule_id, round_))
+
+    def asked_for_new_date(self, schedule_id: int) -> bool:
+        """The client asked for another date at some point, so a proposal for it was posted."""
+        row = self._one(
+            "SELECT 1 FROM notice_rounds WHERE schedule_id = ? AND reason = 'new_date'", (schedule_id,)
+        )
+        return row is not None
+
+    def pending_new_date(self, schedule_id: int) -> bool:
+        """The current round was started for a new date and its notice is not drafted yet."""
+        row = self._one(
+            "SELECT round, reason FROM notice_rounds WHERE schedule_id = ? ORDER BY round DESC LIMIT 1",
+            (schedule_id,),
+        )
+        if row is None or row[1] != "new_date":
+            return False
+        return self.latest_draft(schedule_id, "visit_notice", round_=int(row[0])) is None
+
+    def save_reply(self, schedule_id: int, round_: int, text: str, reason: str | None = None) -> int:
+        """`reason` is the reading's checked quote of the client's reason, if it found one."""
+        _, row_id = self._run(
+            "INSERT INTO replies (schedule_id, round, text, saved_at, reason) VALUES (?, ?, ?, ?, ?)",
+            (schedule_id, round_, text, _now(), reason),
+        )
+        if row_id is None:
+            raise RuntimeError("reply was not stored")
+        return row_id
+
+    def latest_reply(self, schedule_id: int, round_: int) -> str | None:
+        row = self._one(
+            "SELECT text FROM replies WHERE schedule_id = ? AND round = ? ORDER BY id DESC LIMIT 1",
+            (schedule_id, round_),
+        )
+        return str(row[0]) if row else None
+
+    def latest_reason(self, schedule_id: int, round_: int) -> str | None:
+        """The checked reason kept with the round's newest reply, or None."""
+        row = self._one(
+            "SELECT reason FROM replies WHERE schedule_id = ? AND round = ? ORDER BY id DESC LIMIT 1",
+            (schedule_id, round_),
+        )
+        return str(row[0]) if row and row[0] is not None else None
+
+    def reply_answered(self, schedule_id: int, round_: int) -> bool:
+        """True once the round's reply was answered. Only reads: `answer_reply` records the answer."""
+        row = self._one(
+            "SELECT 1 FROM reply_answers WHERE schedule_id = ? AND round = ?", (schedule_id, round_)
+        )
+        return row is not None
+
+    def answer_reply(self, schedule_id: int, round_: int) -> bool:
+        """True the first time a round's reply is answered, False after."""
+        changed, _ = self._run(
+            "INSERT OR IGNORE INTO reply_answers (schedule_id, round, answered_at) VALUES (?, ?, ?)",
+            (schedule_id, round_, _now()),
+        )
+        return changed == 1
+
+    def set_approval(self, schedule_id: int, state: Approval, by: str) -> None:
+        if state not in _APPROVALS:
+            raise ValueError("unknown approval state")
+        _check_by(by)
+        self._run(
+            "INSERT OR REPLACE INTO approvals (schedule_id, state, decided_by, decided_at)"
+            " VALUES (?, ?, ?, ?)",
+            (schedule_id, state, by, _now()),
+        )
+
+    def get_approval(self, schedule_id: int) -> Approval | None:
+        row = self._one("SELECT state FROM approvals WHERE schedule_id = ?", (schedule_id,))
+        return row[0] if row else None

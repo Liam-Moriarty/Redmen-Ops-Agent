@@ -1,6 +1,7 @@
 import base64
 import json
 import re
+from datetime import date
 from typing import Any
 
 from helpers import deps_at, run_crew, visit_at
@@ -10,9 +11,11 @@ from redadair_hub_agent.app import _OUT, _Out
 from redmen_ops import cards
 from redmen_ops.cards import MISSING_ACTIONS, REVIEW_ACTIONS, field_notes_card
 from redmen_ops.domain.job_ref import DraftKind, EventKind
+from redmen_ops.drafting.reply_reader import Outcome, ReplyReading
 from redmen_ops.guardrails.redact import contains_email, contains_phone
 from redmen_ops.rules import load_rules
 from redmen_ops.store.ledger import FieldNotes
+from redmen_ops.watch.availability import Candidate, Proposal
 from redmen_ops.watch.events import VisitEvent, detect_events
 
 VISITS = (48213, 48216, 48220, 48221)
@@ -46,7 +49,7 @@ async def build_all(schedule_id: int) -> list[dict[str, Any]]:
         field_notes_card(visit, notes)
         cards.stopped_card("Gone", "It may have been cancelled.", f"{schedule_id}:completed")
         cards.info_card(visit, "Nothing drafted", "Call 0400 555 027 or write to tom@example.com")
-        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Approved", "Next", "Send it by hand", "Hello")
+        cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Ready to send", "Next", "Send it by hand", "Hello")
         cards.closed_card(visit, DraftKind.VISIT_NOTICE, "Not needed", "Why", "tom@example.com 0400 555 027")
     finally:
         _OUT.reset(token)
@@ -128,9 +131,12 @@ async def test_the_file_names_and_titles_of_every_kind() -> None:
         "no-longer-on-the-way-48213.txt",
         "visit-moved-48213.txt",
         "service-report-48213.txt",
+        "ask-why-48213.txt",
+        "declined-48213.txt",
     ]
     assert out.cards[1]["title"].startswith('"On the way" email to approve: ')
     assert out.cards[4]["title"].startswith("Service report to approve: ")
+    assert out.cards[6]["title"].startswith("Email to the KAM and the CEA to approve: ")
 
 
 def test_no_button_asks_for_an_approval_that_writes() -> None:
@@ -321,14 +327,17 @@ async def test_the_closed_card_reuses_the_draft_card_id_and_has_no_buttons() -> 
     visit = await visit_at(48213)
     out, token = collect()
     try:
-        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Approved", "Next", "By hand", "Hello")
+        cards.closed_card(visit, DraftKind.ON_THE_WAY, "Ready to send", "Next", "By hand", "Hello")
         cards.closed_card(visit, DraftKind.ON_THE_WAY, "Not needed", "Why", "No reason given")
     finally:
         _OUT.reset(token)
     with_file, without = out.cards
     assert with_file["id"] == "on_the_way-48213" and with_file["icon"] == "done"
-    assert with_file["title"].startswith('Approved: "On the way" email: ')
+    assert with_file["title"].startswith('Ready to send: "On the way" email: ')
     assert with_file["actions"] == [] and with_file["files"][0]["name"] == "on-the-way-48213.txt"
+    assert (
+        with_file["note"] == cards.SENT_NOTE and without["note"] == ""
+    )  # only a good draft is still to send
     assert without["files"] == [] and without["actions"] == []
 
 
@@ -390,3 +399,185 @@ def test_an_empty_fact_is_left_off_the_card() -> None:
         _OUT.reset(token)
     (card,) = out.cards
     assert [f["label"] for f in card["facts"]] == ["Day"]
+
+
+def posted(build: Any) -> list[dict[str, Any]]:
+    out, token = collect()
+    try:
+        build()
+    finally:
+        _OUT.reset(token)
+    return out.cards
+
+
+def shown(card: dict[str, Any]) -> dict[str, str]:
+    return {f["label"]: f["value"] for f in card["facts"]}
+
+
+async def test_the_waiting_card_has_the_round_in_its_id_and_one_fields_button() -> None:
+    visit = await visit_at(48213)
+    (card,) = posted(lambda: cards.waiting_card(visit, 2))
+    assert card["id"] == "waiting-48213-2" and card["icon"] == "decide"
+    assert card["title"].startswith("Waiting for the client: ")
+    assert [a["decision"] for a in card["actions"]] == ["replied", "approved_by_phone", "declined_by_phone"]
+    assert [a["label"] for a in card["actions"]] == [
+        "Client replied",
+        "Approved by phone",
+        "Declined by phone",
+    ]
+    fields_buttons = [a for a in card["actions"] if a.get("input") == "fields"]
+    assert len(fields_buttons) == 1 and fields_buttons[0]["decision"] == "replied"
+    (field,) = fields_buttons[0]["fields"]
+    assert field["key"] == "reply" and field["kind"] == "long" and field["required"] is True
+    assert card["actions"][2]["input"] == "note" and "input" not in card["actions"][1]
+
+
+async def test_a_phone_only_waiting_card_offers_only_the_phone_answers() -> None:
+    visit = await visit_at(48213)
+    (card,) = posted(lambda: cards.waiting_card(visit, 1, phone_only=True))
+    assert card["id"] == "waiting-48213-1" and card["icon"] == "decide"
+    assert [a["decision"] for a in card["actions"]] == ["approved_by_phone", "declined_by_phone"]
+    assert shown(card)["Next"] == cards.WAITING_PHONE_NEXT
+    assert not [a for a in card["actions"] if a.get("input") == "fields"]
+
+
+async def test_a_waiting_card_for_a_date_the_client_asked_for_says_so() -> None:
+    visit = await visit_at(48213)
+    (card,) = posted(lambda: cards.waiting_card(visit, 2, asked_for=date(2027, 1, 20)))
+    assert shown(card)["Date the client asked for"] == "Wednesday 20 January 2027"
+    assert len(card["actions"]) == 3
+
+
+async def test_the_reading_card_has_the_outcome_buttons_and_the_redacted_reply() -> None:
+    visit = await visit_at(48213)
+    reading = ReplyReading(Outcome.NEW_DATE, "Call tom@example.com on 0400 555 027", date(2027, 2, 3))
+    (card,) = posted(
+        lambda: cards.reading_card(visit, 1, reading, "Please ring 0400 555 027 or tom@example.com")
+    )
+    assert card["id"] == "reply-48213-1"
+    assert [a["decision"] for a in card["actions"]] == [
+        "approved",
+        "ask_why",
+        "declined",
+        "new_date",
+        "more_notice",
+        "not_clear",
+    ]
+    assert [a["label"] for a in card["actions"]][1] == "Not approved, ask why"
+    assert [a["label"] for a in card["actions"]][3] == "Different date"
+    (button,) = [a for a in card["actions"] if a.get("input") == "fields"]
+    (field,) = button["fields"]
+    assert (
+        field["key"] == "new_date"
+        and field["kind"] == "date"
+        and "Wednesday 3 February 2027" in field["hint"]
+    )
+    facts_ = shown(card)
+    assert facts_["Crew's reading"] == "Asked for a different date"
+    assert facts_["Date asked for"] == "Wednesday 3 February 2027"
+    (file,) = card["files"]
+    assert file["name"] == "client-reply.txt"
+    text = base64.b64decode(file["b64"]).decode()
+    assert not contains_email(text) and not contains_phone(text)
+    blob = json.dumps([card["title"], card["facts"], card["note"]])
+    assert not contains_email(blob) and not contains_phone(blob)
+
+
+async def test_the_reading_card_without_a_date_or_reason() -> None:
+    visit = await visit_at(48213)
+    reading = ReplyReading(Outcome.NOT_APPROVED, None, None)
+    (card,) = posted(lambda: cards.reading_card(visit, 1, reading, "No."))
+    assert shown(card)["Crew's reading"] == "Not approved (no reason given)"
+    assert "Reason given" not in shown(card) and "Date asked for" not in shown(card)
+    (button,) = [a for a in card["actions"] if a.get("input") == "fields"]
+    assert button["fields"][0]["hint"] == "Pick the date the client asked for"
+
+
+async def test_the_approved_and_no_approval_cards() -> None:
+    visit = await visit_at(48213)
+    approved, none = posted(lambda: (cards.approved_card(visit), cards.no_approval_card(visit)))
+    assert approved["id"] == "approved-48213" and approved["icon"] == "done"
+    assert approved["title"].startswith("Approved: lock the job in Simpro")
+    assert (
+        shown(approved)["Next"]
+        == "Lock the job and add the parking, access instructions and material location."
+    )
+    assert none["id"] == "no-approval-48213" and none["icon"] == "stopped"
+    assert none["title"].startswith("No approval yet: ")
+    assert shown(none)["Why"].startswith("No approval from the client yet. The approved process")
+
+
+async def test_the_call_ahead_card_quotes_the_request_and_tells_the_technician_to_call() -> None:
+    visit = await visit_at(48213)
+    (card,) = posted(lambda: cards.call_ahead_card(visit, "Please call 30 minutes before arriving"))
+    assert card["id"] == "call-48213" and card["actions"] == []
+    facts_ = shown(card)
+    assert facts_["Why"] == "The client asked for a call before the visit."
+    assert facts_["Call request in the notes"] == "Please call 30 minutes before arriving"
+    assert facts_["Next"] == "The technician should call the client before going."
+    assert "too late" not in json.dumps(card).lower()
+
+
+async def _job_and_site() -> Any:
+    deps = deps_at("07:00")
+    visit = await visit_at(48213)
+    return visit.job, visit.site_name, deps
+
+
+async def test_the_schedule_card_says_what_was_and_was_not_checked() -> None:
+    job, site, _ = await _job_and_site()
+    day = date(2027, 1, 11)
+    prop = Proposal(job.id, day, (Candidate(1, "A Tech", 0.0),), qualifications_checked=True)
+    (card,) = posted(lambda: cards.schedule_card(job, site, prop))
+    facts_ = shown(card)
+    assert facts_["Skills, certificate and licence"] == "checked"
+    assert facts_["Not checked yet"] == "Tools and gear"
+    prop = Proposal(job.id, day, (Candidate(1, "A Tech", 0.0),))
+    (card,) = posted(lambda: cards.schedule_card(job, site, prop))
+    assert shown(card)["Skills, certificate and licence"] == "not checked (no list)"
+    prop = Proposal(
+        job.id, day, (Candidate(1, "A Tech", 0.0),), qualifications_checked=True, gear_checked=True
+    )
+    (card,) = posted(lambda: cards.schedule_card(job, site, prop))
+    assert "Not checked yet" not in shown(card)
+
+
+async def test_the_schedule_card_by_hand_when_nobody_qualifies() -> None:
+    job, site, _ = await _job_and_site()
+    prop = Proposal(
+        job.id,
+        None,
+        (),
+        qualifications_checked=True,
+        nobody_qualifies=True,
+        required=("Fire detection", "Licence X"),
+    )
+    (card,) = posted(lambda: cards.schedule_card(job, site, prop))
+    assert card["title"] == "Schedule this job by hand"
+    facts_ = shown(card)
+    assert facts_["Why"].startswith("No technician has the skills, certificate or licence for this job")
+    assert facts_["Looked for"] == "Fire detection, Licence X"
+    assert "Proposed day" not in facts_
+
+
+async def test_a_reschedule_card_says_the_client_asked_for_the_date() -> None:
+    job, site, _ = await _job_and_site()
+    prop = Proposal(job.id, date(2027, 1, 11), (Candidate(1, "A Tech", 0.0),), qualifications_checked=True)
+    (card,) = posted(lambda: cards.schedule_card(job, site, prop, asked_for=date(2027, 1, 11)))
+    assert "For a new date the client asked for" in shown(card)
+    (plain,) = posted(lambda: cards.schedule_card(job, site, prop))
+    assert "For a new date the client asked for" not in shown(plain)
+
+
+async def test_the_waiting_card_says_which_box_goes_with_which_button() -> None:
+    # Hub check, 16 Dec 2026: the phone reason was typed in the reply box, so "Declined by phone" stayed grey
+    visit = await visit_at(48213)
+    full, phone = posted(
+        lambda: (cards.waiting_card(visit, 1), cards.waiting_card(visit, 1, phone_only=True))
+    )
+    for card in (full, phone):
+        assert (
+            'type the reason in the box "What, word for word" before you press Declined by phone'
+            in card["note"]
+        )
+    assert "paste it in the box" in full["note"] and "paste" not in phone["note"]

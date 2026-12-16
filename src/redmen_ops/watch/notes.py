@@ -1,4 +1,4 @@
-"""Reads the notes staff keep for a site and a job, for two kinds of line: "no notices" and a call request.
+"""Reads the notes staff keep for a site and a job for a call request: a call before the visit.
 
 The texts are the site's public notes and the job description (the attendance template), both already cleaned
 and redacted when the visit was built. A job's internal notes and the site's private notes are never read.
@@ -36,11 +36,6 @@ def find_line(texts: Sequence[str], phrases: Sequence[str], max_chars: int) -> s
 
 def _texts(visit: Visit) -> list[str]:
     return [visit.access_notes, visit.job.description]
-
-
-def no_notice_line(visit: Visit, rules: NoticeRules) -> str | None:
-    """A line saying the client wants no visit notices, or None."""
-    return find_line(_texts(visit), rules.no_notice_phrases, rules.quote_max_chars)
 
 
 def call_request_line(visit: Visit, rules: NoticeRules) -> str | None:

@@ -56,12 +56,35 @@ Step by step:
 | `rules/` | The working rules in one versioned file (`rules.v1.toml`): minutes before a status is stale, job kinds and their wording, what each needs |
 | `watch/` | Reading visits: `assemble.py` builds one clean `Visit`; `events.py` finds what has happened; `notice_timing.py`, `approval.py` and `availability.py` are the pure rules of the notice day, the no-approval warning and the proposal |
 | `drafting/` | Writing and checking text: the client email templates (the four notices, the "why" email, the email to the KAM and the CEA), the report skeleton, the two checklists, the review loop (the only place a model touches a draft) and the reply reader |
-| `crews/` | The six crews: Job board (the jobs and the morning cards), Scheduling (proposes a technician and a day), Visit watch (progress cards), Client notice (the client emails on the notice timing, and the client's reply), Field notes (note, photos, signatures, form), Service report (check, then draft). `common.py` holds what the two drafting crews share |
-| `captain/` | The one chat agent, "Redmen Ops", and its five read-only tools |
+| `crews/` | The six crews: Job board (the jobs and the morning cards), Scheduling (proposes a technician and a day), Visit watch (progress cards), Client notice (the client emails on the notice timing, and the client's reply), Field notes (note, photos, signatures, form), Service report (check, then draft the test sheet email or the written report). `common.py` holds what the two drafting crews share |
+| `captain/` | The one chat agent, "Redmen Ops", and its ten tools, none of which changes anything |
 | `app.py`, `__main__.py` | Declares the Hub agent (Captain, crews, looks, `writes=[]`) and serves it over A2A; refuses to start without a key or with an API key |
 | `cards.py`, `deps.py`, `settings.py`, `clock.py`, `logging_config.py` | Cards for the Hub; the shared readers, ledger, clock and rules; settings from the environment; the clock; redacting JSON logs |
 
 `vendor/redadair_hub_agent/` is a copy of the Hub kit (version in `vendor/KIT_VERSION`). It is never edited.
+
+## Who gets a test sheet or a service report (added 17 Dec 2026)
+
+Design: `docs/superpowers/specs/2026-12-17-service-report-test-sheet-design.md`. The team lead's review of today's process
+says the technician's own signed test sheet goes to the client in an ordinary email.
+
+- **The list decides** (`watch/report_list.py`, pure). An entry covers a client, a site or one visit, names one document and
+  says how often. How often a test is done is read from the job name ("monthly", "6 monthly", "annual"). The Service report
+  look offers only the completed visits the list covers, so the Hub gets no empty runs for the others.
+- **Where the list lives:** the ledger (`report_requests`), filled once from `gateways/fixture_report_list.py`. A Simpro UAT
+  replay starts empty (`NoReportList`). A removed entry keeps its row, with who removed it.
+- **Changing it:** the Captain's `show_report_list_card` asks the crew for the card `list-<visit>`; a button on it adds or
+  removes an entry. The Captain itself changes nothing.
+- **The test sheet** (`watch/test_sheet.py`): the photo on the job whose name holds a word from `[test_sheet] photo_words`. It is
+  read through `SimproReader.get_photo`, put on the card unchanged, and never saved, logged or given to a model. A photo the
+  Hub cannot show leaves the draft standing and tells staff to attach it from Simpro.
+- **The email** (`drafting/test_sheet_email.py`) is fixed text. Its checklist refuses any word on how the test went.
+- **Missing sheet:** the `check-<visit>` card. "The visit is finished" looks at the job again; while there is still no sheet the
+  card comes back and nothing is decided.
+- **The written report** is unchanged, for entries that ask for a service report or when staff ask in the chat.
+
+Not built: reading the real photos (Phase 2 needs the file content route on `read_only.py`), GoFormz, and showing on the job
+board that a sheet was sent.
 
 ## Jobs, the morning cards and the introduction (added 4 Dec 2026)
 
@@ -293,12 +316,12 @@ A replay has no Whiteboard list either (`NoWhiteboard`): the Scheduling crew che
 
 | Where | What the model does | Where it is |
 |---|---|---|
-| The Captain | Answers staff in the chat, using five read-only tools | `captain/agent.py`, `prompts/captain.v1.md` |
+| The Captain | Answers staff in the chat, using its ten tools | `captain/agent.py`, `prompts/captain.v1.md` |
 | The report writer | Turns the technician's raw work note into two wording fields of the report ("work completed", "still to do"). Code writes every other line | `drafting/review_loop.py` (`write_report_wording`), `prompts/report_writer.v1.md` |
 | The reviser (and the checker beside it) | Runs only when staff press "Needs changes" on a draft, or when a drafted report fails its checklist once. Rewrites the draft; a checklist decides whether the rewrite is allowed | `drafting/review_loop.py`, `prompts/*_checker.v1.md`, `prompts/*_reviser.v1.md` |
 | The reply reader (15 Dec 2026) | Says what a client's pasted reply means: one outcome, the client's reason and a date. Code checks the answer (the reason word for word in the reply, the date a working day after today) and staff choose the outcome; the reading changes nothing | `drafting/reply_reader.py`, `prompts/reply_reader.v1.md` |
 
-Nowhere else. The visit notices, "on the way", "no longer on the way", "visit moved", the "why" email and the email to
+Nowhere else. The test sheet email, the visit notices, "on the way", "no longer on the way", "visit moved", the "why" email and the email to
 the KAM and the CEA are fixed templates.
 Visit watch and Field notes are code. Event detection, the completed-visit check, redaction and every checklist are code.
 None of the drafting agents has a tool, none sees the earlier conversation, and each call uses a throwaway session.
@@ -310,7 +333,8 @@ None of the drafting agents has a tool, none sees the earlier conversation, and 
 | A working rule (minutes before a status is stale, job-type wording, what a finished visit needs) | `rules/rules.v1.toml`. To keep the old one: copy it to `rules.v2.toml`, set `version = "rules.v2"`, point `RULES_FILE` in `rules/__init__.py` at it, and update the tests that expect `rules.v1` |
 | The Redadair Forms shape | `domain/forms_models.py`, `gateways/fixture_forms.py` and its fixtures (`fixtures/forms/`) |
 | A Simpro field name or a new record we need | `domain/simpro_models.py` (only fields the code reads), a new method on the port and the fixture reader, `gateways/read_only.py` (the route, and the field in the hand-written `ALLOWED_COLUMNS`; a test keeps the two lists equal) |
-| What the Service report crew reads | `watch/assemble.py` |
+| What the Service report crew reads | `watch/assemble.py`; the test sheet photo: `watch/test_sheet.py` |
+| How the test sheet photo is recognised | `[test_sheet] photo_words` in the rules file |
 | Email wording | `drafting/notice_templates.py` (and its checklist if a new thing must be refused) |
 | Report wording | `drafting/report_builder.py` (fixed lines), `prompts/report_writer.v1.md` (the two wording fields), `drafting/report_checklist.py` |
 | A prompt | the file in `prompts/`; a new version is a new file name plus the name in `drafting/review_loop.py` (drafting agents) or `PROMPT_NAME` in `guardrails/callbacks.py` (the Captain) |

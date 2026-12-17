@@ -194,7 +194,7 @@ def test_the_parent_folder_is_created_and_the_schema_is_versioned(tmp_path):
     with Ledger(path) as ledger:
         ledger.claim(1, "visit_notice")
     raw = sqlite3.connect(path)
-    assert raw.execute("SELECT version FROM schema_version").fetchone() == (4,)
+    assert raw.execute("SELECT version FROM schema_version").fetchone() == (5,)
     assert raw.execute("PRAGMA journal_mode").fetchone() == ("wal",)
     raw.close()
     Ledger(path).close()  # opening an existing file again is fine
@@ -242,7 +242,7 @@ def test_a_v1_ledger_file_migrates_and_keeps_its_rows(tmp_path):
         assert ledger.current_round(7) == 1
         assert ledger.start_round(7, "new_date") == 2
     raw = sqlite3.connect(path)
-    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(4,)]
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(5,)]
     raw.close()
     Ledger(path).close()  # a migrated file opens again
 
@@ -362,7 +362,7 @@ def test_a_v2_ledger_file_gains_the_reason_column_and_keeps_its_replies(tmp_path
         ledger.save_reply(7, 1, "No.", reason="No")
         assert ledger.latest_reason(7, 1) == "No"
     raw = sqlite3.connect(path)
-    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(4,)]
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(5,)]
     raw.close()
     Ledger(path).close()  # a migrated file opens again
 
@@ -392,7 +392,7 @@ def test_a_v3_ledger_file_gains_the_notice_day_and_keeps_its_drafts(tmp_path):
         assert ledger.latest_notice_day(7) is None  # an old row names no day: the caller falls back
         assert ledger.claim_waiting_card(7, 1) is True
     raw = sqlite3.connect(path)
-    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(4,)]
+    assert raw.execute("SELECT version FROM schema_version").fetchall() == [(5,)]
     raw.close()
     Ledger(path).close()  # a migrated file opens again
 

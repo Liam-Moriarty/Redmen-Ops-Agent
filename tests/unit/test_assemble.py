@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import deps_at, run_crew
+from helpers import ask_for_service_reports, deps_at, run_crew
 
 from redmen_ops.captain import tools
 from redmen_ops.crews import client_notice, field_notes, service_report, visit_watch
@@ -86,7 +86,7 @@ async def test_the_work_note_signatures_photos_and_form_come_through() -> None:
     assert "<p>" not in visit.work_note and visit.work_order is not None
     assert visit.work_order.description_notes == visit.work_note
     assert visit.work_note_customer_visible is True
-    assert visit.photo_names == ("panel-before.jpg", "panel-after.jpg")
+    assert visit.photo_names == ("panel-before.jpg", "panel-after.jpg", "test-sheet-20417.jpg")
     assert visit.technician_signed and visit.customer_signed
     assert visit.form is not None and len(visit.form.items) == 2
     assert [s.status_name for s in visit.statuses] == ["Travelling", "Onsite", "Completed"]
@@ -127,7 +127,7 @@ async def test_private_notes_reach_nothing(monkeypatch: pytest.MonkeyPatch) -> N
         return data
 
     monkeypatch.setattr(fixture_simpro, "load_fixture_set", planted)
-    deps = deps_at("16:00")
+    deps = ask_for_service_reports(deps_at("16:00"))
     assert MARKER not in repr(vars(deps.simpro))
     visit = await assemble_visit(48213, deps)
     assert visit is not None and MARKER not in repr(visit)

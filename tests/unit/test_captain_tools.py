@@ -27,7 +27,7 @@ from redmen_ops.watch.assemble import assemble_visit
 
 ASK_ERROR = (
     'I can only ask for a visit notice, an "on the way" email, a "no longer on the way" email, '
-    "a service report or the notes from site, for a visit I can see."
+    "a test sheet email, a service report or the notes from site, for a visit I can see."
 )
 DAY_ERROR = "I can read 'today', 'tomorrow' or a date like 2026-12-28."
 ALL_IDS = [48213, 48214, 48215, 48216, 48217, 48218, 48219, 48220, 48221, 48222, 48223, 48224]
@@ -429,3 +429,42 @@ async def test_a_visit_taken_up_again_later_shows_its_newest_step() -> None:
     steps = (await get_visit(48214))["steps"]
     assert steps[:3] == ["Booked", "Set off 07:50", "No longer on the way 08:55"]
     assert steps[-1].startswith("Completed ")
+
+
+async def test_who_gets_reports_names_sites_and_never_a_client() -> None:
+    out = await tools.who_gets_reports()
+    rows = out["who_gets_reports"]
+    assert len(rows) == 6
+    assert rows[0] == {
+        "who": "The whole client",
+        "site": "Northgate Aged Care - 5 Northgate Avenue",
+        "asks_for": "Test sheet",
+        "how_often": "Every monthly test",
+    }
+    assert rows[3]["who"] == "Visit 48214" and rows[3]["how_often"] == "This visit only"
+
+
+async def test_the_report_list_card_is_asked_for_and_nothing_is_changed() -> None:
+    from redmen_ops.deps import get_deps
+    from redmen_ops.watch.report_list import report_list
+
+    before = await report_list(get_deps())
+    with hub_collection() as out:
+        answer = await tools.show_report_list_card(48213)
+    assert answer == {"asked": True, "visit": 48213, "note": tools.LIST_CARD_ASKED}
+    (asked,) = out.crew_requests
+    assert (asked["crew"], asked["job"]) == ("service-report", "48213:report_list")
+    assert await report_list(get_deps()) == before
+
+
+@pytest.mark.parametrize("number", [1, -5, True, "48213"])
+async def test_the_report_list_card_refuses_a_visit_it_cannot_see(number: Any) -> None:
+    with hub_collection() as out:
+        assert await tools.show_report_list_card(number) == {"error": tools.NO_VISIT}
+    assert out.crew_requests == []
+
+
+async def test_a_test_sheet_email_can_be_asked_for() -> None:
+    with hub_collection() as out:
+        assert (await ask_crew("service-report", 48213, "test_sheet"))["asked"] is True
+    assert out.crew_requests[0]["job"] == "48213:test_sheet"

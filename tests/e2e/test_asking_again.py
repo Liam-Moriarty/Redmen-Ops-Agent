@@ -9,7 +9,14 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from helpers import BASE_DAY, assert_only_a_failure_card, deps_at, hub_collection, run_crew
+from helpers import (
+    BASE_DAY,
+    ask_for_service_reports,
+    assert_only_a_failure_card,
+    deps_at,
+    hub_collection,
+    run_crew,
+)
 
 from redmen_ops.captain.tools import ask_crew
 from redmen_ops.crews import client_notice, service_report
@@ -101,7 +108,7 @@ async def test_a_failed_no_longer_on_the_way_is_drafted_when_staff_ask_again(
 async def test_a_failed_service_report_is_drafted_when_staff_ask_again() -> None:
     writer = Writer()
     service_report.set_runner(writer)
-    deps = deps_at("16:00", day=BASE_DAY)
+    deps = ask_for_service_reports(deps_at("16:00", day=BASE_DAY))
     failed, cards = await run_crew(service_report.run, "48213:completed", deps, "service-report")
     assert failed.outcome == "failed"
     assert_only_a_failure_card(cards, 48213)

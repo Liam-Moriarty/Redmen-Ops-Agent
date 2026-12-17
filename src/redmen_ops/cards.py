@@ -1,6 +1,7 @@
 """The cards staff see in the Hub. Every word that reaches the Hub's `card` passes through `redact` here.
 
-Cards hold words, facts, buttons and one text file; never a contact detail and never a button that writes.
+Cards hold words, facts, buttons, one text file and, for a test sheet, the technician's own photo of it. What
+we write never holds a contact detail, and no button writes to another system. The photo is passed on as is.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from redadair_hub_agent import card
 
 from redmen_ops.clock import hhmm
 from redmen_ops.domain.job_ref import DraftKind
+from redmen_ops.domain.report_request_models import ReportRequest
 from redmen_ops.domain.simpro_models import Job
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_templates import format_day
@@ -40,6 +42,11 @@ MISSING_ACTIONS: list[dict[str, str]] = [
 DRAFT_NOTE = "A draft only. Nothing is sent: staff send the email by hand."
 # The Hub keeps every card open until someone presses its own "Seen" button: say what is left to do.
 SENT_NOTE = "Press Seen once you have sent it."
+NO_SHEET_NOTE = (
+    "No email was drafted, because the test sheet is not on the job. Ask the technician to add the photo in "
+    'Simpro, then press "The visit is finished" and the job is checked again.'
+)
+NO_EMAIL_DRAFTED_NOTE = "No email was drafted. Decide whether the visit is finished or needs a return visit."
 MISSING_NOTE = "No report was drafted. Decide whether the visit is finished or needs a return visit."
 NOTE_CHARS = 600
 
@@ -51,6 +58,7 @@ _TITLES = {
     DraftKind.SERVICE_REPORT: "Service report to approve",
     DraftKind.ASK_WHY: '"Why was the visit not approved" email to approve',
     DraftKind.DECLINED: "Email to the KAM and the CEA to approve",
+    DraftKind.TEST_SHEET: "Test sheet email to approve",
 }
 _FILE_STEMS = {
     DraftKind.VISIT_NOTICE: "visit-notice",
@@ -60,6 +68,7 @@ _FILE_STEMS = {
     DraftKind.SERVICE_REPORT: "service-report",
     DraftKind.ASK_WHY: "ask-why",
     DraftKind.DECLINED: "declined",
+    DraftKind.TEST_SHEET: "test-sheet-email",
 }
 
 
@@ -104,10 +113,11 @@ def _post(
     actions: Sequence[dict[str, Any]] = (),
     note: str = "",
     files: Iterable[tuple[str, bytes]] = (),
+    pictures: Iterable[tuple[str, bytes]] = (),
     icon: str = "",
 ) -> None:
     """The one place a card is handed to the kit. Titles, notes, facts, button labels, file names and the text
-    of the files lose any email address or phone number first."""
+    of the files lose any email address or phone number first. Pictures keep their content as it is."""
     clean_actions = [{**a, "label": redact(str(a["label"]))} for a in actions]
     clean_files = [
         (redact(name), redact(data.decode("utf-8", errors="replace")).encode("utf-8")) for name, data in files
@@ -119,7 +129,7 @@ def _post(
         facts=[_clean_fact(f) for f in facts if str(f["value"]).strip()],  # an empty row says nothing
         actions=clean_actions,
         note=redact(note),
-        files=clean_files,
+        files=[*clean_files, *((redact(name), data) for name, data in pictures)],
         icon=icon,
     )
 
@@ -159,6 +169,7 @@ def draft_card(
     passed: bool,
     problems: list[str],
     extra_facts: Sequence[dict[str, Any]] = (),
+    pictures: Iterable[tuple[str, bytes]] = (),
 ) -> None:
     sid = visit.schedule.id
     facts = [*visit_facts(visit, _rules()), *extra_facts, *(_fact("To check", p, "warn") for p in problems)]
@@ -170,20 +181,23 @@ def draft_card(
         actions=REVIEW_ACTIONS,
         note=DRAFT_NOTE,
         files=[(f"{_FILE_STEMS[kind]}-{sid}.txt", text.encode("utf-8"))],
+        pictures=pictures,
         icon="approve" if passed else "decide",
     )
 
 
-def missing_card(visit: Visit, missing: list[str]) -> None:
+def missing_card(visit: Visit, missing: list[str], note: str = MISSING_NOTE, photos: str = "") -> None:
+    """`photos` names the photos that are on the job, shown when the test sheet is not one of them."""
     sid = visit.schedule.id
     facts = [*visit_facts(visit, _rules()), *(_fact("Missing", m, "warn") for m in missing)]
+    facts.append(_fact("Photos on the job", photos))
     _post(
         title=f"Completed, but something is missing: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"check-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,
         actions=MISSING_ACTIONS,
-        note=MISSING_NOTE,
+        note=note,
         icon="decide",
     )
 
@@ -394,7 +408,13 @@ def no_approval_card(visit: Visit) -> None:
 
 
 def closed_card(
-    visit: Visit, kind: DraftKind, verdict: str, label: str, value: str, text: str | None = None
+    visit: Visit,
+    kind: DraftKind,
+    verdict: str,
+    label: str,
+    value: str,
+    text: str | None = None,
+    pictures: Iterable[tuple[str, bytes]] = (),
 ) -> None:
     """Replaces a draft's waiting card (same id) once staff have answered: one fact, no buttons.
 
@@ -409,6 +429,7 @@ def closed_card(
         facts=[*visit_facts(visit, _rules()), _fact(label, value)],
         note=SENT_NOTE if text is not None else "",
         files=files,
+        pictures=pictures,
         icon="done",
     )
 
@@ -650,4 +671,66 @@ def job_card(line: JobLine) -> None:
         job=str(line.job_id),
         facts=[*facts, _rules_fact()],
         icon="info",
+    )
+
+
+# ---- who asks for a report ----
+
+LIST_LEVELS: dict[str, str] = {"This site": "site", "The whole client": "client", "This visit only": "visit"}
+LIST_DOCUMENTS = ["Test sheet", "Service report"]
+LIST_OFTEN = ["Every monthly test", "Every 6-month test", "Every annual test", "Every test", "Every visit"]
+LIST_REMOVE_MAX = 5
+_LEVEL_WORDS = {"site": "This site", "client": "The whole client", "visit": "This visit"}
+NOT_ON_LIST = "Nobody asks for a test sheet or a service report here."
+LIST_NOTE = "The list is kept by Redmen Ops. Nothing is changed in Simpro."
+
+
+def request_words(entry: ReportRequest) -> str:
+    """One entry in words, for example `This site: Test sheet, every monthly test`."""
+    often = "" if entry.level == "visit" else f", {entry.when[0].lower()}{entry.when[1:]}"
+    return f"{_LEVEL_WORDS[entry.level]}: {entry.document}{often}"
+
+
+def _list_actions(visit: Visit, entries: Sequence[ReportRequest]) -> list[dict[str, Any]]:
+    levels = [w for w, level in LIST_LEVELS.items() if level != "client" or visit.job.customer is not None]
+    choice = {"kind": "choice", "required": True}
+    add = {
+        "decision": "add",
+        "label": "Add to the list",
+        "input": "fields",
+        "fields": [
+            {"key": "who", "label": "Who asks for it", "choices": levels, **choice},
+            {"key": "document", "label": "What they ask for", "choices": LIST_DOCUMENTS, **choice},
+            {
+                "key": "often",
+                "label": "How often",
+                "choices": LIST_OFTEN,
+                "hint": "Not used for one visit only",
+                **choice,
+            },
+        ],
+    }
+    removes = [
+        {"decision": f"remove_{e.id}", "label": f"Remove: {request_words(e)}", "input": "confirm"}
+        for e in entries[:LIST_REMOVE_MAX]
+    ]
+    return [add, *removes]
+
+
+def report_list_card(visit: Visit, entries: Sequence[ReportRequest], changed: str = "") -> None:
+    """Who asks for a report at this visit's site. `changed` is what staff just did: the card then closes."""
+    sid = visit.schedule.id
+    facts = [_fact("Site", visit.site_name), _fact("Visit", str(sid)), _fact("Job", visit.job.name)]
+    facts.append(_fact("Changed", changed))
+    facts.extend(_fact("On the list", request_words(e)) for e in entries)
+    if not entries:
+        facts.append(_fact("On the list", NOT_ON_LIST))
+    _post(
+        title=f"Who asks for reports: {visit.site_name}",
+        card_id=f"list-{sid}",
+        job=str(visit.job.id),
+        facts=[*facts, _rules_fact()],
+        actions=[] if changed else _list_actions(visit, entries),
+        note=LIST_NOTE,
+        icon="done" if changed else "info",
     )

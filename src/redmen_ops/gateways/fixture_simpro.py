@@ -55,6 +55,7 @@ class FixtureSimpro:
         """`handed_over` is a file of jobs added while the service runs (the stand-in for COPS creating a
         job in Simpro). It is read on every call, so a new job shows without a restart."""
         data = load_fixture_set(directory, anchor)
+        self._photos = directory / "photos"
         self._handed_over = handed_over
         self._clock = clock
         self._shift = anchor - BASE_DAY
@@ -179,6 +180,14 @@ class FixtureSimpro:
             a for owner, a in self._attachments if owner == work_order_id and a.date_added <= self._now()
         ]
         return sorted(found, key=lambda a: (a.date_added, a.id))
+
+    async def get_photo(self, work_order_id: int, attachment_id: str) -> bytes | None:
+        """The photo itself; None for a photo the made-up records only name."""
+        for attachment in await self.list_attachments(work_order_id):
+            if attachment.id == attachment_id:
+                path = self._photos / Path(attachment.filename).name
+                return path.read_bytes() if path.is_file() else None
+        return None
 
     async def get_signatures(self, work_order_id: int) -> MobileSignatures | None:
         if not self._order_is_complete(work_order_id):

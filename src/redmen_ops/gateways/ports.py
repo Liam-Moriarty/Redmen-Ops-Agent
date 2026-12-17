@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import Protocol
 
 from redmen_ops.domain.forms_models import TestForm
+from redmen_ops.domain.report_request_models import ReportRequest
 from redmen_ops.domain.simpro_models import (
     ActivitySchedule,
     Attachment,
@@ -37,6 +38,10 @@ class SimproReader(Protocol):
 
     async def list_attachments(self, work_order_id: int) -> list[Attachment]: ...
 
+    async def get_photo(self, work_order_id: int, attachment_id: str) -> bytes | None:
+        """The photo itself, or None when it cannot be read."""
+        ...
+
     async def get_signatures(self, work_order_id: int) -> MobileSignatures | None: ...
 
     async def list_activity_schedules(self, staff_id: int, day: date) -> list[ActivitySchedule]: ...
@@ -52,3 +57,9 @@ class QualificationsReader(Protocol):
     """The Whiteboard list of technician qualifications. None: there is no such list (as on Simpro UAT)."""
 
     async def list_qualifications(self) -> list[Qualifications] | None: ...
+
+
+class ReportListReader(Protocol):
+    """Who asks for a test sheet or a service report, before staff change the list."""
+
+    async def list_report_requests(self) -> list[ReportRequest]: ...

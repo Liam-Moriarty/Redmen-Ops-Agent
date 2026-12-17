@@ -8,7 +8,14 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from helpers import BASE_DAY, assert_only_a_failure_card, deps_at, run_crew, run_decision
+from helpers import (
+    BASE_DAY,
+    ask_for_service_reports,
+    assert_only_a_failure_card,
+    deps_at,
+    run_crew,
+    run_decision,
+)
 from redadair_hub_agent import Decision
 
 from redmen_ops.crews import service_report
@@ -90,7 +97,8 @@ def text_of(card: dict[str, Any]) -> str:
 
 
 def late(day_offset: int = 0) -> Deps:
-    return deps_at("16:00", day=BASE_DAY + timedelta(days=day_offset))
+    """Late on the made-up day, with every client asking for the written service report."""
+    return ask_for_service_reports(deps_at("16:00", day=BASE_DAY + timedelta(days=day_offset)))
 
 
 def stored(deps: Deps, sid: int) -> Any:

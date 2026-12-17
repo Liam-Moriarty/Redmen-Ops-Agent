@@ -28,6 +28,20 @@
     "_href": "/api/v1.0/companies/1/jobs/20417/sections/18834/costCenters/31562/workOrders/66120/attachments/files/a3f9c2"
   },
   {
+    "ID": "a3f9c3",
+    "Filename": "test-sheet-20417.jpg",
+    "MimeType": "image/jpeg",
+    "FileSizeBytes": 58012,
+    "DateAdded": "2026-12-28T10:15:00+11:00",
+    "AddedBy": {
+      "ID": 27,
+      "Name": "Daniel Reyes",
+      "Type": "employee",
+      "TypeId": 27
+    },
+    "_href": "/api/v1.0/companies/1/jobs/20417/sections/18834/costCenters/31562/workOrders/66120/attachments/files/a3f9c3"
+  },
+  {
     "ID": "c04e7a",
     "Filename": "alarm-panel-fault.jpg",
     "MimeType": "image/jpeg",
@@ -68,5 +82,19 @@
       "TypeId": 34
     },
     "_href": "/api/v1.0/companies/1/jobs/20424/sections/18841/costCenters/31569/workOrders/66126/attachments/files/e6c329"
+  },
+  {
+    "ID": "e6c330",
+    "Filename": "test-sheet-20424.jpg",
+    "MimeType": "image/jpeg",
+    "FileSizeBytes": 52447,
+    "DateAdded": "2026-12-28T13:55:00+11:00",
+    "AddedBy": {
+      "ID": 34,
+      "Name": "Grace Tolliver",
+      "Type": "employee",
+      "TypeId": 34
+    },
+    "_href": "/api/v1.0/companies/1/jobs/20424/sections/18841/costCenters/31569/workOrders/66126/attachments/files/e6c330"
   }
 ]

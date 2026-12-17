@@ -87,12 +87,14 @@ def _day(text: Any) -> date | None:
 def job_of(record: dict[str, Any]) -> Job:
     """The job, without contacts, money, internal notes or tags; free text has its contact details removed."""
     site = record.get("site") or {}
+    customer = (record.get("customer") or {}).get("id")
     return Job.model_validate(
         {
             "ID": int(record["id"]),
             "Name": redact(str(record.get("name") or "")),
             "Site": {"ID": int(site.get("id") or 0), "Name": redact(str(site.get("name") or ""))},
             "SiteContact": None,
+            "Customer": {"ID": int(customer)} if customer else None,  # the number only, never the name
             "CustomerContact": None,
             "Tags": [],
             "DateIssued": _day(record.get("date_issued")),

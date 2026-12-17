@@ -269,7 +269,8 @@ async def test_a_blank_line_among_the_results_fails() -> None:
 async def test_a_changed_photo_line_fails() -> None:
     visit, text = await _base()
     problems = check_report(
-        text.replace("2 photos: panel-before.jpg, panel-after.jpg", "3 photos: a.jpg"), visit
+        text.replace("3 photos: panel-before.jpg, panel-after.jpg, test-sheet-20417.jpg", "4 photos: a.jpg"),
+        visit,
     )
     assert problems == ["The photos do not match the visit."]
 

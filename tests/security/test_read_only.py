@@ -172,7 +172,7 @@ def test_the_private_notes_of_a_site_are_refused() -> None:
     assert "PrivateNotes" not in ALLOWED_COLUMNS["sites"]
 
 
-@pytest.mark.parametrize("column", ["Total", "Banking", "Notes", "CustomFields", "Customer", "Status"])
+@pytest.mark.parametrize("column", ["Total", "Banking", "Notes", "CustomFields", "Status"])
 def test_fields_of_a_job_the_code_does_not_read_are_refused(column: str) -> None:
     with pytest.raises(WriteRefused):
         check_request("GET", BASE + "jobs/20417", f"ID,{column}")
@@ -207,7 +207,7 @@ def test_every_route_has_one_pattern() -> None:
 
 def test_the_list_of_jobs_may_be_read_with_its_listed_columns_only() -> None:
     check_request("GET", BASE + "jobs/", "ID,Name,Site,DateIssued,DueDate")
-    for column in ("Notes", "Total", "Customer", "Status"):
+    for column in ("Notes", "Total", "Status"):
         with pytest.raises(WriteRefused):
             check_request("GET", BASE + "jobs/", f"ID,{column}")
     with pytest.raises(WriteRefused):

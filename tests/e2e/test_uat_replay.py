@@ -24,6 +24,8 @@ from pydantic import SecretStr
 from redmen_ops.clock import SYDNEY
 from redmen_ops.crews import client_notice, field_notes, scheduling, service_report, visit_watch
 from redmen_ops.deps import Deps, set_deps
+from redmen_ops.domain.report_request_models import ReportRequest
+from redmen_ops.gateways.fixture_report_list import NoReportList
 from redmen_ops.gateways.fixture_whiteboard import NoWhiteboard
 from redmen_ops.gateways.mcp_client import ALLOWED_TOOLS, McpReader
 from redmen_ops.gateways.uat_simpro import UatForms, UatSimpro
@@ -124,6 +126,23 @@ async def the_replay() -> Replay:
             clock=clock,
             rules=load_rules(),
             whiteboard=NoWhiteboard(),
+            reports=NoReportList(),
+        )
+        # nobody is on the list in a replay: staff put this visit on it
+        deps.ledger.fill_report_list(
+            [
+                ReportRequest.model_validate(
+                    {
+                        "ID": 1,
+                        "Level": "visit",
+                        "CustomerID": 0,
+                        "VisitID": 408846,
+                        "Document": "Service report",
+                        "When": "This visit only",
+                        "AddedOn": "2024-11-20",
+                    }
+                )
+            ]
         )
         model = NoModel()
         client_notice.set_runner(model)
@@ -211,6 +230,7 @@ async def test_with_no_whiteboard_list_the_schedule_card_says_skills_were_not_ch
         clock=clock,
         rules=load_rules(),
         whiteboard=NoWhiteboard(),
+        reports=NoReportList(),
     )
     # the sprinkler test needs a skill; staff answered "Different date" on its client's reply
     result, made = await run_crew(scheduling.run, "reschedule:417526:2024-11-25", deps, "scheduling")

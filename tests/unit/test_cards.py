@@ -133,6 +133,7 @@ async def test_the_file_names_and_titles_of_every_kind() -> None:
         "service-report-48213.txt",
         "ask-why-48213.txt",
         "declined-48213.txt",
+        "test-sheet-email-48213.txt",
     ]
     assert out.cards[1]["title"].startswith('"On the way" email to approve: ')
     assert out.cards[4]["title"].startswith("Service report to approve: ")

@@ -185,7 +185,7 @@ def test_the_planted_facts_are_there(raw: dict[str, list[dict[str, Any]]]) -> No
         ("Completed", "10:22", "10:22"),
     ]
     attached = [a["Filename"] for a in raw["attachments"] if "/workOrders/66120/" in a["_href"]]
-    assert attached == ["panel-before.jpg", "panel-after.jpg"]
+    assert attached == ["panel-before.jpg", "panel-after.jpg", "test-sheet-20417.jpg"]
     form = next(f for f in raw["test_forms"] if f["job_id"] == 20417)
     assert [(i["asset_name"], i["location"], i["result"]) for i in form["items"]] == [
         ("Fire Detection and Alarm System", "Ground floor lobby", "Fail"),

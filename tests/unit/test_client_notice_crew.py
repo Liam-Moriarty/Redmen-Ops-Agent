@@ -632,6 +632,7 @@ async def test_find_waits_for_a_visit_more_than_four_weeks_away() -> None:
             clock=clock,
             rules=base.rules,
             whiteboard=base.whiteboard,
+            reports=base.reports,
         )
 
     # 48223 is on 12 Jan: 29 days away on 14 Dec (wait), 28 days away on 15 Dec (its notice is due)

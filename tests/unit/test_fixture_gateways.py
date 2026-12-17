@@ -152,8 +152,8 @@ async def test_attachments_appear_when_added() -> None:
     assert await at("09:10").list_attachments(66120) == []
     one = await at("09:30").list_attachments(66120)
     assert [a.filename for a in one] == ["panel-before.jpg"]
-    both = await at("11:00").list_attachments(66120)
-    assert [a.filename for a in both] == ["panel-before.jpg", "panel-after.jpg"]
+    all_three = await at("11:00").list_attachments(66120)
+    assert [a.filename for a in all_three] == ["panel-before.jpg", "panel-after.jpg", "test-sheet-20417.jpg"]
 
 
 async def test_leave_is_planned_ahead_but_sick_leave_is_plotted_on_the_day() -> None:
@@ -216,6 +216,7 @@ async def test_a_restart_on_a_later_day_moves_no_visit(
             factory.get_clock(),
             load_rules(),
             factory.get_whiteboard(),
+            factory.get_report_list(),
         )
 
     monkeypatch.setattr(factory, "today_in_sydney", lambda: date(2026, 12, 28))

@@ -17,6 +17,10 @@ approval_warning_days = 2   # staff are warned this many working days before the
 # Phrases looked for in the site's public notes and the job description, case-blind: a call request gives the "Call before going" card.
 call_request_phrases = ["call before", "phone before", "ring before", "call on approach", "phone on approach", "call ahead", "minutes before arrival", "minutes before attending"]
 
+# The photo of the signed test sheet is found by its file name (spaces, dashes and underscores do not matter).
+[test_sheet]
+photo_words = ["test sheet", "testsheet", "test book"]
+
 # How the Scheduling crew proposes a technician and a day (who is free, and the skills, certificates and licences on the Whiteboard list).
 [scheduling]
 technician_word = "Technician"   # an employee whose position contains this word can be proposed

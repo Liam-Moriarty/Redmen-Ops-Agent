@@ -28,6 +28,7 @@ class DraftKind(StrEnum):
     SERVICE_REPORT = "service_report"
     ASK_WHY = "ask_why"
     DECLINED = "declined"
+    TEST_SHEET = "test_sheet"
 
 
 # A visit that was already booked when Redmen Ops was connected: it gets its visit notice under this name,
@@ -37,6 +38,8 @@ BOOKED_EARLIER = "booked_earlier"
 CALL_AHEAD = "call_ahead"
 # The visit is near and the client has not approved the notice: staff are warned.
 NO_APPROVAL = "no_approval"
+# The card that shows, and lets staff change, who asks for a report at this visit's site.
+REPORT_LIST = "report_list"
 
 
 class BadJobRef(ValueError):
@@ -47,7 +50,7 @@ _FORM = re.compile(r"[0-9]{1,10}:[a-z_]{3,24}(:[0-9]{4}-[0-9]{2}-[0-9]{2})?")
 _WHAT = (
     frozenset(k.value for k in EventKind)
     | frozenset(k.value for k in DraftKind)
-    | {BOOKED_EARLIER, CALL_AHEAD, NO_APPROVAL}
+    | {BOOKED_EARLIER, CALL_AHEAD, NO_APPROVAL, REPORT_LIST}
 )
 _WITH_DAY = frozenset({EventKind.MOVED.value, DraftKind.VISIT_MOVED.value})
 

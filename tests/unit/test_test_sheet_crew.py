@@ -213,6 +213,8 @@ async def test_finished_with_no_sheet_drafts_nothing_and_brings_the_card_back() 
         result, (card,) = await press(deps, "check-48216", "finished")
         assert result.why == "The test sheet is still not on the job. No email was drafted."
         assert card["id"] == "check-48216" and len(card["actions"]) == 2
+        assert card["title"].startswith("Checked again, still no test sheet: ")
+        assert "input" not in card["actions"][0]  # the Hub greys a button out until its note is typed
     assert deps.ledger.get_visit_decision(48216) is None
     assert deps.ledger.latest_draft(48216, "test_sheet") is None
     result, (card,) = await press(deps, "check-48216", "return_visit")

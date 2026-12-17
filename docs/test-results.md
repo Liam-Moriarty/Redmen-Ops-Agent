@@ -27,7 +27,7 @@ differs from run to run, so one clean run is not proof: run the suite twice afte
 ## Signed test sheets (17 Dec 2026, branch `feat/service-report-test-sheet`)
 
 1,825 tests pass (57 live ones left out), ruff and mypy clean, kit check READY TO DEPLOY. **Not run yet:** the live break
-tests with the two new chat tools, and the walk-through in the Hub. The made-up day by tests (`tests/e2e/test_made_up_day.py`):
+tests with the two new chat tools. The made-up day by tests (`tests/e2e/test_made_up_day.py`):
 
 | Visit | Who asks | What staff get |
 |---|---|---|
@@ -36,6 +36,16 @@ tests with the two new chat tools, and the walk-through in the Hub. The made-up 
 | 48221 | The client: test sheet, every monthly test | 15:35 `test_sheet-48221`, "No email address on file" |
 | 48214, 48220 | Service report | 15:35 the written report, as before |
 | 48218, 48222 | Nobody | Notes only, no report |
+
+**Walk-through in the Hub (17 Dec, as Jane Doe, "Redmen Ops (test)", made-up records), first half passed:**
+- 10:35: the Hub offered 48213 only; 48222 completed too and got notes only. The card held the email and the photo, the photo
+  opened with a Download button, and "Draft is good" gave "Ready to send" with both files still on it.
+- 11:40: 48216 came as "Completed, but something is missing". "The visit is finished" drafted nothing and the card came back;
+  "Needs a return visit" closed it. Checked against our own records: one draft (48213), one decision (48216).
+- **Fixed on the way:** "The visit is finished" no longer asks for a note, and the returned card is titled "Checked again, still no
+  test sheet".
+- **Not tried:** everything that needs the model, because the Google sign-in had expired: the chat ("Who gets test sheets?", the
+  list card), "Needs changes", and the written reports of 48214 and 48220. Also 48221, which comes at the same time as those.
 
 ## The agentic notice flow (run on 2026-12-15)
 

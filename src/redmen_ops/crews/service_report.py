@@ -233,13 +233,13 @@ def _missing_now(deps: Deps, visit: Visit, sheet: TestSheet | None) -> list[str]
     return check_completed_visit(visit, deps.rules, sheet_found=None if sheet is None else sheet.found)
 
 
-def _post_missing(visit: Visit, missing: list[str], sheet: TestSheet | None) -> None:
+def _post_missing(visit: Visit, missing: list[str], sheet: TestSheet | None, again: bool = False) -> None:
     if sheet is None:
         missing_card(visit, missing, MISSING_NOTE)
     elif sheet.found:
         missing_card(visit, missing, NO_EMAIL_DRAFTED_NOTE)
     else:
-        missing_card(visit, missing, NO_SHEET_NOTE, ", ".join(visit.photo_names) or "None")
+        missing_card(visit, missing, NO_SHEET_NOTE, ", ".join(visit.photo_names) or "None", again)
 
 
 def _to_draft(
@@ -357,7 +357,7 @@ async def _answer_check(d: Decision, sid: int) -> CrewResult:
         sheet = await find_test_sheet(visit, deps) if SHEET in waiting else None
         if sheet is not None and not sheet.found:
             # with no test sheet there is nothing to send, so the visit stays undecided and the card returns
-            _post_missing(visit, _missing_now(deps, visit, sheet), sheet)
+            _post_missing(visit, _missing_now(deps, visit, sheet), sheet, again=True)
             return CrewResult(
                 "needs_a_person", "The test sheet is still not on the job. No email was drafted."
             )

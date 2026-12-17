@@ -35,7 +35,7 @@ REVIEW_ACTIONS: list[dict[str, str]] = [
     {"decision": "not_needed", "label": "Not needed", "input": "note"},
 ]
 MISSING_ACTIONS: list[dict[str, str]] = [
-    {"decision": "finished", "label": "The visit is finished", "input": "note"},
+    {"decision": "finished", "label": "The visit is finished"},  # no note: the Hub would insist on one
     {"decision": "return_visit", "label": "Needs a return visit", "input": "note"},
 ]
 
@@ -186,13 +186,17 @@ def draft_card(
     )
 
 
-def missing_card(visit: Visit, missing: list[str], note: str = MISSING_NOTE, photos: str = "") -> None:
-    """`photos` names the photos that are on the job, shown when the test sheet is not one of them."""
+def missing_card(
+    visit: Visit, missing: list[str], note: str = MISSING_NOTE, photos: str = "", again: bool = False
+) -> None:
+    """`photos` names the photos that are on the job, shown when the test sheet is not one of them. `again`:
+    staff said the visit is finished and the job was looked at once more."""
+    heading = "Checked again, still no test sheet" if again else "Completed, but something is missing"
     sid = visit.schedule.id
     facts = [*visit_facts(visit, _rules()), *(_fact("Missing", m, "warn") for m in missing)]
     facts.append(_fact("Photos on the job", photos))
     _post(
-        title=f"Completed, but something is missing: {visit.site_name}, {short_day(visit.visit_day)}",
+        title=f"{heading}: {visit.site_name}, {short_day(visit.visit_day)}",
         card_id=f"check-{sid}",
         job=str(visit.job.id),  # the Hub shows this as "Job ...": the Simpro job, not the visit
         facts=facts,

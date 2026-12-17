@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from spec_examples import is_, spec_example
 
 import redmen_ops
-from redmen_ops.domain import forms_models, simpro_models, whiteboard_models
+from redmen_ops.domain import forms_models, report_request_models, simpro_models, whiteboard_models
 from redmen_ops.fixtures import load_fixture_set
 
 FIXTURES = Path(redmen_ops.__file__).parent / "fixtures"
@@ -29,6 +29,7 @@ MODELS: dict[str, type[BaseModel]] = {
     "schedule_logs": simpro_models.ScheduleLog,
     "test_forms": forms_models.TestForm,
     "qualifications": whiteboard_models.Qualifications,
+    "report_requests": report_request_models.ReportRequest,
 }
 # Kept as Simpro has them, but read by no code (no model): checked against the spec's own keys only.
 UNREAD = {"customers"}
@@ -237,3 +238,19 @@ def test_the_new_records_load() -> None:
     assert "call the site contact" in jobs[20418]["Description"]
     # the Scheduling crew's made-up work: three jobs with no technician
     assert all(jobs[i]["Technicians"] == [] for i in (20426, 20427, 20428))
+
+
+def test_the_report_requests_point_at_records_that_exist() -> None:
+    sets = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in FIXTURES.rglob("*.json")}
+    customers = {c["ID"] for c in sets["customers"]}
+    owner = {s["ID"]: {c["ID"] for c in s["Customers"]} for s in sets["sites"]}
+    visits = {s["ID"] for s in sets["schedules"]}
+    levels = {"client": (False, False), "site": (True, False), "visit": (True, True)}
+    for row in sets["report_requests"]:
+        assert row["CustomerID"] in customers
+        assert (row["SiteID"] is not None, row["VisitID"] is not None) == levels[row["Level"]], row["ID"]
+        assert row["SiteID"] is None or row["CustomerID"] in owner[row["SiteID"]]
+        assert row["VisitID"] is None or row["VisitID"] in visits
+    assert {row["Level"] for row in sets["report_requests"]} == set(levels)
+    asked = {row["CustomerID"] for row in sets["report_requests"]}
+    assert customers - asked  # most clients ask for nothing

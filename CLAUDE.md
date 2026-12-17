@@ -520,7 +520,7 @@ Chart: `flownote-osa-site-visit-notice-flowchart.pdf`, prompt `docs/flownote-pro
   client's request.
 - **Approved by Brett (told by Fernando, 14 Dec 2026):** `osa-site-visit-notice-flowchart.pdf` (version 2, 22 steps) is the
   approved chart of today's OSA process. Our proposal on top of it: `osa-site-visit-notice-agentic-flowchart.pdf` (source
-  `docs/osa-site-visit-notice-agentic-flowchart.html`, FlowNote prompt `docs/flownote-prompt-site-notice-agentic.md`).
+  `docs/osa-site-visit-notice-agentic-flowchart.html`, FlowNote prompt `docs/flownote-prompt-site-notice-agentic.md`), updated on 17 Dec 2026 to what was built (39 steps: urgent jobs, no email on file, the pasted reply, the "No approval yet" card; tools and gear marked "Not Checked Yet").
 - **The call before the visit:** only when the job notes carry a special instruction, and the technician calls, not the OSA.
 - **This conflicts with design decision 6** (the visit goes ahead with no approval) and with decision 9 (notice timing). Those
   are decisions for our proposal; whether they change is Fernando's call. Not decided yet.

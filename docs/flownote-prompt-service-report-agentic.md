@@ -1,4 +1,4 @@
-# FlowNote prompt: Site Visit Service Report with Redmen Ops (proposed agentic workflow, 15 Dec 2026)
+# FlowNote prompt: Site Visit Service Report with Redmen Ops (proposed agentic workflow, version 2, 17 Dec 2026)
 
 Our proposal on top of the site visit service report chart of today's process (`osa-service-report-flowchart.pdf`, prompt
 `flownote-prompt-service-report-osa.md`). It follows that chart step by step and shows, for each step, what Redmen Ops
@@ -9,14 +9,17 @@ Our proposal on top of the site visit service report chart of today's process (`
 Based on: design decision 3 (a visit marked Completed is checked before a report is drafted, approved 2 Dec), decision 4
 (a DARN passes to COPS), the list of sites that ask for the test sheet kept by Redmen Ops (decided 7 Dec), the Phase 1
 email rule (agents draft, staff send) and the Simpro read-only rule.
+Version 2 follows the team lead's review of today's chart (17 Dec): tests are monthly, 6 months and annual, and the test sheet
+signed by the technician goes to the client in an ordinary email, so the crew drafts the email and not the test sheet.
 
 To confirm before this chart is final:
 - Who approves and sends the test sheet (step 24 says "Staff" because the role is not known on today's chart either).
-- What the drafted test sheet looks like: there is no blank AS 1851 test sheet, so it follows what staff prepare by hand.
+- Where the crew gets the signed test sheet when it is not a photo on the job (the team lead also named GoFormz).
 - How a failed test is handled on the day, and whether the test sheet waits for anything from the DARN.
 - How long the crew waits for a late work note, photo or signature before it tells staff what is missing (edge case 4).
 - Whether a return visit (step 22) gets a notice of its own.
-- Not built yet: the test sheet list (step 15), and reading photos (Simpro UAT's server offers no attachments) and Redadair Forms.
+- Not built yet: the test sheet list (step 15), attaching the signed test sheet to an email (step 23; the crew built in
+  Phase 1 drafts the test sheet itself), and reading photos (Simpro UAT's server offers no attachments) and Redadair Forms.
 - Our choice: the "visit really finished" check (step 17) runs only for sites on the list, not for every visit.
 
 Paste everything below the line into FlowNote.
@@ -39,13 +42,13 @@ Steps (number them exactly like this):
    - NOTE 03: The crew watches the job in Simpro and reads the new status. The job board shows the visit as on site, and staff see it on the visit's progress card in the Redmen Ops chat.
 4. Technician: Carries Out the Work on Site
    - NOTE 04: The test, the service or the repair the job was booked for. The work on site stays with the technician.
-5. Decision: Is This a Monthly Test Job?
-   - NOTE 05: For example the AS 1851 monthly test of the fire detection or sprinkler system.
+5. Decision: Is This a Test Job? (Monthly, 6 Months or Annual)
+   - NOTE 05: A monthly, 6-month or annual test, for example the AS 1851 test of the fire detection or sprinkler system.
    - Yes: go to 6. No: go to 8.
 6. Technician: Fills In the Test Book on Site
    - NOTE 06: The test book stays on site.
 7. Technician: Photographs the Test Sheet and Attaches It to the Job in Simpro
-   - NOTE 07: The photo on the job is the office's copy of the test sheet. Then go to 8.
+   - NOTE 07: The technician fills in and signs the test sheet. The photo on the job is the office's copy of it. Then go to 8.
 8. Technician: Writes the Work Note with Photos
    - NOTE 08: What was done, what was fixed and anything left to do, with photos.
 9. Decision: Were Any Defects Found?
@@ -62,14 +65,14 @@ Steps (number them exactly like this):
 14. Field Notes Crew: Collects the Work Note, Photos, Test Sheet Photo and Signatures
     - NOTE 14: The crew gathers the work note, the photos, the photo of the test sheet and both signatures as they appear in Simpro, and shows them to staff on the visit's progress card. It uses the work note only, never the private notes. Once Redadair Forms can be read, it also reads the technician's form there. It only reads; it never changes anything in Simpro.
 15. Decision: Is the Site on the Redmen Ops Test Sheet List?
-    - NOTE 15: Only some sites ask for the monthly test sheet, for example aged care facilities (about 20 sites a month, a partial figure, a benchmark only). Redmen Ops keeps the list of these sites, and staff add or remove a site by asking Redmen Ops. Nothing is added to Simpro.
+    - NOTE 15: Only some sites ask for the test sheet, for example aged care facilities (about 20 sites a month for the monthly tests, a partial figure, a benchmark only). Redmen Ops keeps the list of these sites, and staff add or remove a site by asking Redmen Ops. Nothing is added to Simpro. A visit that was not a test has no test sheet to send, so it goes to 16.
     - Yes: go to 17. No: go to 16.
 16. END: No Report Sent to the Client
     - NOTE 16: The client receives the invoice from another department, as today.
 17. Service Report Crew: Checks the Visit Was Really Finished
     - NOTE 17: Before anything is drafted, the crew checks that the visit was really finished.
-18. Decision: Is Everything There for the Test Sheet?
-    - NOTE 18: Everything there means: an "Onsite" status, a work note with content, both signatures, and the photo of the test sheet when it is a monthly test. The technician must not be plotted "off sick" in Simpro that day.
+18. Decision: Is Everything There to Send the Test Sheet?
+    - NOTE 18: Everything there means: an "Onsite" status, a work note with content, both signatures, and the photo of the test sheet signed by the technician. The technician must not be plotted "off sick" in Simpro that day.
     - Yes: go to 23. No: go to 19.
 19. Service Report Crew: Tells Staff What Is Missing on a Hub Card
     - NOTE 19: The card says exactly what is missing and shows what is there. The crew never fills a gap itself.
@@ -79,11 +82,11 @@ Steps (number them exactly like this):
     - NOTE 21: Yes: the technician added what was missing, and the crew checks the visit again (step 17).
     - Yes (missing item added): go back to 17. No: go to 22.
 22. END: Return Visit Needed
-    - NOTE 22: Staff book a return visit in Simpro. No test sheet is drafted for this visit.
-23. Service Report Crew: Drafts the Test Sheet and Shows It to Staff on a Hub Card
-    - NOTE 23: The draft is a checklist of what was done on the visit, built from the work note and the photo of the test sheet, with the signatures and anything still to do. There is no blank AS 1851 test sheet, so it follows what staff prepare by hand today. The card points out any failed test or DARN, so the test sheet and the defect process agree.
-24. Staff (Human in the Loop): Check the Draft and Send the Test Sheet to the Client
-    - NOTE 24: Staff read the draft, change it if needed, and send it to the client by email. The crew never sends it. The invoice still comes from another department.
+    - NOTE 22: Staff book a return visit in Simpro. No email is drafted for this visit.
+23. Service Report Crew: Drafts an Email with the Signed Test Sheet Attached, on a Hub Card
+    - NOTE 23: The crew writes only the email. The test sheet is the technician's own, signed by the technician; the crew attaches it as it is and never fills in or changes it. There is no template: it is an ordinary email. The card points out any failed test or DARN, so staff know before they send.
+24. Staff (Human in the Loop): Check the Email and Send It to the Client
+    - NOTE 24: Staff read the email and the attached test sheet, change the email if needed, and send it to the client. The crew never sends it. The invoice still comes from another department.
 25. END: Client Receives the Test Sheet
     - NOTE 25: The visit is closed for the service report. The job board shows the test sheet as sent once staff mark it sent.
 

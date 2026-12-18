@@ -70,6 +70,12 @@ class Rules:
     job_kinds: dict[str, JobKind]
     notice: NoticeRules
     scheduling: SchedulingRules
+    sheet_photo_words: tuple[str, ...]
+
+    def is_sheet_photo(self, filename: str) -> bool:
+        """True when the file name says the photo is the test sheet (or the page of the test book)."""
+        name = " ".join(re.split(r"[\s_.-]+", filename.lower()))
+        return any(_keyword_pattern(word).search(name) for word in self.sheet_photo_words)
 
     def _matching_kinds(self, job: Job) -> list[str]:
         text = " ".join([job.name, *(tag.name for tag in job.tags)]).lower()
@@ -131,6 +137,7 @@ def load_rules() -> Rules:
         job_kinds=kinds,
         notice=_notice_rules(data["notice"]),
         scheduling=_scheduling_rules(data["scheduling"]),
+        sheet_photo_words=_phrases(data["test_sheet"]["photo_words"]),
     )
 
 

@@ -17,8 +17,9 @@ from types import TracebackType
 from typing import Any, Literal
 
 from redmen_ops.domain.forms_models import TestForm
+from redmen_ops.domain.report_request_models import ReportRequest
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 _KIND = re.compile(r"^[a-z_]{3,24}$")
 _STATUSES = ("waiting", "good", "not_needed")
 _DECISIONS = ("finished", "return_visit")
@@ -113,6 +114,24 @@ CREATE TABLE IF NOT EXISTS visit_decisions (
     decided_by TEXT NOT NULL,
     decided_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS report_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level TEXT NOT NULL,
+    customer_id INTEGER NOT NULL,
+    site_id INTEGER,
+    visit_id INTEGER,
+    client_group TEXT NOT NULL DEFAULT '',
+    document TEXT NOT NULL,
+    how_often TEXT NOT NULL,
+    added_on TEXT NOT NULL,
+    added_by TEXT NOT NULL,
+    removed_at TEXT,
+    removed_by TEXT
+);
+CREATE TABLE IF NOT EXISTS report_list_filled (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    filled_at TEXT NOT NULL
+);
 """
 
 
@@ -183,6 +202,25 @@ _INSERT_DRAFT = (
     "INSERT INTO drafts (schedule_id, kind, text, passed, problems, status, created_at, round, day)"
     " VALUES (?, ?, ?, ?, ?, 'waiting', ?, ?, ?)"
 )
+
+_INSERT_REQUEST = (
+    "INSERT INTO report_requests (level, customer_id, site_id, visit_id, client_group, document, how_often,"
+    " added_on, added_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+)
+
+
+def _request_row(entry: ReportRequest, by: str) -> tuple[Any, ...]:
+    return (
+        entry.level,
+        entry.customer_id,
+        entry.site_id,
+        entry.visit_id,
+        entry.group,
+        entry.document,
+        entry.when,
+        entry.added_on.isoformat(),
+        by,
+    )
 
 
 class Ledger:
@@ -592,3 +630,63 @@ class Ledger:
     def get_approval(self, schedule_id: int) -> Approval | None:
         row = self._one("SELECT state FROM approvals WHERE schedule_id = ?", (schedule_id,))
         return row[0] if row else None
+
+    # who asks for a report ------------------------------------------------------------------------------
+
+    def report_list_filled(self) -> bool:
+        return self._one("SELECT 1 FROM report_list_filled") is not None
+
+    def fill_report_list(self, entries: list[ReportRequest]) -> None:
+        """Put the starting list in, once. A later call changes nothing, so what staff removed stays out."""
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = self._conn.execute(
+                    "INSERT OR IGNORE INTO report_list_filled (id, filled_at) VALUES (1, ?)", (_now(),)
+                )
+                if cursor.rowcount == 1:
+                    for entry in entries:
+                        self._conn.execute(_INSERT_REQUEST, _request_row(entry, "the starting list"))
+                self._conn.execute("COMMIT")
+            except BaseException:
+                self._conn.execute("ROLLBACK")
+                raise
+
+    def report_list(self) -> list[ReportRequest]:
+        """Every entry that stands, oldest first."""
+        rows = self._all(
+            "SELECT id, level, customer_id, site_id, visit_id, client_group, document, how_often, added_on"
+            " FROM report_requests WHERE removed_at IS NULL ORDER BY id"
+        )
+        names = ("ID", "Level", "CustomerID", "SiteID", "VisitID", "Group", "Document", "When", "AddedOn")
+        return [ReportRequest.model_validate(dict(zip(names, row, strict=True))) for row in rows]
+
+    def add_report_request(self, entry: ReportRequest, by: str) -> int | None:
+        """Add an entry (its own id is not used); None when the same entry already stands."""
+        _check_by(by)
+        with self._lock:
+            same = self._conn.execute(
+                "SELECT 1 FROM report_requests WHERE removed_at IS NULL AND level = ? AND customer_id = ?"
+                " AND site_id IS ? AND visit_id IS ? AND document = ? AND how_often = ?",
+                (
+                    entry.level,
+                    entry.customer_id,
+                    entry.site_id,
+                    entry.visit_id,
+                    entry.document,
+                    entry.when,
+                ),
+            ).fetchone()
+            if same is not None:
+                return None
+            cursor = self._conn.execute(_INSERT_REQUEST, _request_row(entry, by))
+            return cursor.lastrowid
+
+    def remove_report_request(self, entry_id: int, by: str) -> bool:
+        """Take an entry off the list. The row is kept, with who removed it. False when it is not there."""
+        _check_by(by)
+        changed, _ = self._run(
+            "UPDATE report_requests SET removed_at = ?, removed_by = ? WHERE id = ? AND removed_at IS NULL",
+            (_now(), by, entry_id),
+        )
+        return changed == 1

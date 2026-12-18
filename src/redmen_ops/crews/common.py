@@ -30,6 +30,7 @@ NO_EMAIL_CHECK = {"label": "Check", "value": NO_EMAIL_WARNING, "tone": "warn"}
 
 LoadVisit = Callable[[Deps, int], Awaitable[Visit | None]]
 AfterGood = Callable[[Deps, Visit, Draft], None]
+Pictures = Sequence[tuple[str, bytes]]
 NextText = str | Callable[[Deps, Visit], str]
 
 
@@ -97,6 +98,7 @@ def post_revision(
     outcome: ReviewOutcome,
     extra_facts: Sequence[dict[str, Any]],
     round_: int = 1,
+    pictures: Pictures = (),
 ) -> CrewResult:
     """Save the reviewed text as a new waiting draft of the same notice round, and post it under the same
     card id. A visit notice keeps the day it names (the visit's day, as the review's facts give it)."""
@@ -110,7 +112,8 @@ def post_revision(
         if applied
         else {"label": "Staff note", "value": "Could not be applied within the rules", "tone": "warn"}
     )
-    draft_card(visit, kind, outcome.text, outcome.passed, outcome.problems, [*extra_facts, note_fact])
+    facts = [*extra_facts, note_fact]
+    draft_card(visit, kind, outcome.text, outcome.passed, outcome.problems, facts, pictures)
     if applied:
         return CrewResult("needs_a_person", "The draft was changed. Please check it again.")
     return CrewResult(
@@ -128,6 +131,7 @@ async def revise_draft(
     plan: Plan,
     runner: AdkRunner,
     log: logging.Logger,
+    pictures: Callable[[], Pictures] = tuple,
 ) -> CrewResult:
     """Staff pressed "Needs changes": run the review with their note and post the new draft."""
     note = raw_note(d)
@@ -153,7 +157,7 @@ async def revise_draft(
         )
     if revision.hold:
         outcome = replace(outcome, passed=False)
-    return post_revision(deps, visit, kind, outcome, revision.extra_facts, draft.round)
+    return post_revision(deps, visit, kind, outcome, revision.extra_facts, draft.round, pictures())
 
 
 async def answer_draft(
@@ -169,11 +173,13 @@ async def answer_draft(
     label: str,
     after_good: AfterGood | None = None,
     after_not_needed: AfterGood | None = None,
+    pictures: Callable[[], Pictures] = tuple,
 ) -> CrewResult:
     """Staff answer a draft card: good, needs changes, not needed. Only a waiting draft can be answered.
 
     `next_text` may depend on the visit. `after_good` runs once the draft is marked good and the visit is
-    known; `after_not_needed` once it is closed as not needed and the visit is known."""
+    known; `after_not_needed` once it is closed as not needed and the visit is known. `pictures` gives the
+    files that stay on the card beside the text; it is asked after `load_visit`."""
     visit: Visit | None = None
     try:
         deps = get_deps()
@@ -190,7 +196,7 @@ async def answer_draft(
             deps.ledger.set_draft_status(draft.id, "good", who)
             if visit is not None:
                 text = next_text if isinstance(next_text, str) else next_text(deps, visit)
-                closed_card(visit, kind, "Ready to send", "Next", text, draft.text)
+                closed_card(visit, kind, "Ready to send", "Next", text, draft.text, pictures())
                 if after_good is not None:
                     after_good(deps, visit, draft)
             return CrewResult("done", "Marked as good. Staff send it by hand.")
@@ -201,7 +207,9 @@ async def answer_draft(
                 if after_not_needed is not None:
                     after_not_needed(deps, visit, draft)
             return CrewResult("done", "Closed as not needed.")
-        return await revise_draft(d, deps, draft, kind, visit, plan=plan, runner=runner.current, log=log)
+        return await revise_draft(
+            d, deps, draft, kind, visit, plan=plan, runner=runner.current, log=log, pictures=pictures
+        )
     except Exception as error:
         log_failure(log, label, error)
         tell_staff_it_failed(visit, f"{sid}:{kind.value}", log)

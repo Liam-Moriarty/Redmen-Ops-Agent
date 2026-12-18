@@ -111,7 +111,7 @@ def _technician_and_days(text: str, facts: Facts) -> list[str]:
         problems.append("The technician's name is missing.")
     if kind == "visit_moved":
         needed = [("old day", facts.get("old_day", "")), ("new day", facts.get("new_day", ""))]
-    elif kind in ("visit_notice", "ask_why", "declined"):
+    elif kind in ("visit_notice", "ask_why", "declined", "test_sheet"):
         needed = [("visit day", facts.get("visit_day", ""))]
         if kind == "declined":
             needed.append(("job number", facts.get("job_number", "")))

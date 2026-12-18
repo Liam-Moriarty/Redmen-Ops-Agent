@@ -55,6 +55,7 @@ ALLOWED_COLUMNS: dict[str, frozenset[str]] = {
         {
             "ID",
             "Name",
+            "Customer",  # only its number is kept: who asks for reports is listed by client number
             "CustomerContact",
             "Site",
             "SiteContact",

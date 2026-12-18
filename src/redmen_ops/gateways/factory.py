@@ -19,12 +19,15 @@ from pathlib import Path
 
 from redmen_ops.clock import SYDNEY, Clock, OffsetClock
 from redmen_ops.gateways.fixture_forms import FixtureForms
+from redmen_ops.gateways.fixture_report_list import FixtureReportList, NoReportList
 from redmen_ops.gateways.fixture_simpro import HANDED_OVER_FILE, FixtureSimpro
 from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard, NoWhiteboard
 from redmen_ops.gateways.mcp_client import McpReader
-from redmen_ops.gateways.ports import FormsReader, QualificationsReader, SimproReader
+from redmen_ops.gateways.ports import FormsReader, QualificationsReader, ReportListReader, SimproReader
 from redmen_ops.gateways.uat_simpro import UatForms, UatSimpro
 from redmen_ops.settings import Settings, SettingsError, get_settings
+
+Gateways = tuple[SimproReader, FormsReader, QualificationsReader, ReportListReader, Clock]
 
 ANCHOR_FILE = "fixture-anchor.txt"
 DAY_STARTS = time(7, 0)
@@ -96,7 +99,7 @@ def check_source(directory: Path, source: str) -> None:
         (directory / SOURCE_FILE).write_text(f"{source}\n", encoding="utf-8")
 
 
-def _build_uat(settings: Settings) -> tuple[SimproReader, FormsReader, QualificationsReader, Clock]:
+def _build_uat(settings: Settings) -> Gateways:
     replay_day = settings.replay_day
     if replay_day is None:  # the settings refuse this already; kept so the type is narrowed
         raise SettingsError("REDMEN_OPS_REPLAY_DAY must be a date such as 2024-11-20")
@@ -106,12 +109,13 @@ def _build_uat(settings: Settings) -> tuple[SimproReader, FormsReader, Qualifica
         UatSimpro(mcp, clock, replay_day, settings.uat_max_visits),
         UatForms(),
         NoWhiteboard(),
+        NoReportList(),
         clock,
     )
 
 
 @lru_cache(maxsize=1)
-def _build() -> tuple[SimproReader, FormsReader, QualificationsReader, Clock]:
+def _build() -> Gateways:
     settings = get_settings()
     check_source(settings.ledger_path.parent, source_marker(settings))
     if settings.data_source == "simpro_uat":
@@ -127,6 +131,7 @@ def _build() -> tuple[SimproReader, FormsReader, QualificationsReader, Clock]:
         ),
         FixtureForms(settings.fixture_dir, anchor=anchor),
         FixtureWhiteboard(settings.fixture_dir, anchor=anchor),
+        FixtureReportList(settings.fixture_dir, anchor=anchor),
         clock,
     )
 
@@ -143,8 +148,12 @@ def get_whiteboard() -> QualificationsReader:
     return _build()[2]
 
 
-def get_clock() -> Clock:
+def get_report_list() -> ReportListReader:
     return _build()[3]
+
+
+def get_clock() -> Clock:
+    return _build()[4]
 
 
 def reset_gateways() -> None:

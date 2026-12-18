@@ -250,6 +250,16 @@ More known limits, from the build ledger's deferred findings, grouped:
 - After `Completed`, if the model is down when staff say "finished", staff press "The visit is finished" again (or ask
   the Captain for the report) once the model is back; nothing retries by itself.
 
+**The test sheet photo and the list of who asks for reports (17 Dec 2026)**
+
+- A photo of a test sheet is a picture, so it cannot be redacted: whatever is written on the paper reaches the staff who see
+  the card. Only a photo named as the test sheet is carried. It is never saved, logged or shown to a model, and its content
+  must match its type. Staff see it before anything goes to a client.
+- Nobody in Redmen Ops can tell whether the sheet is signed: every card asks staff to check.
+- One more field of a job may be read, `Customer`; only its number is kept, never the name.
+- The list changes only through a button on a card, with the name of who pressed it. A choice the card does not offer, and an
+  entry that is not about that visit, are refused. The list is our own record; nothing is written to Simpro.
+
 **The read-only transport**
 - `orderby` values are not checked against the allowed columns.
 - A single attachment-file route is allowed.

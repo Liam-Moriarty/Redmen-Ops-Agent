@@ -2,5 +2,7 @@
   {"ID": 1, "Level": "client", "CustomerID": 520, "SiteID": null, "VisitID": null, "Group": "Aged care", "Document": "Test sheet", "When": "Every monthly test", "AddedOn": "2026-12-02"},
   {"ID": 2, "Level": "client", "CustomerID": 525, "SiteID": null, "VisitID": null, "Group": "Strata", "Document": "Test sheet", "When": "Every monthly test", "AddedOn": "2026-12-02"},
   {"ID": 3, "Level": "site", "CustomerID": 524, "SiteID": 3397, "VisitID": null, "Group": "", "Document": "Service report", "When": "Every visit", "AddedOn": "2026-12-09"},
-  {"ID": 4, "Level": "visit", "CustomerID": 519, "SiteID": 3392, "VisitID": 48214, "Group": "", "Document": "Service report", "When": "This visit only", "AddedOn": "2026-12-28"}
+  {"ID": 4, "Level": "visit", "CustomerID": 519, "SiteID": 3392, "VisitID": 48214, "Group": "", "Document": "Service report", "When": "This visit only", "AddedOn": "2026-12-28"},
+  {"ID": 5, "Level": "site", "CustomerID": 518, "SiteID": 3391, "VisitID": null, "Group": "", "Document": "Test sheet", "When": "Every test", "AddedOn": "2026-12-09"},
+  {"ID": 6, "Level": "site", "CustomerID": 521, "SiteID": 3394, "VisitID": null, "Group": "", "Document": "Test sheet", "When": "Every monthly test", "AddedOn": "2026-12-16"}
 ]

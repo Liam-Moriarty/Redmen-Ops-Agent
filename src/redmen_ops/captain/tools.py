@@ -1,6 +1,6 @@
-"""What the Captain may look at and do: eight tools, none of which can change anything.
+"""What the Captain may look at and do: ten tools, none of which can change anything.
 
-Six read; two ask the Hub to start a crew, and a crew only drafts or shows a card. Every result is a small
+Seven read; three ask the Hub to start a crew, and a crew only drafts or shows a card. Every result is a small
 plain dict with no email address and no phone number, and lists stop at 20 rows. The number staff see as
 "visit" is the visit's number in Simpro. Nothing here takes who is asking from the person: there is no such
 parameter.
@@ -17,7 +17,7 @@ from redadair_hub_agent import request_crew
 
 from redmen_ops.clock import SYDNEY, hhmm
 from redmen_ops.deps import Deps, get_deps
-from redmen_ops.domain.job_ref import DraftKind, EventKind, JobRef
+from redmen_ops.domain.job_ref import REPORT_LIST, DraftKind, EventKind, JobRef
 from redmen_ops.domain.simpro_models import MobileStatusLog, Schedule
 from redmen_ops.domain.visit import Visit
 from redmen_ops.drafting.notice_templates import format_day
@@ -26,6 +26,7 @@ from redmen_ops.guardrails.untrusted import wrap
 from redmen_ops.watch.assemble import assemble_visit
 from redmen_ops.watch.events import STEP_NAMES, is_real_technician, stops_of
 from redmen_ops.watch.jobs import STATE_WORDS, JobLine, JobState, in_board_order, job_line, job_lines
+from redmen_ops.watch.report_list import named_report_list
 
 MAX_ROWS = 20
 NOTE_MAX_CHARS = 600
@@ -35,7 +36,7 @@ NO_VISIT = "I can't find that visit."
 NO_TECHNICIAN = "I can't find a technician by that name on that day."
 CREW_ERROR = (
     'I can only ask for a visit notice, an "on the way" email, a "no longer on the way" email, '
-    "a service report or the notes from site, for a visit I can see."
+    "a test sheet email, a service report or the notes from site, for a visit I can see."
 )
 CREW_BUSY = "I can't ask a crew just now."
 NO_REAL_TECHNICIAN = "That visit has no technician booked yet, so there is no visit notice to draft."
@@ -49,6 +50,7 @@ JOB_STATUS_ERROR = (
 _BOOKED_GROUP = frozenset({JobState.BOOKED, JobState.WAITING_FOR_CLIENT, JobState.APPROVED})
 NO_JOB = "I can't find that job."
 CARD_ERROR = "I can show the job board, the jobs waiting for a technician, or one job I can see."
+LIST_CARD_ASKED = "The card will appear in a moment. The list changes only when staff press a button on it."
 CARD_ASKED = "The card will appear in a moment."
 
 _ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -59,6 +61,7 @@ _DRAFT_WORDS = {
     DraftKind.NO_LONGER_ON_THE_WAY.value: '"No longer on the way" email',
     DraftKind.VISIT_MOVED.value: '"Visit moved" email',
     DraftKind.SERVICE_REPORT.value: "Service report",
+    DraftKind.TEST_SHEET.value: "Test sheet email",
 }
 # crew key -> what may be asked of it -> why, in one plain sentence for the crew's record
 _CREW_ASKS: dict[str, dict[str, str]] = {
@@ -67,7 +70,10 @@ _CREW_ASKS: dict[str, dict[str, str]] = {
         DraftKind.ON_THE_WAY.value: 'Staff asked for an "on the way" email for this visit.',
         DraftKind.NO_LONGER_ON_THE_WAY.value: 'Staff asked for a "no longer on the way" email here.',
     },
-    "service-report": {DraftKind.SERVICE_REPORT.value: "Staff asked for a service report for this visit."},
+    "service-report": {
+        DraftKind.SERVICE_REPORT.value: "Staff asked for a service report for this visit.",
+        DraftKind.TEST_SHEET.value: "Staff asked for the test sheet email for this visit.",
+    },
     "field-notes": {"field_notes": "Staff asked for the notes from site for this visit."},
 }
 
@@ -266,7 +272,8 @@ async def ask_crew(crew: str, visit_number: int, what: str) -> dict[str, Any]:
         crew: "client-notice", "service-report" or "field-notes".
         visit_number: the number of the visit.
         what: for client-notice "visit_notice", "on_the_way" or "no_longer_on_the_way";
-            for service-report "service_report"; for field-notes "field_notes".
+            for service-report "test_sheet" (the email with the technician's signed test sheet) or
+            "service_report"; for field-notes "field_notes".
     """
     asks = _CREW_ASKS.get(crew) if isinstance(crew, str) else None
     if (
@@ -378,6 +385,48 @@ async def show_jobs_card(what: str = "job_board", job_number: int = 0) -> dict[s
     return {"asked": True, "note": CARD_ASKED}
 
 
+async def who_gets_reports() -> dict[str, Any]:
+    """List who asks for a test sheet or a service report after a visit: clients, sites and single visits.
+
+    Takes no arguments. A whole client is named by its sites.
+    """
+    rows = [
+        {
+            "who": {"client": "The whole client", "site": "One site", "visit": f"Visit {entry.visit_id}"}[
+                entry.level
+            ],
+            "site": name,
+            "asks_for": entry.document,
+            "how_often": entry.when,
+        }
+        for entry, name in await named_report_list(get_deps())
+    ]
+    return _list_result("who_gets_reports", rows[:MAX_ROWS], len(rows) > MAX_ROWS)
+
+
+async def show_report_list_card(visit_number: int) -> dict[str, Any]:
+    """Put up the card where staff add or remove who asks for a test sheet or a service report at a site.
+
+    You cannot change the list yourself: staff press the buttons on the card.
+
+    Args:
+        visit_number: the number of any visit at that site.
+    """
+    if isinstance(visit_number, bool) or not isinstance(visit_number, int):
+        return {"error": NO_VISIT}
+    if await assemble_visit(visit_number, get_deps()) is None:
+        return {"error": NO_VISIT}
+    try:
+        request_crew(
+            "service-report",
+            str(JobRef(visit_number, REPORT_LIST)),
+            why="Staff asked to see or change who asks for reports at this site.",
+        )
+    except RuntimeError:
+        return {"error": CREW_BUSY}
+    return {"asked": True, "visit": visit_number, "note": LIST_CARD_ASKED}
+
+
 READ_TOOLS: tuple[Callable[..., Any], ...] = (
     list_visits,
     get_visit,
@@ -387,5 +436,7 @@ READ_TOOLS: tuple[Callable[..., Any], ...] = (
     list_jobs,
     get_job,
     show_jobs_card,
+    who_gets_reports,
+    show_report_list_card,
 )
 ALLOWED_TOOL_NAMES = frozenset(f.__name__ for f in READ_TOOLS)

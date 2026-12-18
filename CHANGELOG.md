@@ -4,6 +4,14 @@ All notable changes to this project are recorded here, following [Keep a Changel
 
 ## [Unreleased]
 
+### Added (17 Dec 2026): signed test sheets
+- **Only who asks gets a report.** A list of clients, sites and single visits says who gets a test sheet or a service report,
+  and how often (monthly, 6-month, annual or every test). Other completed visits get no draft.
+- **The test sheet email.** The Service report crew drafts a short email with the photo of the test sheet the technician signed.
+  It never fills in, changes or reads the sheet. With no sheet on the job, staff are told and nothing is drafted.
+- **The list in the chat:** "Who gets test sheets?", and a card where staff add or remove a client, a site or a visit.
+- The written service report stays, for who asks for one.
+
 ### Fixed (16 Dec 2026): after the live break tests
 - The chat and the job board no longer show a technician as on the way after they left for another job: "No longer on the
   way 08:55", the same rule as the progress card. The job then counts as booked, not under way.

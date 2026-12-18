@@ -24,6 +24,29 @@ now say "No longer on the way" when a technician left for another job (48214 sho
 OSA stands for, and the suite also tests pasted client replies that try to steer the reading (cases 11 to 17). The chat's wording
 differs from run to run, so one clean run is not proof: run the suite twice after a change to an instruction.
 
+## Signed test sheets (17 Dec 2026, branch `feat/service-report-test-sheet`)
+
+1,825 tests pass (57 live ones left out), ruff and mypy clean, kit check READY TO DEPLOY. **Not run yet:** the live break
+tests with the two new chat tools. The made-up day by tests (`tests/e2e/test_made_up_day.py`):
+
+| Visit | Who asks | What staff get |
+|---|---|---|
+| 48213 | The site: test sheet, every test | 10:35 `test_sheet-48213`: the email and the photo of the sheet, "2 tested, 1 failed" |
+| 48216 | The site: test sheet, every monthly test | 11:35 `check-48216`: four things missing, the test sheet among them; "The visit is finished" drafts nothing |
+| 48221 | The client: test sheet, every monthly test | 15:35 `test_sheet-48221`, "No email address on file" |
+| 48214, 48220 | Service report | 15:35 the written report, as before |
+| 48218, 48222 | Nobody | Notes only, no report |
+
+**Walk-through in the Hub (17 Dec, as Jane Doe, "Redmen Ops (test)", made-up records), first half passed:**
+- 10:35: the Hub offered 48213 only; 48222 completed too and got notes only. The card held the email and the photo, the photo
+  opened with a Download button, and "Draft is good" gave "Ready to send" with both files still on it.
+- 11:40: 48216 came as "Completed, but something is missing". "The visit is finished" drafted nothing and the card came back;
+  "Needs a return visit" closed it. Checked against our own records: one draft (48213), one decision (48216).
+- **Fixed on the way:** "The visit is finished" no longer asks for a note, and the returned card is titled "Checked again, still no
+  test sheet".
+- **Not tried:** everything that needs the model, because the Google sign-in had expired: the chat ("Who gets test sheets?", the
+  list card), "Needs changes", and the written reports of 48214 and 48220. Also 48221, which comes at the same time as those.
+
 ## The agentic notice flow (run on 2026-12-15)
 
 Run: `docker compose run --rm tests` gave `1675 passed, 36 deselected`. `ruff check .`, `ruff format --check .` and
@@ -36,7 +59,7 @@ The made-up day at crew level (`tests/e2e/test_made_up_day.py`) now shows, with 
 | 07:00 | A progress card for each of the 12 booked visits; `visit_notice-48219` (30 Dec) and `visit_notice-48223` (12 Jan); `no-email-48224` (14 Jan). No call cards and no "no notices" card | Every job gets a notice once its visit is 4 weeks away or closer; a visit on the day has nothing to tell; the "no notices" line is no longer read |
 | 08:50 | `visit_notice-48217` (moved to 11 Jan; names the new day); `schedule-20426`, `-20427`, `-20428` (proposed day Monday 11 January 2027, "Tools and gear" not checked yet); `info-48213` and `info-48214`, no "on the way" draft | The day search starts 2 weeks ahead. 48213: the client has not approved. 48214: its status is too old |
 | 09:50 | `info-48215` (late status), `info-48216` (not approved), `info-48222`; 48214 shows "No longer on the way" | No approval, no "on the way" draft |
-| 15:35 | Reports for 48214, 48218, 48220, 48221, and `info-48218`, `-48220`, `-48221` (set off, not approved) | As above |
+| 15:35 | Reports for 48214, 48218, 48220, 48221 (since 17 Dec: reports for 48214 and 48220, the test sheet email for 48221), and `info-48218`, `-48220`, `-48221` (set off, not approved) | As above |
 
 10:35 and 11:35 are as before.
 

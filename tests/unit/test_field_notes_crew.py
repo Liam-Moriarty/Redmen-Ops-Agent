@@ -21,7 +21,8 @@ async def test_field_notes_are_stored_and_shown() -> None:
     notes = deps.ledger.get_field_notes(48213)
     assert notes is not None
     assert result.outcome == "done" and result.fingerprint == "48213:field_notes"
-    assert notes.photo_names == ("panel-before.jpg", "panel-after.jpg") and notes.customer_signed
+    assert notes.photo_names == ("panel-before.jpg", "panel-after.jpg", "test-sheet-20417.jpg")
+    assert notes.customer_signed
     assert cards[0]["id"] == "notes-48213" and cards[0]["icon"] == "info"
     facts = {f["label"]: f["value"] for f in cards[0]["facts"]}
     assert facts["Signed"] == "Technician and customer"

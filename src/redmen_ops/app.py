@@ -67,8 +67,8 @@ def build(captain_agent: Any = None) -> HubAgent:
             department=settings.department,
             leads=list(settings.leads),
             description=(
-                "Follows jobs and technician visits, and drafts the client emails "
-                "and service reports for staff to send."
+                "Follows jobs and technician visits, and drafts the client emails, "
+                "test sheet emails and service reports for staff to send."
             ),
         ),
         crews=[
@@ -98,7 +98,7 @@ def build(captain_agent: Any = None) -> HubAgent:
                 service_report.run,
                 key="service-report",
                 name="Service report crew",
-                job="Checks a completed visit, then drafts the service report",
+                job="Checks a completed visit, then drafts the test sheet email or the service report",
                 input={"job": "the visit"},
                 on_decision=service_report.on_decision,
             ),

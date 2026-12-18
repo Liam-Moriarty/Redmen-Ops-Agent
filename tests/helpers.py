@@ -14,8 +14,10 @@ import redmen_ops
 from redmen_ops.clock import SYDNEY
 from redmen_ops.deps import Deps, set_deps
 from redmen_ops.devtools.collect import collect_cards
+from redmen_ops.domain.report_request_models import ReportRequest
 from redmen_ops.domain.visit import Visit
 from redmen_ops.gateways.fixture_forms import FixtureForms
+from redmen_ops.gateways.fixture_report_list import FixtureReportList
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
 from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard
 from redmen_ops.rules import load_rules
@@ -56,6 +58,7 @@ def deps_at(hhmm: str, ledger: Ledger | None = None, day: date = BASE_DAY) -> De
         clock=clock,
         rules=load_rules(),
         whiteboard=FixtureWhiteboard(FIXTURES, anchor=day),
+        reports=FixtureReportList(FIXTURES, anchor=day),
     )
 
 
@@ -105,3 +108,22 @@ async def run_crew(
         return await collect_cards(fn, job)
     finally:
         set_deps(None)
+
+
+def ask_for_service_reports(deps: Deps) -> Deps:
+    """Put every made-up client on the list for the written service report, and nobody for a test sheet."""
+    rows = [
+        ReportRequest.model_validate(
+            {
+                "ID": n,
+                "Level": "client",
+                "CustomerID": n,
+                "Document": "Service report",
+                "When": "Every visit",
+                "AddedOn": BASE_DAY,
+            }
+        )
+        for n in range(518, 527)
+    ]
+    deps.ledger.fill_report_list(rows)
+    return deps

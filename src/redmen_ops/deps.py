@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from redmen_ops.clock import Clock
 from redmen_ops.gateways import factory
-from redmen_ops.gateways.ports import FormsReader, QualificationsReader, SimproReader
+from redmen_ops.gateways.ports import FormsReader, QualificationsReader, ReportListReader, SimproReader
 from redmen_ops.rules import Rules, load_rules
 from redmen_ops.settings import get_settings
 from redmen_ops.store.ledger import Ledger
@@ -22,6 +22,7 @@ class Deps:
     clock: Clock
     rules: Rules
     whiteboard: QualificationsReader
+    reports: ReportListReader
 
 
 _override: Deps | None = None
@@ -36,6 +37,7 @@ def _build() -> Deps:
         clock=factory.get_clock(),
         rules=load_rules(),
         whiteboard=factory.get_whiteboard(),
+        reports=factory.get_report_list(),
     )
 
 

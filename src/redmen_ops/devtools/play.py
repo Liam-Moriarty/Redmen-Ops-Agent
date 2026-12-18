@@ -81,6 +81,8 @@ def format_card(card: dict[str, Any]) -> str:
         lines.append(f"{INDENT}Buttons: " + " | ".join(buttons))
     for entry in card.get("files", []):
         lines.append(f"{INDENT}File: {entry['name']}")
+        if not entry["name"].endswith(".txt"):
+            continue  # a photo: its name is enough here
         text = base64.b64decode(entry["b64"]).decode("utf-8", errors="replace")
         lines.extend(f"{INDENT}{INDENT}{line}".rstrip() for line in text.splitlines())
     return "\n".join(lines)

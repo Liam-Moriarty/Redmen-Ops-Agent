@@ -86,7 +86,7 @@ The Hub calls each crew's look about every 10 minutes and starts the crew once f
 - After that, each new event (a booking, setting off, arriving, notes, completed, a move, a stop, and "no arrival" once the
   90 minutes after setting off have passed with no arrival) is worked once.
 - **A failed item is not retried by the Hub.** The crew posts one card, "Could not finish: <site>". Staff ask the Captain to
-  draft it again, for example "Draft a visit notice for visit 48213", "Draft the service report for visit 48216" or "Draft the
+  draft it again, for example "Draft a visit notice for visit 48213", "Draft the test sheet email for visit 48216" or "Draft the
   on the way email for visit 48213".
 
 The made-up day is chosen on the first start and kept in the data volume (`/data/fixture-anchor.txt`, next to the ledger and
@@ -291,7 +291,7 @@ draft (as plain text in PowerShell), and a chat with the Captain in the browser.
    | `reset` | 07:00 | A progress card for each of the 12 booked visits; visit notices for 48219 and 48223 (every job gets one; a visit today gets none); "No email on file" for 48224 |
    | `+110` | 08:50 | The visit notice for 48217 (moved to 11 Jan, so its notice is now due); a proposal for jobs 20426 to 20428; no "on the way" draft for 48213 (the client has not approved: an information card) nor 48214 (status too old) |
    | `+60` | 09:50 | 48215: "No on the way email" (late status); 48216: an information card (not approved); 48214 shows "No longer on the way" |
-   | `+45` | 10:35 | Notes and a service report draft for 48213 ("2 tested, 1 failed"); 48215 "No arrival recorded" |
+   | `+45` | 10:35 | Notes and a test sheet email for 48213 with the photo of the sheet ("2 tested, 1 failed"); 48222 gets notes only (nobody asks for a report there); 48215 "No arrival recorded" |
    | `+60` | 11:35 | A "something is missing" card for 48216, and no report |
    | `+240` | 15:35 | Reports for 48214, 48218, 48220, 48221; information cards for 48218, 48220 and 48221 (set off, not approved) |
 
@@ -400,6 +400,15 @@ After any change run the whole suite, `ruff` and `mypy` (above) and add a test t
 package owner opens the package `redmen-ops` on GitHub, goes to Package settings, "Manage Actions access", and adds this repository
 with the role "Admin". The clean-up only removes untagged versions and builds tagged `sha-` or `tree-` older than 60 days; releases
 (`v*`), `dev`, `stage` and `latest` are never touched.
+
+## Who gets a test sheet or a service report
+
+- Ask Redmen Ops "Who gets test sheets?" to hear the list.
+- To change it, ask for a visit at that site: "Show who gets reports for visit 48213". Press **Add to the list** and choose, or
+  press **Remove**. A whole client covers all of its sites.
+- The technician's photo must have "test sheet" or "test book" in its name, or the card says the sheet is missing. Add the
+  photo to the job in Simpro, then press **The visit is finished** and the job is checked again.
+- On a Simpro UAT replay the list starts empty and there are no photos, so every test sheet visit says the sheet is missing.
 
 ## Shipping a change
 

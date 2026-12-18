@@ -102,7 +102,8 @@ def test_no_email_address_or_phone_number_is_printed(day: Path, capsys: pytest.C
 def test_a_report_with_the_model_off_prints_the_could_not_finish_card(
     day: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    (day / "clock-offset.txt").write_text("215\n", encoding="utf-8")  # 10:35: 48213 is completed
+    (day / "clock-offset.txt").write_text("515\n", encoding="utf-8")  # 15:35: 48214 is completed
     out = run_play(capsys)
     assert "Could not finish" in out
+    assert "Test sheet email to approve" in out and "File: test-sheet-48213.jpg" in out  # needs no model
     assert "Service report to approve" not in out

@@ -26,9 +26,11 @@ def test_every_tool_is_read_only_by_name() -> None:
         "list_jobs",
         "get_job",
         "show_jobs_card",
+        "who_gets_reports",
+        "show_report_list_card",
     } == ALLOWED_TOOL_NAMES
     assert {f.__name__ for f in READ_TOOLS} == ALLOWED_TOOL_NAMES
-    assert len(READ_TOOLS) == 8
+    assert len(READ_TOOLS) == 10
 
 
 def test_every_tool_is_async_and_documented_in_plain_words() -> None:

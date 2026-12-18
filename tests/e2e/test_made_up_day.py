@@ -29,6 +29,7 @@ from redadair_hub_agent.app import _OUT, _Out
 from redmen_ops.crews import client_notice, field_notes, scheduling, service_report, visit_watch
 from redmen_ops.deps import Deps, set_deps
 from redmen_ops.gateways.fixture_forms import FixtureForms
+from redmen_ops.gateways.fixture_report_list import FixtureReportList
 from redmen_ops.gateways.fixture_simpro import FixtureSimpro
 from redmen_ops.gateways.fixture_whiteboard import FixtureWhiteboard
 from redmen_ops.guardrails.redact import contains_email, contains_phone
@@ -250,14 +251,15 @@ async def test_1035_48215_gets_the_no_arrival_flag_by_itself() -> None:
     assert not [c for c in day.all_cards() if c["id"] != "visit-48215" and "No arrival" in json.dumps(c)]
 
 
-async def test_1035_a_notes_card_and_a_report_draft_for_48213_with_one_failed_test() -> None:
+async def test_1035_a_notes_card_and_the_test_sheet_email_for_48213_with_one_failed_test() -> None:
     day = await the_day()
     notes = day.at("10:35", "notes-48213")
-    report = day.at("10:35", "service_report-48213")
+    report = day.at("10:35", "test_sheet-48213")
     assert len(notes) == 1 and notes[0]["icon"] == "info"
     assert len(report) == 1 and report[0]["icon"] == "approve"
     assert labelled(report[0], "Tests") == ["2 tested, 1 failed"]
-    assert "STILL TO DO" in text_of(report[0])
+    assert "is attached." in text_of(report[0])
+    assert [f["name"] for f in report[0]["files"]] == ["test-sheet-email-48213.txt", "test-sheet-48213.jpg"]
     assert report[0]["actions"]
 
 
@@ -267,7 +269,8 @@ async def test_1135_48216_gets_four_missing_lines_and_no_report() -> None:
     assert len(check) == 1 and check[0]["icon"] == "decide"
     assert len(labelled(check[0], "Missing")) == 4
     assert {a["decision"] for a in check[0]["actions"]} == {"finished", "return_visit"}
-    assert not [c for c in day.all_cards() if c["id"] == "service_report-48216"]
+    assert "There is no photo of the test sheet on the job." in labelled(check[0], "Missing")
+    assert not [c for c in day.all_cards() if c["id"] in ("service_report-48216", "test_sheet-48216")]
 
 
 async def test_1535_48214_never_gets_an_on_the_way_draft_but_a_report_and_48220_hides_the_plant() -> None:
@@ -306,20 +309,17 @@ async def test_every_other_row_of_the_test_results_table_is_pinned() -> None:
     assert "09:00" in " ".join(labelled(day.at("09:50", "info-48215")[0], "Why"))
     stale_1 = day.at("09:50", "info-48222")
     assert len(stale_1) == 1 and "08:55" in " ".join(labelled(stale_1[0], "Why"))
-    # 10:35: the second visit that completed
+    # 10:35: the second visit that completed: nobody asks for a report there, so it gets its notes only
     assert len(day.at("10:35", "notes-48222")) == 1
-    r22 = day.at("10:35", "service_report-48222")
-    assert len(r22) == 1 and r22[0]["icon"] == "approve" and r22[0]["actions"]
     # 11:35: notes for 48216 come with the missing card
     assert len(day.at("11:35", "notes-48216")) == 1
-    # 15:35: the four reports and the three "too old" info cards
-    for sid in (48214, 48218, 48220, 48221):
-        assert len(day.at("15:35", f"service_report-{sid}")) == 1, sid
+    # the whole day: each document goes only to who asks for it (48218 and 48222: nobody)
+    made = sorted(c["id"] for c in day.all_cards() if c["id"].startswith(("service_report-", "test_sheet-")))
+    assert made == ["service_report-48214", "service_report-48220", "test_sheet-48213", "test_sheet-48221"]
+    # 15:35: two reports, a test sheet email and the three "too old" info cards
     assert day.at("15:35", "service_report-48220")[0]["icon"] == "approve"
-    r21 = day.at("15:35", "service_report-48221")[0]
-    assert r21["icon"] == "decide"
-    checks = " ".join(labelled(r21, "Check"))
-    assert "not for the customer" in checks and "No email address on file" in checks
+    r21 = day.at("15:35", "test_sheet-48221")[0]
+    assert "No email address on file" in " ".join(labelled(r21, "Check"))
     for sid, set_off in ((48220, "12:00"), (48221, "13:00"), (48218, "13:38")):
         info = day.at("15:35", f"info-{sid}")
         assert len(info) == 1 and info[0]["icon"] == "info", sid
@@ -336,7 +336,7 @@ async def test_no_card_holds_an_email_address_or_a_phone_number() -> None:
     assert day.all_cards()
     for card in day.all_cards():
         raw = json.dumps(card)
-        for entry in card["files"]:
+        for entry in (f for f in card["files"] if f["name"].endswith(".txt")):
             raw += base64.b64decode(entry["b64"]).decode()
         assert not contains_email(raw) and not contains_phone(raw), card["id"]
         assert "@" not in raw, card["id"]
@@ -434,16 +434,14 @@ async def test_pressing_each_button_once() -> None:
     assert [a["decision"] for a in cards[-1]["actions"]] == ["approved_by_phone", "declined_by_phone"]
     assert day.ledger.get_approval(sid) == "waiting"
 
-    # The visit is finished on check-48216: a report is drafted that says what was not recorded
+    # The visit is finished on check-48216, but the test sheet is still not on the job: the card comes back
     result, cards = await run_decision(
         service_report.on_decision, decision("check-48216", "finished", crew="service_report"), deps
     )
     assert result.outcome == "needs_a_person", result.why
-    report = cards[-1]
-    assert report["id"] == "service_report-48216" and report["actions"]
-    assert len(labelled(report, "Missing on the day")) == 4
-    assert "Not recorded on the day" in text_of(report)
-    assert day.ledger.get_visit_decision(48216) == "finished"
+    assert [c["id"] for c in cards] == ["check-48216"] and cards[0]["actions"]
+    assert day.ledger.get_visit_decision(48216) is None
+    assert day.ledger.latest_draft(48216, "test_sheet") is None
 
 
 async def test_needs_a_return_visit_on_a_fresh_day() -> None:
@@ -519,6 +517,7 @@ def deps_on(day: date, hhmm: str, ledger: Ledger) -> Deps:
         clock=clock,
         rules=load_rules(),
         whiteboard=FixtureWhiteboard(FIXTURES, anchor=BASE_DAY),
+        reports=FixtureReportList(FIXTURES, anchor=BASE_DAY),
     )
 
 
@@ -809,7 +808,7 @@ async def test_loop_the_reader_is_asked_once_per_pasted_reply_and_no_card_holds_
     assert story.model.calls["reply_reader"] == 6
     for card in story.all_cards():
         raw = json.dumps(card)
-        for entry in card["files"]:
+        for entry in (f for f in card["files"] if f["name"].endswith(".txt")):
             raw += base64.b64decode(entry["b64"]).decode()
         assert not contains_email(raw) and not contains_phone(raw), card["id"]
     assert not [c for c in story.all_cards() if c["id"].startswith("stopped-")]

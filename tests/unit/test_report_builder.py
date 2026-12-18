@@ -34,7 +34,7 @@ async def test_the_report_is_written_line_for_line() -> None:
         "Sprinkler System - Level 2 riser: Pass\n"
         "\n"
         "PHOTOS\n"
-        "2 photos: panel-before.jpg, panel-after.jpg\n"
+        "3 photos: panel-before.jpg, panel-after.jpg, test-sheet-20417.jpg\n"
         "\n"
         "SIGNED\n"
         "Technician: yes\n"

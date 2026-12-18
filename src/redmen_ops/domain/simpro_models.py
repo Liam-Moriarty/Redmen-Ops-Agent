@@ -77,6 +77,12 @@ class SiteRef(_Record):
     name: str = Field(alias="Name")
 
 
+class CustomerRef(_Record):
+    """The number of the client only: the name is not kept."""
+
+    id: int = Field(alias="ID")
+
+
 class Tag(_Record):
     id: int = Field(alias="ID")
     name: str = Field(alias="Name")
@@ -90,6 +96,7 @@ class Job(_Record):
 
     id: int = Field(alias="ID")
     name: str = Field(alias="Name")
+    customer: CustomerRef | None = Field(default=None, alias="Customer")
     customer_contact: Contact | None = Field(default=None, alias="CustomerContact")
     site: SiteRef = Field(alias="Site")
     site_contact: Contact | None = Field(default=None, alias="SiteContact")

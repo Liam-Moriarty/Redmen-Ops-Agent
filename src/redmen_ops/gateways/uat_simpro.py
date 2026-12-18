@@ -180,6 +180,9 @@ class UatSimpro:
     async def list_attachments(self, work_order_id: int) -> list[Attachment]:
         return []  # photos are not read in this version
 
+    async def get_photo(self, work_order_id: int, attachment_id: str) -> bytes | None:
+        return None
+
     async def get_signatures(self, work_order_id: int) -> MobileSignatures | None:
         kept = (await self._kept_visits()).get(work_order_id)  # the work order's id is the schedule's id
         if kept is None or kept.date > self._now().date():

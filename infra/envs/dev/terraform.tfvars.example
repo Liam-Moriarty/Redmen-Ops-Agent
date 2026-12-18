@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (ignored by git) and fill in when the project exists.
+project_id     = "REPLACE-with-the-project-id"
+deployer_email = "redmen-ops-deployer@REPLACE-with-the-project-id.iam.gserviceaccount.com"

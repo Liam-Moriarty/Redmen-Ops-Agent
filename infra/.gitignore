@@ -1,0 +1,16 @@
+# Terraform working files, state and filled-in settings never go into git.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+*.tfplan
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Modules are not applied on their own; only the roots keep a lock file.
+modules/**/.terraform.lock.hcl

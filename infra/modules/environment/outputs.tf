@@ -20,5 +20,5 @@ output "runtime_service_account" {
 
 output "hub_key_secret" {
   description = "Secret to put the Hub key in (gcloud secrets versions add)."
-  value       = local.hub_key_secret
+  value       = local.hub_key_secret_id
 }

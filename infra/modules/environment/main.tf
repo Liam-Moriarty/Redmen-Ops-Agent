@@ -9,7 +9,7 @@ locals {
   # Cloud Run's address is known before the service exists: https://<name>-<project number>.<region>.run.app
   public_url = "https://${local.name}-${data.google_project.this.number}.${var.region}.run.app/a2a"
 
-  hub_key_secret = "${local.name}-hub-agent-key"
+  hub_key_secret_id = "${local.name}-hub-agent-key"
 }
 
 data "google_project" "this" {
@@ -34,7 +34,7 @@ module "secrets" {
 
   project_id     = var.project_id
   region         = var.region
-  secret_ids     = [local.hub_key_secret]
+  secret_ids     = [local.hub_key_secret_id]
   accessor_email = module.runtime_account.email
   labels         = local.labels
 }
@@ -70,7 +70,7 @@ module "service" {
   depends_on = [module.secrets]
 
   secret_env = {
-    HUB_AGENT_KEY = module.secrets.secret_ids[local.hub_key_secret]
+    HUB_AGENT_KEY = module.secrets.secret_ids[local.hub_key_secret_id]
   }
 }
 

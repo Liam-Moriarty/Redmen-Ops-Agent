@@ -34,7 +34,7 @@ run "dev_uses_made_up_records_one_instance_and_the_secret_key" {
   }
 
   assert {
-    condition     = local.hub_key_secret == "redmen-ops-dev-hub-agent-key"
+    condition     = local.hub_key_secret_id == "redmen-ops-dev-hub-agent-key"
     error_message = "Each environment needs its own Hub key secret."
   }
 }
